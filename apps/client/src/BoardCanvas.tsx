@@ -14,6 +14,10 @@ type Props = {
 const ZOOM_MIN = 0.42;
 const ZOOM_MAX = 2.4;
 const ZOOM_STEP = 0.09;
+/** Pixels moved before treating pointer gesture as pan (not a map click). */
+const PAN_SLOP = 8;
+/** Ignore accidental map clicks immediately after a pan. */
+const SUPPRESS_CLICK_MS = 380;
 
 export function BoardCanvas({
   children,
@@ -26,13 +30,14 @@ export function BoardCanvas({
   const outerRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
-  const panDrag = useRef<{
-    active: boolean;
-    startX: number;
-    startY: number;
-    origX: number;
-    origY: number;
+  const suppressClickUntil = useRef(0);
+  const panSession = useRef<{
     pointerId: number;
+    startClientX: number;
+    startClientY: number;
+    origPanX: number;
+    origPanY: number;
+    dragging: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -47,46 +52,63 @@ export function BoardCanvas({
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
 
-  const onPointerDown = useCallback(
+  const resetView = useCallback(() => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  }, []);
+
+  const onPanPointerDown = useCallback(
     (e: React.PointerEvent) => {
-      if (e.button !== 0 || !e.shiftKey) return;
-      e.preventDefault();
-      panDrag.current = {
-        active: true,
-        startX: e.clientX,
-        startY: e.clientY,
-        origX: pan.x,
-        origY: pan.y,
+      if (e.button !== 0) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("button")) return;
+      panSession.current = {
         pointerId: e.pointerId,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        origPanX: pan.x,
+        origPanY: pan.y,
+        dragging: false,
       };
-      (e.target as HTMLElement).setPointerCapture(e.pointerId);
+      try {
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      } catch {
+        /* ignore */
+      }
     },
     [pan.x, pan.y],
   );
 
-  const onPointerMove = useCallback((e: React.PointerEvent) => {
-    const d = panDrag.current;
-    if (!d?.active || e.pointerId !== d.pointerId) return;
-    setPan({
-      x: d.origX + (e.clientX - d.startX),
-      y: d.origY + (e.clientY - d.startY),
-    });
+  const onPanPointerMove = useCallback((e: React.PointerEvent) => {
+    const s = panSession.current;
+    if (!s || e.pointerId !== s.pointerId) return;
+    const dx = e.clientX - s.startClientX;
+    const dy = e.clientY - s.startClientY;
+    if (!s.dragging) {
+      if (dx * dx + dy * dy < PAN_SLOP * PAN_SLOP) return;
+      s.dragging = true;
+    }
+    setPan({ x: s.origPanX + dx, y: s.origPanY + dy });
   }, []);
 
-  const onPointerUp = useCallback((e: React.PointerEvent) => {
-    const d = panDrag.current;
-    if (!d || e.pointerId !== d.pointerId) return;
-    panDrag.current = null;
+  const endPanSession = useCallback((e: React.PointerEvent) => {
+    const s = panSession.current;
+    if (!s || e.pointerId !== s.pointerId) return;
+    const wasDragging = s.dragging;
+    panSession.current = null;
     try {
-      (e.target as HTMLElement).releasePointerCapture(e.pointerId);
+      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
     } catch {
       /* ignore */
     }
+    if (wasDragging) suppressClickUntil.current = Date.now() + SUPPRESS_CLICK_MS;
   }, []);
 
-  const resetView = useCallback(() => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
+  const onOuterClickCapture = useCallback((e: React.MouseEvent) => {
+    if (Date.now() < suppressClickUntil.current) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
   }, []);
 
   const diceA = game.dice?.[0] ?? null;
@@ -96,9 +118,11 @@ export function BoardCanvas({
     game.devHands[viewerIndex]?.some((c) => c.kind === "knight") ?? false;
   const canKnightBefore =
     showRoll && !game.devPlayedThisTurn && hasKnight;
+  const yourTurn = viewerIsActive && game.activePlayer === viewerIndex && game.phase !== "ENDED";
+  const rollGlow = yourTurn && game.phase === "PRE_ROLL";
 
   return (
-    <div className="board-canvas-outer" ref={outerRef}>
+    <div className="board-canvas-outer" ref={outerRef} onClickCapture={onOuterClickCapture}>
       <div className="board-canvas-toolbar">
         <button type="button" className="board-canvas-tool" onClick={() => setZoom((z) => Math.min(ZOOM_MAX, z + ZOOM_STEP))} title="Zoom in">
           +
@@ -109,8 +133,8 @@ export function BoardCanvas({
         <button type="button" className="board-canvas-tool" onClick={resetView} title="Reset pan & zoom">
           ⟲
         </button>
-        <span className="board-canvas-hint" title="Hold Shift and drag to pan the map">
-          Shift+drag pan · wheel zoom
+        <span className="board-canvas-hint" title="Drag on the map to move it; wheel zooms">
+          Drag map · wheel zoom
         </span>
       </div>
       <div
@@ -118,27 +142,38 @@ export function BoardCanvas({
         style={{
           transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
         }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        onPointerDown={onPanPointerDown}
+        onPointerMove={onPanPointerMove}
+        onPointerUp={endPanSession}
+        onPointerCancel={endPanSession}
       >
         <div className="board-canvas-boardslot">{children}</div>
-        <div className="board-canvas-dice" aria-label="Dice">
-          <DiceDisplay a={diceA} b={diceB} />
-          {showRoll && (
-            <div className="board-canvas-dice-actions">
-              <button type="button" className="btn-roll-dice board-canvas-rollbtn" onClick={onRollDice}>
-                Roll dice
-              </button>
-              {canKnightBefore && (
-                <button type="button" className="btn-knight-preroll" onClick={onKnightBeforeRoll}>
-                  Knight first
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+      </div>
+
+      <div
+        className="board-dice-fixed"
+        onWheel={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        {showRoll ? (
+          <button
+            type="button"
+            className={`board-dice-roll-hit${rollGlow ? " board-dice-roll-hit--glow" : ""}`}
+            onClick={() => onRollDice()}
+            title="Roll dice"
+          >
+            <DiceDisplay a={diceA} b={diceB} />
+          </button>
+        ) : (
+          <div className={`board-dice-static${yourTurn ? " board-dice-static--your-turn" : ""}`}>
+            <DiceDisplay a={diceA} b={diceB} />
+          </div>
+        )}
+        {canKnightBefore && (
+          <button type="button" className="btn-knight-preroll board-dice-knight" onClick={() => onKnightBeforeRoll()}>
+            Knight first
+          </button>
+        )}
       </div>
     </div>
   );

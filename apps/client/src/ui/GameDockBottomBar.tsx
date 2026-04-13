@@ -36,7 +36,7 @@ export function GameDockBottomBar({
         <div className="bottom-bar-actions">
           {game.phase === "PRE_ROLL" && (
             <p className="bottom-bar-hint card-muted">
-              Use <strong>Roll dice</strong> on the map. Shift+drag pans · wheel zooms.
+              <strong>Click the dice</strong> on the right to roll. Drag the map to pan · wheel zooms.
             </p>
           )}
           {game.phase === "MAIN" && (

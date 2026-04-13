@@ -44,11 +44,67 @@ function harborPosition(
     ox = vx / olen
     oy = vy / olen
   }
-  const radial = 40
-  const along = Math.sin(eid * 1.37 + mx * 0.01) * 18
+  const radial = 26
+  const along = Math.sin(eid * 1.37 + mx * 0.01) * 12
   const x = mx + ox * radial + tx * along
   const y = my + oy * radial + ty * along
   return { x, y, harbor: hk }
+}
+
+/** Small mooring peg on coastal edges that are not maritime harbors (fills “empty” coast). */
+function mooringPosition(
+  graph: BoardGraph,
+  eid: number,
+  size: number,
+  centers: { x: number; y: number }[],
+) {
+  if (graph.edgeHarbor[eid]) return null
+  const [ha, hb] = graph.edgeHexes[eid]!
+  const coastal = (ha >= 0 && hb < 0) || (hb >= 0 && ha < 0)
+  if (!coastal) return null
+  const m = edgeMidpoint(graph, eid, size)
+  const mx = m.x
+  const my = m.y
+  let bcx = 0
+  let bcy = 0
+  for (const c of centers) {
+    bcx += c.x
+    bcy += c.y
+  }
+  bcx /= Math.max(1, centers.length)
+  bcy /= Math.max(1, centers.length)
+  const vx = mx - bcx
+  const vy = my - bcy
+  let olen = Math.hypot(vx, vy)
+  let ox: number
+  let oy: number
+  if (olen < 1e-3 || !Number.isFinite(olen)) {
+    const [v0, v1] = graph.edgeVertices[eid]!
+    const p0 = vertexPixel(graph, v0, size)
+    const p1 = vertexPixel(graph, v1, size)
+    const tx = p1.x - p0.x
+    const ty = p1.y - p0.y
+    const L = Math.hypot(tx, ty) || 1
+    ox = -ty / L
+    oy = tx / L
+    olen = 1
+  } else {
+    ox = vx / olen
+    oy = vy / olen
+  }
+  const radial = 10
+  const along = Math.sin(eid * 2.1 + my * 0.02) * 6
+  const [v0, v1] = graph.edgeVertices[eid]!
+  const p0 = vertexPixel(graph, v0, size)
+  const p1 = vertexPixel(graph, v1, size)
+  const dx = p1.x - p0.x
+  const dy = p1.y - p0.y
+  const L = Math.hypot(dx, dy) || 1
+  const tx = dx / L
+  const ty = dy / L
+  const x = mx + ox * radial + tx * along
+  const y = my + oy * radial + ty * along
+  return { x, y, eid }
 }
 
 function collectHarbors(
@@ -61,6 +117,20 @@ function collectHarbors(
     const pos = harborPosition(graph, eid, size, centers)
     if (!pos) continue
     list.push({ eid, ...pos })
+  }
+  return list
+}
+
+function collectMoorings(
+  graph: BoardGraph,
+  size: number,
+  centers: { x: number; y: number }[],
+) {
+  const list: { eid: number; x: number; y: number }[] = []
+  for (let eid = 0; eid < graph.edgeCount; eid++) {
+    const pos = mooringPosition(graph, eid, size, centers)
+    if (!pos) continue
+    list.push(pos)
   }
   return list
 }
@@ -143,7 +213,9 @@ export default function Board({
   }
   const pad = 80
   const harborList = collectHarbors(graph, HEX_SIZE, centers)
-  const harborMargin = 42
+  const mooringList = collectMoorings(graph, HEX_SIZE, centers)
+  const harborMargin = 52
+  const mooringMargin = 16
   let vx0 = minX - pad
   let vy0 = minY - pad
   let vx1 = maxX + pad
@@ -153,6 +225,12 @@ export default function Board({
     vx1 = Math.max(vx1, h.x + harborMargin)
     vy0 = Math.min(vy0, h.y - harborMargin)
     vy1 = Math.max(vy1, h.y + harborMargin)
+  }
+  for (const m of mooringList) {
+    vx0 = Math.min(vx0, m.x - mooringMargin)
+    vx1 = Math.max(vx1, m.x + mooringMargin)
+    vy0 = Math.min(vy0, m.y - mooringMargin)
+    vy1 = Math.max(vy1, m.y + mooringMargin)
   }
   const vb = `${vx0} ${vy0} ${vx1 - vx0} ${vy1 - vy0}`
 
@@ -374,6 +452,26 @@ export default function Board({
             </g>
           )
         })}
+      </g>
+
+      {/* Decorative moorings on every coastal edge without a trade harbor */}
+      <g aria-label="Coastal moorings" pointerEvents="none">
+        {mooringList.map((m) => (
+          <g key={`moor-${m.eid}`} transform={`translate(${m.x},${m.y})`}>
+            <title>Coast</title>
+            <rect
+              x={-2.5}
+              y={-9}
+              width={5}
+              height={18}
+              rx={1.2}
+              fill="#5d4037"
+              stroke="#3e2723"
+              strokeWidth={0.8}
+            />
+            <rect x={-4} y={-11} width={8} height={3} rx={1} fill="#8d6e63" stroke="#4e342e" strokeWidth={0.5} />
+          </g>
+        ))}
       </g>
 
       {/* Placed roads */}
