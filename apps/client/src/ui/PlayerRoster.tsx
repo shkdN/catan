@@ -8,12 +8,17 @@ type Props = {
   game: GameState;
   viewerIndex: number;
   playerNames: string[];
+  /** Hide your own card (e.g. right sidebar opponents only). */
+  excludeSelf?: boolean;
+  orientation?: "row" | "column";
 };
 
-export function PlayerRoster({ game, viewerIndex, playerNames }: Props) {
+export function PlayerRoster({ game, viewerIndex, playerNames, excludeSelf, orientation = "row" }: Props) {
+  const players = Array.from({ length: game.playerCount }, (_, p) => p).filter((p) => !(excludeSelf && p === viewerIndex));
+
   return (
-    <div className="player-roster">
-      {Array.from({ length: game.playerCount }, (_, p) => {
+    <div className={`player-roster${orientation === "column" ? " player-roster--column" : ""}`}>
+      {players.map((p) => {
         const name = playerNames[p] ?? `Player ${p}`;
         const isSelf = p === viewerIndex;
         const isTurn = game.activePlayer === p;

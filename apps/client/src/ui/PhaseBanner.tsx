@@ -1,5 +1,4 @@
 import type { GameState } from "@catan/engine";
-import { DiceDisplay } from "./DiceDisplay";
 
 type Props = {
   game: GameState;
@@ -7,10 +6,7 @@ type Props = {
   roomCode: string;
   playerNames: string[];
   viewerIndex: number;
-  /** True when this client is the active player (their turn to act). */
   viewerIsActive: boolean;
-  onRollDice: () => void;
-  onKnightBeforeRoll: () => void;
 };
 
 function phaseShortLabel(phase: GameState["phase"]): string {
@@ -42,27 +38,11 @@ function phaseShortLabel(phase: GameState["phase"]): string {
   }
 }
 
-export function PhaseBanner({
-  game,
-  version,
-  roomCode,
-  playerNames,
-  viewerIndex,
-  viewerIsActive,
-  onRollDice,
-  onKnightBeforeRoll,
-}: Props) {
-  const diceA = game.dice?.[0] ?? null;
-  const diceB = game.dice?.[1] ?? null;
+export function PhaseBanner({ game, version, roomCode, playerNames, viewerIndex, viewerIsActive }: Props) {
   const activeName = playerNames[game.activePlayer] ?? `Player ${game.activePlayer}`;
-  const showRollCta = game.phase === "PRE_ROLL" && viewerIsActive && game.activePlayer === viewerIndex;
-  const hasKnight =
-    game.devHands[viewerIndex]?.some((c) => c.kind === "knight") ?? false;
-  const canKnightBefore =
-    showRollCta && !game.devPlayedThisTurn && hasKnight;
 
   return (
-    <div className="phase-banner phase-banner--play">
+    <div className="phase-banner phase-banner--play phase-banner--slim">
       <div className="phase-banner-left">
         <div className="phase-banner-room">
           <span className="phase-label">Match</span>
@@ -71,38 +51,30 @@ export function PhaseBanner({
             v{version}
           </span>
         </div>
-        <DiceDisplay a={diceA} b={diceB} />
       </div>
 
       <div className="phase-banner-mid">
-        {showRollCta ? (
-          <div className="phase-roll-cta">
-            <button type="button" className="btn-roll-dice" onClick={onRollDice}>
-              Roll dice
-            </button>
-            {canKnightBefore && (
-              <button type="button" className="btn-knight-preroll" onClick={onKnightBeforeRoll}>
-                Knight first
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="phase-wait-hint">
-            {game.phase === "PRE_ROLL" ? (
+        <div className="phase-wait-hint">
+          {game.phase === "PRE_ROLL" ? (
+            viewerIsActive && game.activePlayer === viewerIndex ? (
+              <span>
+                Your turn — <strong>roll the dice</strong> on the map.
+              </span>
+            ) : (
               <span>
                 Waiting for <strong>{activeName}</strong> to roll…
               </span>
-            ) : (
-              <span className="phase-phase-line">
-                <span className="phase-chip">{phaseShortLabel(game.phase)}</span>
-                <span className="phase-turn-who">
-                  Turn: <strong>{activeName}</strong>
-                  {viewerIndex === game.activePlayer ? " (you)" : ""}
-                </span>
+            )
+          ) : (
+            <span className="phase-phase-line">
+              <span className="phase-chip">{phaseShortLabel(game.phase)}</span>
+              <span className="phase-turn-who">
+                Turn: <strong>{activeName}</strong>
+                {viewerIndex === game.activePlayer ? " (you)" : ""}
               </span>
-            )}
-          </div>
-        )}
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="phase-banner-right">

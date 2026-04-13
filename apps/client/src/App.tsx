@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
 import type { GameCommand, Resource, WireServerMessage } from "@catan/shared";
 import type { GameState, SerializedGameState } from "@catan/engine";
@@ -13,9 +13,14 @@ import {
   playersAdjacentToHex,
 } from "@catan/engine";
 import Board from "./Board";
+import { BoardCanvas } from "./BoardCanvas";
+import { deriveGameLogEvents, type LogEntry } from "./gameLogEvents";
 import { emptyResourceBag } from "./tradeDraft";
 import { AppShell } from "./ui/AppShell";
-import { GameDock } from "./ui/GameDock";
+import { BankSupplyStrip } from "./ui/BankSupplyStrip";
+import { GameDockBottomBar } from "./ui/GameDockBottomBar";
+import { GameDockSidebar } from "./ui/GameDockSidebar";
+import { GameLog } from "./ui/GameLog";
 import { GameView } from "./ui/GameView";
 import { LobbyView } from "./ui/LobbyView";
 import { PhaseBanner } from "./ui/PhaseBanner";
@@ -43,6 +48,8 @@ export default function App() {
   const [tradeGive, setTradeGive] = useState(emptyResourceBag);
   const [tradeWant, setTradeWant] = useState(emptyResourceBag);
   const [yop, setYop] = useState<[Resource, Resource]>(["wheat", "wheat"]);
+  const [eventLog, setEventLog] = useState<LogEntry[]>([]);
+  const prevGameRef = useRef<GameState | null>(null);
 
   const send = useCallback(
     (cmd: GameCommand) => {
@@ -163,6 +170,80 @@ export default function App() {
     return Array.from({ length: game.playerCount }, (_, i) => playerNames[i] ?? `Player ${i}`);
   }, [game, playerNames]);
 
+  useEffect(() => {
+    if (!game) {
+      prevGameRef.current = null;
+      setEventLog([]);
+    }
+  }, [game]);
+
+  useEffect(() => {
+    if (!game || playerIndex === null) return;
+    const prev = prevGameRef.current;
+    if (!prev) {
+      prevGameRef.current = game;
+      const welcome: LogEntry = {
+        id: `welcome-${roomCode}-${game.version}`,
+        at: Date.now(),
+        parts: [
+          {
+            kind: "text",
+            text: "Match connected — the log shows rolls, production, trades, and robber steals.",
+          },
+        ],
+      };
+      setEventLog((e) => (e.length === 0 ? [welcome] : e));
+      return;
+    }
+    if (prev.version < game.version) {
+      const lines = deriveGameLogEvents(prev, game, namesForRoster, playerIndex);
+      if (lines.length > 0) setEventLog((e) => [...e, ...lines].slice(-250));
+    }
+    prevGameRef.current = game;
+  }, [game, playerIndex, namesForRoster, roomCode]);
+
+  const dockProps = useMemo(() => {
+    if (!game || playerIndex === null) return null;
+    return {
+      game,
+      playerIndex,
+      active: Boolean(active),
+      send,
+      actionMode,
+      setActionMode,
+      stealTargets,
+      discardNeed,
+      discardDraft,
+      setDiscardDraft,
+      monoPick,
+      setMonoPick,
+      yop,
+      setYop,
+      tradeTo,
+      setTradeTo,
+      tradeGive,
+      setTradeGive,
+      tradeWant,
+      setTradeWant,
+      playerNames: namesForRoster,
+    };
+  }, [
+    game,
+    playerIndex,
+    active,
+    send,
+    actionMode,
+    stealTargets,
+    discardNeed,
+    discardDraft,
+    monoPick,
+    yop,
+    tradeTo,
+    tradeGive,
+    tradeWant,
+    namesForRoster,
+  ]);
+
   if (!socket) {
     return (
       <AppShell>
@@ -205,60 +286,64 @@ export default function App() {
               playerNames={namesForRoster}
               viewerIndex={playerIndex}
               viewerIsActive={Boolean(active)}
-              onRollDice={() => send({ type: "ROLL_DICE" })}
-              onKnightBeforeRoll={() => {
-                const idx = game.devHands[playerIndex].findIndex((c) => c.kind === "knight");
-                if (idx >= 0) send({ type: "PLAY_DEV_BEFORE_ROLL", handIndex: idx });
-              }}
             />
           }
-          playerRoster={<PlayerRoster game={game} viewerIndex={playerIndex} playerNames={namesForRoster} />}
           board={
-            <Board
-              state={game}
-              highlightVertices={hv}
-              highlightEdges={he}
-              highlightHexes={hh}
-              onPickVertex={(v) => {
-                if (game.phase === "SETUP_R1_SETTLEMENT" || game.phase === "SETUP_R2_SETTLEMENT")
-                  send({ type: "PLACE_SETUP_SETTLEMENT", vertexId: v });
-                else if (game.phase === "MAIN" && actionMode === "settlement")
-                  send({ type: "BUILD_SETTLEMENT", vertexId: v });
-                else if (game.phase === "MAIN" && actionMode === "city") send({ type: "BUILD_CITY", vertexId: v });
-              }}
-              onPickEdge={(edgeId) => {
-                if (game.phase === "SETUP_R1_ROAD" || game.phase === "SETUP_R2_ROAD")
-                  send({ type: "PLACE_SETUP_ROAD", edgeId });
-                else send({ type: "BUILD_ROAD", edgeId });
-              }}
-              onPickHex={(hexId) => send({ type: "MOVE_ROBBER", hexId })}
-            />
+            <div className="board-frame">
+              <BoardCanvas
+                game={game}
+                viewerIsActive={Boolean(active)}
+                viewerIndex={playerIndex}
+                onRollDice={() => send({ type: "ROLL_DICE" })}
+                onKnightBeforeRoll={() => {
+                  const idx = game.devHands[playerIndex].findIndex((c) => c.kind === "knight");
+                  if (idx >= 0) send({ type: "PLAY_DEV_BEFORE_ROLL", handIndex: idx });
+                }}
+              >
+                <Board
+                  state={game}
+                  highlightVertices={hv}
+                  highlightEdges={he}
+                  highlightHexes={hh}
+                  onPickVertex={(v) => {
+                    if (game.phase === "SETUP_R1_SETTLEMENT" || game.phase === "SETUP_R2_SETTLEMENT")
+                      send({ type: "PLACE_SETUP_SETTLEMENT", vertexId: v });
+                    else if (game.phase === "MAIN" && actionMode === "settlement")
+                      send({ type: "BUILD_SETTLEMENT", vertexId: v });
+                    else if (game.phase === "MAIN" && actionMode === "city") send({ type: "BUILD_CITY", vertexId: v });
+                  }}
+                  onPickEdge={(edgeId) => {
+                    if (game.phase === "SETUP_R1_ROAD" || game.phase === "SETUP_R2_ROAD")
+                      send({ type: "PLACE_SETUP_ROAD", edgeId });
+                    else send({ type: "BUILD_ROAD", edgeId });
+                  }}
+                  onPickHex={(hexId) => send({ type: "MOVE_ROBBER", hexId })}
+                />
+              </BoardCanvas>
+            </div>
           }
-          dock={
-            <GameDock
-              game={game}
-              playerIndex={playerIndex}
-              active={!!active}
-              send={send}
-              actionMode={actionMode}
-              setActionMode={setActionMode}
-              stealTargets={stealTargets}
-              discardNeed={discardNeed}
-              discardDraft={discardDraft}
-              setDiscardDraft={setDiscardDraft}
-              monoPick={monoPick}
-              setMonoPick={setMonoPick}
-              yop={yop}
-              setYop={setYop}
-              tradeTo={tradeTo}
-              setTradeTo={setTradeTo}
-              tradeGive={tradeGive}
-              setTradeGive={setTradeGive}
-              tradeWant={tradeWant}
-              setTradeWant={setTradeWant}
-              playerNames={namesForRoster}
-            />
+          sidebar={
+            <div className="game-sidebar-inner">
+              <GameLog entries={eventLog} />
+              <BankSupplyStrip bank={game.bank} />
+              <details className="chat-stub">
+                <summary>Chat</summary>
+                <p className="card-muted chat-stub-body">Live chat is not connected in this build.</p>
+              </details>
+              <div className="sidebar-opponents">
+                <h3 className="sidebar-section-title">Players</h3>
+                <PlayerRoster
+                  game={game}
+                  viewerIndex={playerIndex}
+                  playerNames={namesForRoster}
+                  excludeSelf
+                  orientation="column"
+                />
+              </div>
+              {dockProps ? <GameDockSidebar {...dockProps} /> : null}
+            </div>
           }
+          bottomBar={dockProps ? <GameDockBottomBar {...dockProps} /> : null}
         />
       )}
     </AppShell>

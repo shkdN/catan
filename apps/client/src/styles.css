@@ -921,19 +921,19 @@ code {
   padding: 0.4rem 0.5rem;
 }
 
-.app-main--play .game-layout {
+.app-main--play .game-main-split {
   flex: 1;
   min-height: 0;
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(232px, 24vw);
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 22vw);
   grid-template-rows: minmax(0, 1fr);
-  gap: 0.4rem;
+  gap: 0.45rem;
   align-items: stretch;
   overflow: hidden;
 }
 
-.app-main--play .board-wrap {
+.app-main--play .board-column {
   flex: none;
   min-width: 0;
   min-height: 0;
@@ -950,8 +950,9 @@ code {
   min-height: 0;
   min-width: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: stretch;
   padding: 0.35rem 0.4rem;
   border-radius: 14px;
   background:
@@ -963,39 +964,12 @@ code {
     0 6px 24px rgba(2, 12, 24, 0.45);
 }
 
-.board-svg-host {
-  flex: 1 1 auto;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .board-svg {
   width: 100%;
   height: 100%;
   max-width: 100%;
   max-height: 100%;
   display: block;
-}
-
-.app-main--play .dock {
-  flex: none;
-  min-width: 0;
-  min-height: 0;
-  max-width: none;
-  max-height: 100%;
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-width: thin;
-  padding-right: 2px;
-}
-
-.app-main--play .dock-inner {
-  gap: 0.45rem;
 }
 
 .app-main--play .dock-card {
@@ -1261,10 +1235,361 @@ code {
   line-height: 1.2;
 }
 
+.app-main--play .game-bottom {
+  flex-shrink: 0;
+  min-height: 0;
+}
+
+.app-main--play .game-sidebar {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.game-sidebar-inner {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding-right: 2px;
+}
+
+.sidebar-section-title {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  margin: 0.15rem 0 0.25rem;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.sidebar-opponents {
+  flex-shrink: 0;
+}
+
+.chat-stub {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-md);
+  padding: 0.35rem 0.5rem;
+  font-size: 0.82rem;
+}
+
+.chat-stub summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.chat-stub-body {
+  margin: 0.35rem 0 0;
+  font-size: 0.78rem;
+}
+
+/* Game log */
+.game-log {
+  flex: 1 1 120px;
+  min-height: 100px;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid #cfd8dc;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.game-log-header {
+  flex-shrink: 0;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #546e7a;
+  border-bottom: 1px solid #eceff1;
+  background: #fafafa;
+}
+
+.game-log-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.4rem 0.5rem;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.game-log-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.game-log-line {
+  margin-bottom: 0.35rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid #f0f4f8;
+}
+
+.game-log-line--you-gain {
+  background: rgba(232, 245, 233, 0.65);
+  margin-left: -0.35rem;
+  margin-right: -0.35rem;
+  padding-left: 0.35rem;
+  padding-right: 0.35rem;
+  border-radius: 4px;
+  border-bottom-color: transparent;
+}
+
+.game-log-line--you-lose {
+  background: rgba(255, 235, 238, 0.7);
+  margin-left: -0.35rem;
+  margin-right: -0.35rem;
+  padding-left: 0.35rem;
+  padding-right: 0.35rem;
+  border-radius: 4px;
+  border-bottom-color: transparent;
+}
+
+.game-log-res {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.12rem;
+  vertical-align: middle;
+  margin: 0 0.08rem;
+  color: var(--success);
+}
+
+.game-log-res-n {
+  font-weight: 800;
+  font-size: 0.72rem;
+  color: var(--ink);
+}
+
+/* Bank strip */
+.bank-strip {
+  flex-shrink: 0;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-md);
+  padding: 0.35rem 0.45rem;
+}
+
+.bank-strip-header {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-bottom: 0.25rem;
+}
+
+.bank-strip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+
+.bank-strip-cell {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.bank-strip-count {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+/* Board canvas (pan / zoom) */
+.board-canvas-outer {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.board-canvas-toolbar {
+  position: absolute;
+  z-index: 3;
+  top: 6px;
+  left: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.board-canvas-tool {
+  width: 28px;
+  height: 28px;
+  padding: 0 !important;
+  font-size: 1rem !important;
+  font-weight: 800 !important;
+  border-radius: 6px !important;
+  background: rgba(255, 255, 255, 0.92) !important;
+  border: 1px solid #90a4ae !important;
+  color: #263238 !important;
+}
+
+.board-canvas-hint {
+  font-size: 0.62rem;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  max-width: 9rem;
+  line-height: 1.25;
+}
+
+.board-canvas-panlayer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.board-canvas-boardslot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.board-canvas-dice {
+  position: absolute;
+  right: 5%;
+  bottom: 6%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.45rem;
+  pointer-events: auto;
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.35));
+}
+
+.board-canvas-dice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  justify-content: flex-end;
+}
+
+.board-canvas-rollbtn {
+  font-size: 0.88rem !important;
+  padding: 0.45rem 1rem !important;
+}
+
+/* Bottom action bar */
+.bottom-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+  padding: 0.45rem 0.55rem;
+  background: linear-gradient(180deg, #ffffff 0%, #f5f9fc 100%);
+  border: 1px solid #b0bec5;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 -2px 12px rgba(8, 40, 72, 0.08);
+}
+
+.bottom-bar-hand {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.bottom-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
+  flex: 2 1 280px;
+}
+
+.bottom-bar-build {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.bottom-bar-costs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.72rem;
+}
+
+.bottom-bar-cost-sep {
+  opacity: 0.45;
+}
+
+.bottom-bar-end {
+  margin-left: auto;
+}
+
+.bottom-bar-hint {
+  width: 100%;
+  margin: 0;
+  font-size: 0.74rem;
+}
+
+.resource-strip-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.resource-strip--bar {
+  flex: 1;
+  min-width: 0;
+}
+
+.resource-strip--bar .resource-chip {
+  min-width: 0;
+  flex: 1 1 52px;
+  padding: 0.28rem 0.35rem;
+}
+
+.resource-strip-bar-total {
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: #1565c0;
+  flex-shrink: 0;
+}
+
+.player-roster--column {
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+
+.player-roster--column .player-roster-card {
+  max-width: none;
+  width: 100%;
+}
+
+.phase-banner--slim.phase-banner--play {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 160px);
+}
+
 @media (max-width: 960px) {
-  .app-main--play .game-layout {
+  .app-main--play .game-main-split {
     grid-template-columns: 1fr;
-    grid-template-rows: minmax(180px, 46vh) minmax(0, 1fr);
+    grid-template-rows: minmax(200px, 44vh) minmax(0, 1fr);
   }
 
   .phase-banner--play {

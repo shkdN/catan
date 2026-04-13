@@ -2,24 +2,22 @@ import type { ReactNode } from "react";
 
 type Props = {
   phaseBanner: ReactNode;
-  playerRoster: ReactNode;
   board: ReactNode;
-  dock: ReactNode;
+  sidebar: ReactNode;
+  bottomBar: ReactNode;
 };
 
-export function GameView({ phaseBanner, playerRoster, board, dock }: Props) {
+export function GameView({ phaseBanner, board, sidebar, bottomBar }: Props) {
   return (
-    <div className="game-shell">
+    <div className="game-shell game-shell--colonist">
       {phaseBanner}
-      <div className="player-roster-scroll">{playerRoster}</div>
-      <div className="game-layout">
-        <div className="board-wrap">
-          <div className="board-frame">
-            <div className="board-svg-host">{board}</div>
-          </div>
-        </div>
-        <aside className="dock">{dock}</aside>
+      <div className="game-main-split">
+        <div className="board-column">{board}</div>
+        <aside className="game-sidebar" aria-label="Game panels">
+          {sidebar}
+        </aside>
       </div>
+      <footer className="game-bottom">{bottomBar}</footer>
     </div>
   );
 }

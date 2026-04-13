@@ -1,53 +1,20 @@
-import { useMemo, type Dispatch, type SetStateAction } from "react";
-import type { GameCommand, Resource } from "@catan/shared";
+import { useMemo } from "react";
+import type { Resource } from "@catan/shared";
 import { RESOURCES } from "@catan/shared";
-import type { GameState } from "@catan/engine";
-import {
-  canPay,
-  COST_CITY,
-  COST_DEV,
-  COST_ROAD,
-  COST_SETTLEMENT,
-  playerHarborPrivileges,
-  totalCards,
-} from "@catan/engine";
+import { canPay, COST_DEV, playerHarborPrivileges } from "@catan/engine";
 import { listMaritimeOptions } from "../maritimeUtils";
 import { bagTotal, emptyResourceBag, toPartialOffer } from "../tradeDraft";
+import type { GameDockSharedProps } from "../gameDockProps";
 import { ResourcePile } from "./ResourcePile";
-import { ResourceStrip } from "./ResourceStrip";
 import { ResourceStepper } from "./ResourceStepper";
 
-type Props = {
-  game: GameState;
-  playerIndex: number;
-  active: boolean;
-  send: (c: GameCommand) => void;
-  actionMode: "road" | "settlement" | "city" | null;
-  setActionMode: (m: "road" | "settlement" | "city" | null) => void;
-  stealTargets: number[];
-  discardNeed: number | undefined;
-  discardDraft: Record<string, number>;
-  setDiscardDraft: Dispatch<SetStateAction<Record<string, number>>>;
-  monoPick: Resource;
-  setMonoPick: (r: Resource) => void;
-  yop: [Resource, Resource];
-  setYop: Dispatch<SetStateAction<[Resource, Resource]>>;
-  tradeTo: number;
-  setTradeTo: (n: number) => void;
-  tradeGive: Record<Resource, number>;
-  setTradeGive: Dispatch<SetStateAction<Record<Resource, number>>>;
-  tradeWant: Record<Resource, number>;
-  setTradeWant: Dispatch<SetStateAction<Record<Resource, number>>>;
-  playerNames: string[];
-};
+type Props = GameDockSharedProps;
 
-export function GameDock({
+export function GameDockSidebar({
   game,
   playerIndex,
   active,
   send,
-  actionMode,
-  setActionMode,
   stealTargets,
   discardNeed,
   discardDraft,
@@ -78,27 +45,14 @@ export function GameDock({
 
   const myRes = game.resources[playerIndex]!;
   const partnerRes = game.resources[tradeTo] ?? emptyResourceBag();
-  const maxGive = useMemo(() => {
-    const m = { ...myRes };
-    return m;
-  }, [myRes]);
+  const maxGive = useMemo(() => ({ ...myRes }), [myRes]);
   const maxWant = useMemo(() => ({ ...partnerRes }), [partnerRes]);
-
   const canPropose = bagTotal(tradeGive) >= 1 && bagTotal(tradeWant) >= 1;
 
-  const needRoadCost = game.phase === "MAIN";
-  const affordRoad = canPay(myRes, COST_ROAD);
-  const affordSettlement = canPay(myRes, COST_SETTLEMENT);
-  const affordCity = canPay(myRes, COST_CITY);
   const affordDev = canPay(myRes, COST_DEV);
-  const hasSettlementToUpgrade = [...game.settlements.entries()].some(([, pl]) => pl === playerIndex);
-  const roadLimit = game.roadsBuilt[playerIndex] >= 15;
-  const roadBtnDisabled = roadLimit || (needRoadCost && !affordRoad);
-  const settleBtnDisabled = !affordSettlement || game.settlementsBuilt[playerIndex] >= 5;
-  const cityBtnDisabled = !affordCity || game.citiesBuilt[playerIndex] >= 4 || !hasSettlementToUpgrade;
 
   return (
-    <div className="dock-inner">
+    <div className="dock-sidebar-inner">
       {discardNeed !== undefined && (
         <section className="dock-card dock-card-alert">
           <h3>Discard {discardNeed}</h3>
@@ -183,129 +137,8 @@ export function GameDock({
         </section>
       )}
 
-      <ResourceStrip counts={game.resources[playerIndex]} total={totalCards(myRes)} />
-
       {active && (
-        <div className="dock-grid">
-          <section className="dock-card">
-            <h3>Turn</h3>
-            {game.phase === "PRE_ROLL" && (
-              <p className="card-muted dock-preroll-hint" style={{ margin: 0 }}>
-                Use the large <strong>Roll dice</strong> control in the top bar. You can also play a knight before rolling
-                from there if you hold one.
-              </p>
-            )}
-            {game.phase === "ROAD_BUILDING" && (
-              <p className="card-muted" style={{ margin: 0 }}>
-                Place {game.roadBuildingRemaining} free road(s) on the map.
-              </p>
-            )}
-            {game.phase === "MAIN" && (
-              <p className="card-muted" style={{ margin: 0 }}>
-                Main phase — build, trade, or end your turn.
-              </p>
-            )}
-          </section>
-
-          <section className="dock-card">
-            <h3>Build</h3>
-            {game.phase === "MAIN" && (
-              <>
-                <div className="row" style={{ marginBottom: 8 }}>
-                  <button type="button" className="btn-primary" onClick={() => send({ type: "END_TURN" })}>
-                    End turn
-                  </button>
-                </div>
-                <div className="build-costs card-muted">
-                  <div className="build-cost-row">
-                    <span>Road</span>
-                    <ResourcePile bundle={COST_ROAD} compact />
-                  </div>
-                  <div className="build-cost-row">
-                    <span>Settlement</span>
-                    <ResourcePile bundle={COST_SETTLEMENT} compact />
-                  </div>
-                  <div className="build-cost-row">
-                    <span>City</span>
-                    <ResourcePile bundle={COST_CITY} compact />
-                  </div>
-                </div>
-                <div className="row row-tight build-mode-buttons">
-                  <button
-                    type="button"
-                    className={actionMode === "road" ? "btn-primary" : ""}
-                    disabled={roadBtnDisabled && actionMode !== "road"}
-                    title={
-                      roadLimit
-                        ? "Maximum roads (15) already placed"
-                        : roadBtnDisabled && actionMode !== "road"
-                          ? "Need 1 wood and 1 brick in hand to build a road"
-                          : "Place a road on a highlighted edge"
-                    }
-                    onClick={() => {
-                      if (actionMode === "road") setActionMode(null);
-                      else {
-                        if (roadBtnDisabled) return;
-                        setActionMode("road");
-                      }
-                    }}
-                  >
-                    Road
-                  </button>
-                  <button
-                    type="button"
-                    className={actionMode === "settlement" ? "btn-primary" : ""}
-                    disabled={settleBtnDisabled && actionMode !== "settlement"}
-                    title={
-                      settleBtnDisabled && actionMode !== "settlement"
-                        ? "Need wood, brick, sheep, and wheat (or settlement limit reached)"
-                        : "Place a settlement on a highlighted corner"
-                    }
-                    onClick={() => {
-                      if (actionMode === "settlement") setActionMode(null);
-                      else {
-                        if (settleBtnDisabled) return;
-                        setActionMode("settlement");
-                      }
-                    }}
-                  >
-                    Settlement
-                  </button>
-                  <button
-                    type="button"
-                    className={actionMode === "city" ? "btn-primary" : ""}
-                    disabled={cityBtnDisabled && actionMode !== "city"}
-                    title={
-                      cityBtnDisabled && actionMode !== "city"
-                        ? "Need 3 ore and 2 wheat, a settlement to upgrade, and city slots"
-                        : "Upgrade a settlement to a city"
-                    }
-                    onClick={() => {
-                      if (actionMode === "city") setActionMode(null);
-                      else {
-                        if (cityBtnDisabled) return;
-                        setActionMode("city");
-                      }
-                    }}
-                  >
-                    City
-                  </button>
-                </div>
-              </>
-            )}
-            {(game.phase === "MAIN" || game.phase === "ROAD_BUILDING") && actionMode && (
-              <p className="dock-hint">
-                {game.phase === "ROAD_BUILDING" || (actionMode === "road" && !roadBtnDisabled)
-                  ? "Select a highlighted edge on the map."
-                  : actionMode === "settlement" && !settleBtnDisabled
-                    ? "Select a highlighted corner on the map."
-                    : actionMode === "city" && !cityBtnDisabled
-                      ? "Select one of your settlements to upgrade."
-                      : "Choose a build mode above (only highlighted spots you can afford are valid)."}
-              </p>
-            )}
-          </section>
-
+        <div className="dock-grid dock-grid-sidebar">
           {game.phase === "MAIN" && (
             <section className="dock-card dock-card-wide">
               <h3>Trade</h3>
