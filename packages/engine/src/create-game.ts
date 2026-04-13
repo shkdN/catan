@@ -1,0 +1,78 @@
+import type { DevCardKind, Resource } from "@catan/shared";
+import { buildStandardBoardGraph } from "./board-graph.js";
+import { generateBoard } from "./board-gen.js";
+import { createRng, shuffleInPlace } from "./rng.js";
+import type { GameState } from "./game-types.js";
+
+function buildDevDeck(rng: () => number): DevCardKind[] {
+  const deck: DevCardKind[] = [
+    ...Array(14).fill("knight"),
+    ...Array(5).fill("vp"),
+    ...Array(2).fill("monopoly"),
+    ...Array(2).fill("year_of_plenty"),
+    ...Array(2).fill("road_building"),
+  ] as DevCardKind[];
+  shuffleInPlace(deck, rng);
+  return deck;
+}
+
+export function createGameState(
+  playerCount: 2 | 3 | 4,
+  seed: number,
+  beginnerMap: boolean,
+): GameState {
+  const rng = createRng(seed);
+  const graph = buildStandardBoardGraph();
+  const board = generateBoard(graph, seed, beginnerMap);
+  const bank: Record<Resource, number> = {
+    wood: 19,
+    brick: 19,
+    sheep: 19,
+    wheat: 19,
+    ore: 19,
+  };
+  const resources = Array.from({ length: playerCount }, () => ({
+    wood: 0,
+    brick: 0,
+    sheep: 0,
+    wheat: 0,
+    ore: 0,
+  }));
+  const devDeck = buildDevDeck(rng);
+  return {
+    version: 1,
+    graph,
+    playerCount,
+    rngState: (seed ^ 0x9e3779b9) >>> 0,
+    turnNumber: 1,
+    activePlayer: 0,
+    phase: "SETUP_R1_SETTLEMENT",
+    terrain: [...board.terrain],
+    number: [...board.number],
+    robberHex: board.robberHex,
+    bank,
+    resources,
+    settlements: new Map(),
+    cities: new Map(),
+    roads: new Map(),
+    roadsBuilt: Array(playerCount).fill(0),
+    settlementsBuilt: Array(playerCount).fill(0),
+    citiesBuilt: Array(playerCount).fill(0),
+    devDeck,
+    devDiscard: [],
+    devHands: Array.from({ length: playerCount }, () => []),
+    playedKnights: Array(playerCount).fill(0),
+    longestRoadPlayer: null,
+    largestArmyPlayer: null,
+    dice: null,
+    devPlayedThisTurn: false,
+    devBoughtThisTurn: false,
+    lastSettlementVertex: null,
+    discardRequired: new Map(),
+    robberMovedTo: null,
+    roadBuildingRemaining: 0,
+    tradeOffer: null,
+    winner: null,
+    setupSecondSettlement: new Map(),
+  };
+}

@@ -1,0 +1,54 @@
+export type Resource = "wood" | "brick" | "sheep" | "wheat" | "ore";
+
+export type Terrain = Resource | "desert";
+
+export type DevCardKind =
+  | "knight"
+  | "vp"
+  | "monopoly"
+  | "year_of_plenty"
+  | "road_building";
+
+export const RESOURCES: Resource[] = ["wood", "brick", "sheep", "wheat", "ore"];
+
+export type GameCommand =
+  | { type: "START_GAME"; playerCount: 2 | 3 | 4; boardSeed?: number; beginnerMap?: boolean }
+  | { type: "PLACE_SETUP_SETTLEMENT"; vertexId: number }
+  | { type: "PLACE_SETUP_ROAD"; edgeId: number }
+  | { type: "PLAY_DEV_BEFORE_ROLL"; handIndex: number }
+  | { type: "ROLL_DICE" }
+  | { type: "DISCARD"; cards: Partial<Record<Resource, number>> }
+  | { type: "MOVE_ROBBER"; hexId: number }
+  | { type: "CHOOSE_STEAL_TARGET"; victimPlayerIndex: number }
+  | { type: "END_TURN" }
+  | { type: "BUILD_ROAD"; edgeId: number }
+  | { type: "BUILD_SETTLEMENT"; vertexId: number }
+  | { type: "BUILD_CITY"; vertexId: number }
+  | { type: "BUY_DEV_CARD" }
+  | { type: "PLAY_KNIGHT"; handIndex: number }
+  | { type: "PLAY_MONOPOLY"; handIndex: number; resource: Resource }
+  | { type: "PLAY_YEAR_OF_PLENTY"; handIndex: number; picks: [Resource, Resource] }
+  | { type: "PLAY_ROAD_BUILDING"; handIndex: number }
+  | { type: "MARITIME_TRADE"; give: Resource; giveAmount: number; take: Resource; takeAmount: number }
+  | { type: "OFFER_TRADE"; to: number; give: Partial<Record<Resource, number>>; want: Partial<Record<Resource, number>> }
+  | { type: "ACCEPT_TRADE" }
+  | { type: "REJECT_TRADE" }
+  | { type: "CANCEL_TRADE" };
+
+export type WireErrorCode =
+  | "NOT_YOUR_TURN"
+  | "INVALID_COMMAND"
+  | "ILLEGAL_MOVE"
+  | "ROOM_NOT_FOUND"
+  | "NOT_IN_ROOM";
+
+export type WireServerMessage =
+  | { type: "STATE"; state: unknown; version: number; playerNames?: string[] }
+  | { type: "JOINED"; roomCode: string; playerSecret: string; playerIndex: number }
+  | { type: "ERROR"; code: WireErrorCode; message: string };
+
+export type WireClientMessage =
+  | { type: "CREATE_ROOM"; playerName: string }
+  | { type: "JOIN_ROOM"; roomCode: string; playerName: string }
+  | { type: "RECONNECT"; roomCode: string; playerSecret: string }
+  | { type: "COMMAND"; command: GameCommand };

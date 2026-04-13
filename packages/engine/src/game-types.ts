@@ -1,0 +1,78 @@
+import type { DevCardKind, Resource } from "@catan/shared";
+import type { BoardGraph } from "./board-graph.js";
+
+export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+
+export type DevHandCard = {
+  id: string;
+  kind: DevCardKind;
+  boughtOnTurn: number;
+};
+
+export type TradeOffer = {
+  from: number;
+  to: number;
+  give: Partial<Record<Resource, number>>;
+  want: Partial<Record<Resource, number>>;
+};
+
+export type GamePhase =
+  | "SETUP_R1_SETTLEMENT"
+  | "SETUP_R1_ROAD"
+  | "SETUP_R2_SETTLEMENT"
+  | "SETUP_R2_ROAD"
+  | "PRE_ROLL"
+  | "ROLL"
+  | "DISCARD"
+  | "ROBBER_MOVE"
+  | "ROBBER_STEAL"
+  | "MAIN"
+  | "ROAD_BUILDING"
+  | "ENDED";
+
+export type GameState = {
+  version: number;
+  graph: BoardGraph;
+  playerCount: 2 | 3 | 4;
+  /** RNG stream for steals etc. */
+  rngState: number;
+  turnNumber: number;
+  activePlayer: number;
+  phase: GamePhase;
+  /** Hex terrain and production numbers */
+  terrain: import("@catan/shared").Terrain[];
+  number: (number | null)[];
+  robberHex: number;
+  bank: Record<Resource, number>;
+  resources: Record<Resource, number>[];
+  settlements: Map<number, number>;
+  cities: Map<number, number>;
+  roads: Map<number, number>;
+  roadsBuilt: number[];
+  settlementsBuilt: number[];
+  citiesBuilt: number[];
+  devDeck: DevCardKind[];
+  devDiscard: DevCardKind[];
+  devHands: DevHandCard[][];
+  playedKnights: number[];
+  longestRoadPlayer: number | null;
+  largestArmyPlayer: number | null;
+  dice: [number, number] | null;
+  devPlayedThisTurn: boolean;
+  /** Cannot play dev cards bought this turn */
+  devBoughtThisTurn: boolean;
+  /** Last settlement placed in setup (for road attachment) */
+  lastSettlementVertex: number | null;
+  /** Players who must still discard (count) */
+  discardRequired: Map<number, number>;
+  /** Robber move: hex chosen, waiting steal */
+  robberMovedTo: number | null;
+  /** Road building card: roads left to place */
+  roadBuildingRemaining: number;
+  tradeOffer: TradeOffer | null;
+  winner: number | null;
+  /** Second settlement in setup for income */
+  setupSecondSettlement: Map<number, number>;
+};
+
+export type ApplyResult = { state: GameState; events?: string[] };
