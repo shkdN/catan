@@ -1,5 +1,9 @@
+import { createElement } from 'react'
+import type { Resource } from '@catan/shared'
 import type { BoardGraph, GameState, HarborKind } from '@catan/engine'
 import { edgeMidpoint, hexCenterPixel, vertexPixel } from '@catan/engine'
+import type { LucideIcon } from 'lucide-react'
+import { Cloud, Mountain, ToyBrick, Trees, Wheat } from 'lucide-react'
 
 type CoastalDock = {
   eid: number
@@ -7,6 +11,11 @@ type CoastalDock = {
   my: number
   bx: number
   by: number
+  /** Settlement corners at the ends of this coastal hex edge (vertex pixels). */
+  v0x: number
+  v0y: number
+  v1x: number
+  v1y: number
   tanDeg: number
   outDeg: number
   harbor: HarborKind | null
@@ -42,13 +51,26 @@ function collectCoastalDocks(
     ox /= olen
     oy /= olen
     const harbor = graph.edgeHarbor[eid]
-    /** Push trade badges / piers further into the water; connector line ties them to the hex edge. */
-    const badgeOffset = harbor ? 52 : 36
+    /** Far out in the water; pier lines run from (bx,by) to both settlement corners of this coastal edge. */
+    const badgeOffset = harbor ? 58 : 42
     const bx = mx + ox * badgeOffset
     const by = my + oy * badgeOffset
     const tanDeg = (Math.atan2(ty, tx) * 180) / Math.PI
     const outDeg = (Math.atan2(oy, ox) * 180) / Math.PI
-    list.push({ eid, mx, my, bx, by, tanDeg, outDeg, harbor })
+    list.push({
+      eid,
+      mx,
+      my,
+      bx,
+      by,
+      v0x: p0.x,
+      v0y: p0.y,
+      v1x: p1.x,
+      v1y: p1.y,
+      tanDeg,
+      outDeg,
+      harbor,
+    })
   }
   return list
 }
@@ -87,6 +109,30 @@ const terrainPatImg: Record<string, string> = {
 const PLAYER_FILL = ['#ef5350', '#42a5f5', '#ffee58', '#66bb6a']
 const PLAYER_STROKE = ['#b71c1c', '#0d47a1', '#f57f17', '#1b5e20']
 const PLAYER_ROOF = ['#e57373', '#64b5f6', '#fff176', '#81c784']
+
+const dockResourceLucide: Record<Resource, LucideIcon> = {
+  wood: Trees,
+  brick: ToyBrick,
+  sheep: Cloud,
+  wheat: Wheat,
+  ore: Mountain,
+}
+
+function DockResourceIcon({ resource }: { resource: Resource }) {
+  const Icon = dockResourceLucide[resource]
+  return (
+    <foreignObject x={-28} y={-12} width={24} height={24} pointerEvents="none">
+      {createElement(
+        'div',
+        {
+          xmlns: 'http://www.w3.org/1999/xhtml',
+          className: 'board-dock-res-fo-inner',
+        },
+        <Icon size={22} strokeWidth={2.2} aria-hidden />,
+      )}
+    </foreignObject>
+  )
+}
 
 type Props = {
   state: GameState
@@ -131,16 +177,16 @@ export default function Board({
   }
   const pad = 80
   const coastalDocks = collectCoastalDocks(graph, HEX_SIZE, centers)
-  const dockMargin = 88
+  const dockMargin = 96
   let vx0 = minX - pad
   let vy0 = minY - pad
   let vx1 = maxX + pad
   let vy1 = maxY + pad
   for (const d of coastalDocks) {
-    vx0 = Math.min(vx0, d.bx - dockMargin)
-    vx1 = Math.max(vx1, d.bx + dockMargin)
-    vy0 = Math.min(vy0, d.by - dockMargin)
-    vy1 = Math.max(vy1, d.by + dockMargin)
+    vx0 = Math.min(vx0, d.bx - dockMargin, d.v0x, d.v1x)
+    vx1 = Math.max(vx1, d.bx + dockMargin, d.v0x, d.v1x)
+    vy0 = Math.min(vy0, d.by - dockMargin, d.v0y, d.v1y)
+    vy1 = Math.max(vy1, d.by + dockMargin, d.v0y, d.v1y)
   }
   const vb = `${vx0} ${vy0} ${vx1 - vx0} ${vy1 - vy0}`
 
@@ -283,20 +329,31 @@ export default function Board({
         )
       })}
 
-      {/* Pier lines from open water to the coastal hex edge */}
+      {/* Pier lines from open water to both settlement corners of the coastal hex edge */}
       <g aria-label="Dock connectors" pointerEvents="none">
         {coastalDocks.map((d) => (
-          <line
-            key={`dock-conn-${d.eid}`}
-            x1={d.bx}
-            y1={d.by}
-            x2={d.mx}
-            y2={d.my}
-            stroke="#3d2817"
-            strokeWidth={2.4}
-            strokeLinecap="round"
-            strokeOpacity={0.9}
-          />
+          <g key={`dock-conn-${d.eid}`}>
+            <line
+              x1={d.bx}
+              y1={d.by}
+              x2={d.v0x}
+              y2={d.v0y}
+              stroke="#3d2817"
+              strokeWidth={2.4}
+              strokeLinecap="round"
+              strokeOpacity={0.9}
+            />
+            <line
+              x1={d.bx}
+              y1={d.by}
+              x2={d.v1x}
+              y2={d.v1y}
+              stroke="#3d2817"
+              strokeWidth={2.4}
+              strokeLinecap="round"
+              strokeOpacity={0.9}
+            />
+          </g>
         ))}
       </g>
 
@@ -354,14 +411,7 @@ export default function Board({
                       stroke="#1e3a5a"
                       strokeWidth={1.5}
                     />
-                    <image
-                      href={terrainSprite[res!]!}
-                      x={-28}
-                      y={-12}
-                      width={24}
-                      height={24}
-                      preserveAspectRatio="xMidYMid slice"
-                    />
+                    <DockResourceIcon resource={res!} />
                     <text
                       x={14}
                       y={5}

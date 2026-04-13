@@ -141,9 +141,6 @@ export function BoardCanvas({
         <button type="button" className="board-canvas-tool" onClick={resetView} title="Reset pan & zoom">
           ⟲
         </button>
-        <span className="board-canvas-hint" title="Drag on the map to move it; wheel zooms">
-          Drag map · wheel zoom
-        </span>
       </div>
       <div
         className="board-canvas-panlayer"

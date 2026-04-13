@@ -19,6 +19,7 @@ export function GameDockBottomBar({
   send,
   actionMode,
   setActionMode,
+  playerNames,
 }: Props) {
   const myRes = game.resources[playerIndex]!;
   const affordRoad = canPay(myRes, COST_ROAD);
@@ -34,23 +35,26 @@ export function GameDockBottomBar({
   const devBtnDisabled =
     game.phase !== "MAIN" || !affordDev || game.devDeck.length === 0;
 
-  const showMainBar =
-    active && (game.phase === "MAIN" || game.phase === "ROAD_BUILDING" || game.phase === "PRE_ROLL");
+  const showBuildBar = game.phase === "MAIN" || game.phase === "ROAD_BUILDING" || game.phase === "PRE_ROLL";
+  const mustBeActive = !active;
 
   const preRoll = game.phase === "PRE_ROLL";
   const main = game.phase === "MAIN";
   const rb = game.phase === "ROAD_BUILDING";
+  const rollerName = playerNames[game.activePlayer] ?? `Player ${game.activePlayer}`;
+
+  const waitTurn = mustBeActive ? (preRoll ? `Waiting for ${rollerName} to roll.` : "Not your turn.") : undefined;
 
   return (
     <div className="bottom-bar">
       <div className="bottom-bar-hand">
         <ResourceStrip counts={myRes} total={totalCards(myRes)} layout="bar" />
       </div>
-      {showMainBar && (
+      {showBuildBar && (
         <div className="bottom-bar-actions">
-          {preRoll && (
+          {preRoll && mustBeActive && (
             <p className="bottom-bar-hint card-muted">
-              <strong>Click the dice</strong> on the board to roll. Drag the map to pan · wheel zooms.
+              Waiting for <strong>{rollerName}</strong> to roll.
             </p>
           )}
           <div className="bottom-bar-build">
@@ -58,16 +62,22 @@ export function GameDockBottomBar({
               cost={COST_ROAD}
               hand={myRes}
               subtitle={
-                preRoll ? "Roll the dice first." : roadLimit ? "Maximum roads (15) placed." : undefined
+                waitTurn ??
+                (preRoll && active ? "Roll the dice first." : undefined) ??
+                (roadLimit ? "Maximum roads (15) placed." : undefined)
               }
             >
               <button
                 type="button"
                 className={actionMode === "road" || rb ? "btn-primary" : ""}
-                disabled={preRoll || (rb ? roadLimit : roadBtnDisabled && actionMode !== "road")}
+                disabled={
+                  mustBeActive ||
+                  preRoll ||
+                  (rb ? roadLimit : roadBtnDisabled && actionMode !== "road")
+                }
                 aria-label="Road"
                 onClick={() => {
-                  if (preRoll) return;
+                  if (mustBeActive || preRoll) return;
                   if (rb) return;
                   if (actionMode === "road") setActionMode(null);
                   else {
@@ -82,15 +92,17 @@ export function GameDockBottomBar({
             <BuildCostTooltip
               cost={COST_SETTLEMENT}
               hand={myRes}
-              subtitle={preRoll ? "Roll the dice first." : undefined}
+              subtitle={waitTurn ?? (preRoll && active ? "Roll the dice first." : undefined)}
             >
               <button
                 type="button"
                 className={actionMode === "settlement" ? "btn-primary" : ""}
-                disabled={preRoll || rb || (settleBtnDisabled && actionMode !== "settlement")}
+                disabled={
+                  mustBeActive || preRoll || rb || (settleBtnDisabled && actionMode !== "settlement")
+                }
                 aria-label="Settlement"
                 onClick={() => {
-                  if (preRoll || rb) return;
+                  if (mustBeActive || preRoll || rb) return;
                   if (actionMode === "settlement") setActionMode(null);
                   else {
                     if (settleBtnDisabled) return;
@@ -105,20 +117,18 @@ export function GameDockBottomBar({
               cost={COST_CITY}
               hand={myRes}
               subtitle={
-                preRoll
-                  ? "Roll the dice first."
-                  : !hasSettlementToUpgrade
-                    ? "Upgrade one of your settlements first."
-                    : undefined
+                waitTurn ??
+                (preRoll && active ? "Roll the dice first." : undefined) ??
+                (!hasSettlementToUpgrade ? "Upgrade one of your settlements first." : undefined)
               }
             >
               <button
                 type="button"
                 className={actionMode === "city" ? "btn-primary" : ""}
-                disabled={preRoll || rb || (cityBtnDisabled && actionMode !== "city")}
+                disabled={mustBeActive || preRoll || rb || (cityBtnDisabled && actionMode !== "city")}
                 aria-label="City"
                 onClick={() => {
-                  if (preRoll || rb) return;
+                  if (mustBeActive || preRoll || rb) return;
                   if (actionMode === "city") setActionMode(null);
                   else {
                     if (cityBtnDisabled) return;
@@ -133,20 +143,18 @@ export function GameDockBottomBar({
               cost={COST_DEV}
               hand={myRes}
               subtitle={
-                preRoll
-                  ? "Roll the dice first."
-                  : game.devDeck.length === 0
-                    ? "No development cards left in the deck."
-                    : undefined
+                waitTurn ??
+                (preRoll && active ? "Roll the dice first." : undefined) ??
+                (game.devDeck.length === 0 ? "No development cards left in the deck." : undefined)
               }
             >
               <button
                 type="button"
                 className="bottom-bar-dev-buy"
-                disabled={preRoll || devBtnDisabled}
+                disabled={mustBeActive || preRoll || devBtnDisabled}
                 aria-label="Development card"
                 onClick={() => {
-                  if (game.phase !== "MAIN" || !affordDev || game.devDeck.length === 0) return;
+                  if (mustBeActive || game.phase !== "MAIN" || !affordDev || game.devDeck.length === 0) return;
                   send({ type: "BUY_DEV_CARD" });
                 }}
               >
@@ -154,15 +162,15 @@ export function GameDockBottomBar({
               </button>
             </BuildCostTooltip>
           </div>
-          {main && (
+          {main && active && (
             <button type="button" className="btn-primary bottom-bar-end" onClick={() => send({ type: "END_TURN" })}>
               End turn
             </button>
           )}
-          {rb && (
+          {rb && active && (
             <p className="bottom-bar-hint card-muted">Place {game.roadBuildingRemaining} free road(s).</p>
           )}
-          {(main || rb) && actionMode && (
+          {(main || rb) && actionMode && active && (
             <p className="bottom-bar-hint">
               {rb || (actionMode === "road" && !roadBtnDisabled)
                 ? "Tap a highlighted edge."

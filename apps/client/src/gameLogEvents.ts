@@ -148,7 +148,7 @@ export function deriveGameLogEvents(
     const roller = prev.activePlayer;
     push([
       { kind: "text", text: name(names, roller) },
-      { kind: "text", text: ` rolled ${d1}+${d2}=${sum}.` },
+      { kind: "text", text: ` rolled ${sum}.` },
     ]);
     if (sum === 7) {
       if (next.discardRequired.size > 0) {
@@ -201,18 +201,12 @@ export function deriveGameLogEvents(
     }
   }
 
-  /* --- Robber hex moved --- */
-  if (prev.robberHex !== next.robberHex) {
-    push([
-      { kind: "text", text: name(names, next.activePlayer) },
-      { kind: "text", text: " moved the robber." },
-    ]);
-  }
-
-  /* --- Steal: single card from one victim to active player (robber resolve) --- */
+  /* --- Steal: single card from one victim to active player (robber resolve); before “moved robber” so steal toasts show first. --- */
   const stealPhase =
     (prev.phase === "ROBBER_STEAL" && next.phase === "MAIN") ||
-    (prev.phase === "ROBBER_MOVE" && next.phase === "MAIN");
+    (prev.phase === "ROBBER_STEAL" && next.phase === "PRE_ROLL") ||
+    (prev.phase === "ROBBER_MOVE" && next.phase === "MAIN") ||
+    (prev.phase === "ROBBER_MOVE" && next.phase === "PRE_ROLL");
   if (stealPhase) {
     const thief = prev.activePlayer;
     for (let victim = 0; victim < next.playerCount; victim++) {
@@ -229,7 +223,7 @@ export function deriveGameLogEvents(
               [
                 { kind: "text", text: "You stole " },
                 { kind: "res", resource: r, count: 1 },
-                { kind: "text", text: ` from ${name(names, victim)}.` },
+                { kind: "text", text: ` from ${name(names, victim)} with the robber.` },
               ],
               "you-gain",
             );
@@ -255,6 +249,14 @@ export function deriveGameLogEvents(
         }
       }
     }
+  }
+
+  /* --- Robber hex moved --- */
+  if (prev.robberHex !== next.robberHex) {
+    push([
+      { kind: "text", text: name(names, next.activePlayer) },
+      { kind: "text", text: " moved the robber." },
+    ]);
   }
 
   /* --- Discard --- */

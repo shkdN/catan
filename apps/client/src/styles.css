@@ -976,6 +976,15 @@ code {
   fill: #1a1208;
 }
 
+.board-dock-res-fo-inner {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1a2433;
+}
+
 .app-main--play .dock-card {
   padding: 0.55rem 0.65rem;
 }
@@ -1419,14 +1428,6 @@ code {
   background: rgba(255, 255, 255, 0.92) !important;
   border: 1px solid #90a4ae !important;
   color: #263238 !important;
-}
-
-.board-canvas-hint {
-  font-size: 0.62rem;
-  color: rgba(255, 255, 255, 0.92);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
-  max-width: 9rem;
-  line-height: 1.25;
 }
 
 .board-canvas-panlayer {
