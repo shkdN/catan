@@ -14,13 +14,13 @@ import {
 } from "@catan/engine";
 import Board from "./Board";
 import { BoardCanvas } from "./BoardCanvas";
-import { deriveGameLogEvents, type LogEntry } from "./gameLogEvents";
+import { deriveGameLogEvents, logEntryToPlainText } from "./gameLogEvents";
 import { emptyResourceBag } from "./tradeDraft";
 import { AppShell } from "./ui/AppShell";
 import { BankSupplyStrip } from "./ui/BankSupplyStrip";
 import { GameDockBottomBar } from "./ui/GameDockBottomBar";
 import { GameDockSidebar } from "./ui/GameDockSidebar";
-import { GameLog } from "./ui/GameLog";
+import { GameLogToasts, type ToastItem } from "./ui/GameLogToasts";
 import { GameView } from "./ui/GameView";
 import { LobbyView } from "./ui/LobbyView";
 import { PhaseBanner } from "./ui/PhaseBanner";
@@ -30,7 +30,6 @@ const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || "http://localhost:3001";
 
 export default function App() {
   const [socket, setSocket] = useState<Socket | null>(null);
-  const [err, setErr] = useState<string | null>(null);
   const [roomCode, setRoomCode] = useState("");
   const [playerSecret, setPlayerSecret] = useState("");
   const [playerIndex, setPlayerIndex] = useState<number | null>(null);
@@ -48,8 +47,28 @@ export default function App() {
   const [tradeGive, setTradeGive] = useState(emptyResourceBag);
   const [tradeWant, setTradeWant] = useState(emptyResourceBag);
   const [yop, setYop] = useState<[Resource, Resource]>(["wheat", "wheat"]);
-  const [eventLog, setEventLog] = useState<LogEntry[]>([]);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const toastTimersRef = useRef<Map<string, number>>(new Map());
   const prevGameRef = useRef<GameState | null>(null);
+
+  const dismissToast = useCallback((id: string) => {
+    const tid = toastTimersRef.current.get(id);
+    if (tid !== undefined) window.clearTimeout(tid);
+    toastTimersRef.current.delete(id);
+    setToasts((t) => t.filter((x) => x.id !== id));
+  }, []);
+
+  const enqueueToast = useCallback(
+    (text: string, tone: ToastItem["tone"], durationMs = 4200) => {
+      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+      setToasts((t) => [...t.slice(-6), { id, text, tone }]);
+      const tid = window.setTimeout(() => dismissToast(id), durationMs);
+      toastTimersRef.current.set(id, tid);
+    },
+    [dismissToast],
+  );
+  const enqueueToastRef = useRef(enqueueToast);
+  enqueueToastRef.current = enqueueToast;
 
   const send = useCallback(
     (cmd: GameCommand) => {
@@ -73,8 +92,10 @@ export default function App() {
     const s = io(SOCKET_URL, { transports: ["websocket", "polling"] });
     setSocket(s);
     s.on("msg", (m: WireServerMessage) => {
-      setErr(null);
-      if (m.type === "ERROR") setErr(`${m.code}: ${m.message}`);
+      if (m.type === "ERROR") {
+        enqueueToastRef.current(`${m.code}: ${m.message}`, "error", 6500);
+        return;
+      }
       if (m.type === "JOINED") {
         setRoomCode(m.roomCode);
         setPlayerSecret(m.playerSecret);
@@ -171,10 +192,11 @@ export default function App() {
   }, [game, playerNames]);
 
   useEffect(() => {
-    if (!game) {
-      prevGameRef.current = null;
-      setEventLog([]);
-    }
+    if (game) return;
+    prevGameRef.current = null;
+    for (const tid of toastTimersRef.current.values()) window.clearTimeout(tid);
+    toastTimersRef.current.clear();
+    setToasts([]);
   }, [game]);
 
   useEffect(() => {
@@ -182,25 +204,17 @@ export default function App() {
     const prev = prevGameRef.current;
     if (!prev) {
       prevGameRef.current = game;
-      const welcome: LogEntry = {
-        id: `welcome-${roomCode}-${game.version}`,
-        at: Date.now(),
-        parts: [
-          {
-            kind: "text",
-            text: "Match connected — the log shows rolls, production, trades, and robber steals.",
-          },
-        ],
-      };
-      setEventLog((e) => (e.length === 0 ? [welcome] : e));
+      enqueueToast("Match connected — rolls, trades, and steals pop up here as toasts.", "info");
       return;
     }
     if (prev.version < game.version) {
       const lines = deriveGameLogEvents(prev, game, namesForRoster, playerIndex);
-      if (lines.length > 0) setEventLog((e) => [...e, ...lines].slice(-250));
+      for (const line of lines) {
+        enqueueToast(logEntryToPlainText(line), line.tone ?? "info");
+      }
     }
     prevGameRef.current = game;
-  }, [game, playerIndex, namesForRoster, roomCode]);
+  }, [game, playerIndex, namesForRoster, enqueueToast]);
 
   const dockProps = useMemo(() => {
     if (!game || playerIndex === null) return null;
@@ -256,6 +270,7 @@ export default function App() {
 
   return (
     <AppShell subtitle={headerSubtitle} playMode={!!game}>
+      <GameLogToasts items={toasts} onDismiss={dismissToast} />
       {!game && (
         <LobbyView
           socket={socket}
@@ -275,7 +290,6 @@ export default function App() {
           }
         />
       )}
-      {err && <div className="error">{err}</div>}
       {game && playerIndex !== null && (
         <GameView
           phaseBanner={
@@ -324,7 +338,6 @@ export default function App() {
           }
           sidebar={
             <div className="game-sidebar-inner">
-              <GameLog entries={eventLog} />
               <BankSupplyStrip bank={game.bank} />
               <details className="chat-stub">
                 <summary>Chat</summary>

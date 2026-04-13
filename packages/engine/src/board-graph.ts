@@ -214,15 +214,61 @@ export function buildStandardBoardGraph(): BoardGraph {
     { type: "specific", resource: "ore" },
     { type: "generic" },
   ];
+
   const nCoast = coastalEdges.length;
-  const usedIdx = new Set<number>();
-  for (let i = 0; i < harborSequence.length && nCoast > 0; i++) {
-    let idx = nCoast === 1 ? 0 : Math.round((i * (nCoast - 1)) / 8);
-    let guard = 0;
-    while (usedIdx.has(idx) && guard++ < nCoast) idx = (idx + 1) % nCoast;
-    usedIdx.add(idx);
-    const eid = coastalEdges[idx];
-    if (eid !== undefined) harborOnEdge[eid] = harborSequence[i];
+  const maxSlots = maxHarborsWithoutSharedVertex(coastalEdges, edgeVertices);
+  const nTarget = Math.min(harborSequence.length, maxSlots);
+
+  function popcnt(mask: number): number {
+    let c = 0;
+    let x = mask;
+    while (x) {
+      c += x & 1;
+      x >>>= 1;
+    }
+    return c;
+  }
+
+  function coastalMaskIndependent(mask: number): boolean {
+    const pick: number[] = [];
+    for (let i = 0; i < nCoast; i++) {
+      if (mask & (1 << i)) pick.push(coastalEdges[i]!);
+    }
+    const share = (e1: number, e2: number) => {
+      const [a0, a1] = edgeVertices[e1]!;
+      const [b0, b1] = edgeVertices[e2]!;
+      return a0 === b0 || a0 === b1 || a1 === b0 || a1 === b1;
+    };
+    for (let a = 0; a < pick.length; a++) {
+      for (let b = a + 1; b < pick.length; b++) {
+        if (share(pick[a]!, pick[b]!)) return false;
+      }
+    }
+    return true;
+  }
+
+  let chosenMask: number | null = null;
+  let chosenCount = 0;
+  for (let want = nTarget; want >= 1; want--) {
+    for (let mask = 0; mask < 1 << nCoast; mask++) {
+      if (popcnt(mask) !== want) continue;
+      if (!coastalMaskIndependent(mask)) continue;
+      chosenMask = mask;
+      chosenCount = want;
+      break;
+    }
+    if (chosenMask !== null) break;
+  }
+
+  if (chosenMask !== null) {
+    const seq = harborSequence.slice(0, chosenCount);
+    let hi = 0;
+    for (let i = 0; i < nCoast; i++) {
+      if (chosenMask & (1 << i)) {
+        harborOnEdge[coastalEdges[i]!] = seq[hi]!;
+        hi++;
+      }
+    }
   }
 
   return {
@@ -239,6 +285,42 @@ export function buildStandardBoardGraph(): BoardGraph {
     edgeHarbor: harborOnEdge,
     neighbors: neighbors.map((n) => Object.freeze([...n])) as readonly (readonly number[])[],
   };
+}
+
+/**
+ * Maximum number of harbors that can sit on the given coastal edge ids with no two on edges that share a vertex.
+ * Used to cap the standard harbor list on small island perimeters (brute force, m ≤ 22).
+ */
+export function maxHarborsWithoutSharedVertex(
+  coastalEdgeIds: readonly number[],
+  edgeVertices: ReadonlyArray<readonly [number, number]>,
+): number {
+  const m = coastalEdgeIds.length;
+  if (m === 0) return 0;
+  if (m > 22) return Math.floor(m / 2);
+  const share = (e1: number, e2: number) => {
+    const [a0, a1] = edgeVertices[e1]!;
+    const [b0, b1] = edgeVertices[e2]!;
+    return a0 === b0 || a0 === b1 || a1 === b0 || a1 === b1;
+  };
+  let best = 0;
+  for (let mask = 0; mask < 1 << m; mask++) {
+    const pick: number[] = [];
+    for (let i = 0; i < m; i++) {
+      if (mask & (1 << i)) pick.push(coastalEdgeIds[i]!);
+    }
+    let ok = true;
+    for (let a = 0; a < pick.length && ok; a++) {
+      for (let b = a + 1; b < pick.length; b++) {
+        if (share(pick[a]!, pick[b]!)) {
+          ok = false;
+          break;
+        }
+      }
+    }
+    if (ok && pick.length > best) best = pick.length;
+  }
+  return best;
 }
 
 export function hexesAdjacent(graph: BoardGraph, a: number, b: number): boolean {

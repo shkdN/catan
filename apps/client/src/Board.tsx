@@ -1,136 +1,54 @@
 import type { BoardGraph, GameState, HarborKind } from '@catan/engine'
 import { edgeMidpoint, hexCenterPixel, vertexPixel } from '@catan/engine'
 
-/**
- * Harbor badge position: radially outward from board center (separates nearby ports)
- * plus a small stagger along the edge so adjacent harbors do not stack.
- */
-function harborPosition(
-  graph: BoardGraph,
-  eid: number,
-  size: number,
-  centers: { x: number; y: number }[],
-) {
-  const hk = graph.edgeHarbor[eid]
-  if (!hk) return null
-  const [v0, v1] = graph.edgeVertices[eid]!
-  const p0 = vertexPixel(graph, v0, size)
-  const p1 = vertexPixel(graph, v1, size)
-  const mx = (p0.x + p1.x) / 2
-  const my = (p0.y + p1.y) / 2
-  const dx = p1.x - p0.x
-  const dy = p1.y - p0.y
-  const L = Math.hypot(dx, dy) || 1
-  const tx = dx / L
-  const ty = dy / L
-  let bcx = 0
-  let bcy = 0
-  for (const c of centers) {
-    bcx += c.x
-    bcy += c.y
-  }
-  bcx /= Math.max(1, centers.length)
-  bcy /= Math.max(1, centers.length)
-  const vx = mx - bcx
-  const vy = my - bcy
-  let olen = Math.hypot(vx, vy)
-  let ox: number
-  let oy: number
-  if (olen < 1e-3 || !Number.isFinite(olen)) {
-    ox = -ty
-    oy = tx
-    olen = 1
-  } else {
-    ox = vx / olen
-    oy = vy / olen
-  }
-  const radial = 26
-  const along = Math.sin(eid * 1.37 + mx * 0.01) * 12
-  const x = mx + ox * radial + tx * along
-  const y = my + oy * radial + ty * along
-  return { x, y, harbor: hk }
+type CoastalDock = {
+  eid: number
+  mx: number
+  my: number
+  bx: number
+  by: number
+  tanDeg: number
+  outDeg: number
+  harbor: HarborKind | null
 }
 
-/** Small mooring peg on coastal edges that are not maritime harbors (fills “empty” coast). */
-function mooringPosition(
+/** Every perimeter sea–land edge gets a dock: harbors show trade badges; others show a small pier. */
+function collectCoastalDocks(
   graph: BoardGraph,
-  eid: number,
   size: number,
   centers: { x: number; y: number }[],
-) {
-  if (graph.edgeHarbor[eid]) return null
-  const [ha, hb] = graph.edgeHexes[eid]!
-  const coastal = (ha >= 0 && hb < 0) || (hb >= 0 && ha < 0)
-  if (!coastal) return null
-  const m = edgeMidpoint(graph, eid, size)
-  const mx = m.x
-  const my = m.y
-  let bcx = 0
-  let bcy = 0
-  for (const c of centers) {
-    bcx += c.x
-    bcy += c.y
-  }
-  bcx /= Math.max(1, centers.length)
-  bcy /= Math.max(1, centers.length)
-  const vx = mx - bcx
-  const vy = my - bcy
-  let olen = Math.hypot(vx, vy)
-  let ox: number
-  let oy: number
-  if (olen < 1e-3 || !Number.isFinite(olen)) {
+): CoastalDock[] {
+  const list: CoastalDock[] = []
+  for (let eid = 0; eid < graph.edgeCount; eid++) {
+    const [ha, hb] = graph.edgeHexes[eid]!
+    const coastal = (ha >= 0 && hb < 0) || (hb >= 0 && ha < 0)
+    if (!coastal) continue
+    const landHex = ha >= 0 ? ha : hb
+    const H = centers[landHex]!
+    const m = edgeMidpoint(graph, eid, size)
+    const mx = m.x
+    const my = m.y
     const [v0, v1] = graph.edgeVertices[eid]!
     const p0 = vertexPixel(graph, v0, size)
     const p1 = vertexPixel(graph, v1, size)
-    const tx = p1.x - p0.x
-    const ty = p1.y - p0.y
-    const L = Math.hypot(tx, ty) || 1
-    ox = -ty / L
-    oy = tx / L
-    olen = 1
-  } else {
-    ox = vx / olen
-    oy = vy / olen
-  }
-  const radial = 10
-  const along = Math.sin(eid * 2.1 + my * 0.02) * 6
-  const [v0, v1] = graph.edgeVertices[eid]!
-  const p0 = vertexPixel(graph, v0, size)
-  const p1 = vertexPixel(graph, v1, size)
-  const dx = p1.x - p0.x
-  const dy = p1.y - p0.y
-  const L = Math.hypot(dx, dy) || 1
-  const tx = dx / L
-  const ty = dy / L
-  const x = mx + ox * radial + tx * along
-  const y = my + oy * radial + ty * along
-  return { x, y, eid }
-}
-
-function collectHarbors(
-  graph: BoardGraph,
-  size: number,
-  centers: { x: number; y: number }[],
-) {
-  const list: { eid: number; x: number; y: number; harbor: HarborKind }[] = []
-  for (let eid = 0; eid < graph.edgeCount; eid++) {
-    const pos = harborPosition(graph, eid, size, centers)
-    if (!pos) continue
-    list.push({ eid, ...pos })
-  }
-  return list
-}
-
-function collectMoorings(
-  graph: BoardGraph,
-  size: number,
-  centers: { x: number; y: number }[],
-) {
-  const list: { eid: number; x: number; y: number }[] = []
-  for (let eid = 0; eid < graph.edgeCount; eid++) {
-    const pos = mooringPosition(graph, eid, size, centers)
-    if (!pos) continue
-    list.push(pos)
+    const dx = p1.x - p0.x
+    const dy = p1.y - p0.y
+    const L = Math.hypot(dx, dy) || 1
+    const tx = dx / L
+    const ty = dy / L
+    let ox = mx - H.x
+    let oy = my - H.y
+    const olen = Math.hypot(ox, oy) || 1
+    ox /= olen
+    oy /= olen
+    const harbor = graph.edgeHarbor[eid]
+    /** Push trade badges / piers further into the water; connector line ties them to the hex edge. */
+    const badgeOffset = harbor ? 52 : 36
+    const bx = mx + ox * badgeOffset
+    const by = my + oy * badgeOffset
+    const tanDeg = (Math.atan2(ty, tx) * 180) / Math.PI
+    const outDeg = (Math.atan2(oy, ox) * 180) / Math.PI
+    list.push({ eid, mx, my, bx, by, tanDeg, outDeg, harbor })
   }
   return list
 }
@@ -212,25 +130,17 @@ export default function Board({
     maxY = Math.max(maxY, c.y + HEX_SIZE)
   }
   const pad = 80
-  const harborList = collectHarbors(graph, HEX_SIZE, centers)
-  const mooringList = collectMoorings(graph, HEX_SIZE, centers)
-  const harborMargin = 52
-  const mooringMargin = 16
+  const coastalDocks = collectCoastalDocks(graph, HEX_SIZE, centers)
+  const dockMargin = 88
   let vx0 = minX - pad
   let vy0 = minY - pad
   let vx1 = maxX + pad
   let vy1 = maxY + pad
-  for (const h of harborList) {
-    vx0 = Math.min(vx0, h.x - harborMargin)
-    vx1 = Math.max(vx1, h.x + harborMargin)
-    vy0 = Math.min(vy0, h.y - harborMargin)
-    vy1 = Math.max(vy1, h.y + harborMargin)
-  }
-  for (const m of mooringList) {
-    vx0 = Math.min(vx0, m.x - mooringMargin)
-    vx1 = Math.max(vx1, m.x + mooringMargin)
-    vy0 = Math.min(vy0, m.y - mooringMargin)
-    vy1 = Math.max(vy1, m.y + mooringMargin)
+  for (const d of coastalDocks) {
+    vx0 = Math.min(vx0, d.bx - dockMargin)
+    vx1 = Math.max(vx1, d.bx + dockMargin)
+    vy0 = Math.min(vy0, d.by - dockMargin)
+    vy1 = Math.max(vy1, d.by + dockMargin)
   }
   const vb = `${vx0} ${vy0} ${vx1 - vx0} ${vy1 - vy0}`
 
@@ -373,105 +283,131 @@ export default function Board({
         )
       })}
 
-      {/* Harbors: 3:1 text only; 2:1 shows resource icon + ratio (Colonist-style cue). */}
-      <g aria-label="Harbors">
-        {harborList.map((h) => {
-          const hk = h.harbor
-          const isGeneric = hk.type === 'generic'
-          const a11y =
-            hk.type === 'generic'
-              ? 'Generic port: trade three of one resource for one from the bank'
-              : `Two-for-one ${hk.resource} port`
-          const res = hk.type === 'specific' ? hk.resource : null
+      {/* Pier lines from open water to the coastal hex edge */}
+      <g aria-label="Dock connectors" pointerEvents="none">
+        {coastalDocks.map((d) => (
+          <line
+            key={`dock-conn-${d.eid}`}
+            x1={d.bx}
+            y1={d.by}
+            x2={d.mx}
+            y2={d.my}
+            stroke="#3d2817"
+            strokeWidth={2.4}
+            strokeLinecap="round"
+            strokeOpacity={0.9}
+          />
+        ))}
+      </g>
+
+      {/* Coastal docks: trade harbors + plain piers on every sea-facing hex edge */}
+      <g aria-label="Coastal docks" pointerEvents="none">
+        {coastalDocks.map((d) => {
+          const hk = d.harbor
+          if (hk) {
+            const isGeneric = hk.type === 'generic'
+            const a11y =
+              hk.type === 'generic'
+                ? 'Generic port: trade three of one resource for one from the bank'
+                : `Two-for-one ${hk.resource} port`
+            const res = hk.type === 'specific' ? hk.resource : null
+            return (
+              <g
+                key={`dock-${d.eid}`}
+                transform={`translate(${d.bx},${d.by}) rotate(${d.tanDeg})`}
+              >
+                <title>{a11y}</title>
+                {isGeneric ? (
+                  <>
+                    <rect
+                      x={-26}
+                      y={-13}
+                      width={52}
+                      height={26}
+                      rx={8}
+                      fill="#fffef7"
+                      stroke="#1e3a5a"
+                      strokeWidth={1.5}
+                    />
+                    <text
+                      x={0}
+                      y={5}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      fontSize={14}
+                      fontWeight={800}
+                      fill="#102a43"
+                      fontFamily="DM Sans, system-ui, sans-serif"
+                    >
+                      3:1
+                    </text>
+                  </>
+                ) : (
+                  <>
+                    <rect
+                      x={-32}
+                      y={-14}
+                      width={64}
+                      height={28}
+                      rx={8}
+                      fill="#fffef7"
+                      stroke="#1e3a5a"
+                      strokeWidth={1.5}
+                    />
+                    <image
+                      href={terrainSprite[res!]!}
+                      x={-28}
+                      y={-12}
+                      width={24}
+                      height={24}
+                      preserveAspectRatio="xMidYMid slice"
+                    />
+                    <text
+                      x={14}
+                      y={5}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      fontSize={12}
+                      fontWeight={800}
+                      fill="#102a43"
+                      fontFamily="DM Sans, system-ui, sans-serif"
+                    >
+                      2:1
+                    </text>
+                  </>
+                )}
+              </g>
+            )
+          }
           return (
             <g
-              key={`harbor-${h.eid}`}
-              transform={`translate(${h.x},${h.y})`}
-              pointerEvents="none"
+              key={`dock-${d.eid}`}
+              transform={`translate(${d.bx},${d.by}) rotate(${d.outDeg - 90})`}
             >
-              <title>{a11y}</title>
-              {isGeneric ? (
-                <>
-                  <rect
-                    x={-26}
-                    y={-13}
-                    width={52}
-                    height={26}
-                    rx={8}
-                    fill="#fffef7"
-                    stroke="#1e3a5a"
-                    strokeWidth={1.5}
-                  />
-                  <text
-                    x={0}
-                    y={5}
-                    textAnchor="middle"
-                    dominantBaseline="middle"
-                    fontSize={14}
-                    fontWeight={800}
-                    fill="#102a43"
-                    fontFamily="DM Sans, system-ui, sans-serif"
-                  >
-                    3:1
-                  </text>
-                </>
-              ) : (
-                <>
-                  <rect
-                    x={-32}
-                    y={-14}
-                    width={64}
-                    height={28}
-                    rx={8}
-                    fill="#fffef7"
-                    stroke="#1e3a5a"
-                    strokeWidth={1.5}
-                  />
-                  <image
-                    href={terrainSprite[res!]!}
-                    x={-28}
-                    y={-12}
-                    width={24}
-                    height={24}
-                    preserveAspectRatio="xMidYMid slice"
-                  />
-                  <text
-                    x={14}
-                    y={5}
-                    textAnchor="middle"
-                    dominantBaseline="middle"
-                    fontSize={12}
-                    fontWeight={800}
-                    fill="#102a43"
-                    fontFamily="DM Sans, system-ui, sans-serif"
-                  >
-                    2:1
-                  </text>
-                </>
-              )}
+              <title>Coastal dock</title>
+              <rect
+                x={-2.5}
+                y={-9}
+                width={5}
+                height={18}
+                rx={1.2}
+                fill="#5d4037"
+                stroke="#3e2723"
+                strokeWidth={0.8}
+              />
+              <rect
+                x={-4}
+                y={-11}
+                width={8}
+                height={3}
+                rx={1}
+                fill="#8d6e63"
+                stroke="#4e342e"
+                strokeWidth={0.5}
+              />
             </g>
           )
         })}
-      </g>
-
-      {/* Decorative moorings on every coastal edge without a trade harbor */}
-      <g aria-label="Coastal moorings" pointerEvents="none">
-        {mooringList.map((m) => (
-          <g key={`moor-${m.eid}`} transform={`translate(${m.x},${m.y})`}>
-            <title>Coast</title>
-            <rect
-              x={-2.5}
-              y={-9}
-              width={5}
-              height={18}
-              rx={1.2}
-              fill="#5d4037"
-              stroke="#3e2723"
-              strokeWidth={0.8}
-            />
-            <rect x={-4} y={-11} width={8} height={3} rx={1} fill="#8d6e63" stroke="#4e342e" strokeWidth={0.5} />
-          </g>
-        ))}
       </g>
 
       {/* Placed roads */}
@@ -653,17 +589,18 @@ export default function Board({
         <g key={`t${h}`} pointerEvents="none">
           {pip[h] != null && (
             <text
+              className="board-hex-pip-num"
               x={c.x}
               y={c.y + 6}
               textAnchor="middle"
               fontSize={pip[h] === 6 || pip[h] === 8 ? 19 : 16}
-              fill={pip[h] === 6 || pip[h] === 8 ? '#b71c1c' : '#2c2418'}
+              fill={pip[h] === 6 || pip[h] === 8 ? '#b71c1c' : '#1a1208'}
               fontWeight="800"
               fontFamily="DM Sans, system-ui, sans-serif"
               style={{
                 paintOrder: 'stroke fill',
-                stroke: 'rgba(255,255,255,0.35)',
-                strokeWidth: 3,
+                stroke: 'rgba(255,255,255,0.92)',
+                strokeWidth: 4,
               }}
             >
               {pip[h]}

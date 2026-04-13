@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { applyCommand, buildStandardBoardGraph, canMaritime, createGameState, generateBoard } from "./index.js";
+import {
+  applyCommand,
+  buildStandardBoardGraph,
+  canMaritime,
+  createGameState,
+  generateBoard,
+  maxHarborsWithoutSharedVertex,
+} from "./index.js";
 import { legalRoadEdges, legalSettlementVertices } from "./rules-helpers.js";
 
 describe("createGameState", () => {
@@ -43,6 +50,37 @@ describe("board generation", () => {
             expect(na === 8 && n2 === 6).toBe(false);
           }
         }
+      }
+    }
+  });
+});
+
+describe("standard board graph", () => {
+  it("places the maximum harbors with no two on edges that share a vertex", () => {
+    const g = buildStandardBoardGraph();
+    const coastal: number[] = [];
+    for (let e = 0; e < g.edgeCount; e++) {
+      const [ha, hb] = g.edgeHexes[e]!;
+      if ((ha >= 0 && hb < 0) || (hb >= 0 && ha < 0)) {
+        const realHex = ha >= 0 ? ha : hb;
+        if (realHex >= 0) coastal.push(e);
+      }
+    }
+    const capacity = maxHarborsWithoutSharedVertex(coastal, g.edgeVertices);
+    const harborEdges: number[] = [];
+    for (let e = 0; e < g.edgeCount; e++) {
+      if (g.edgeHarbor[e]) harborEdges.push(e);
+    }
+    const harborKinds = 9;
+    expect(harborEdges.length).toBe(Math.min(harborKinds, capacity));
+    function shareVertex(e1: number, e2: number): boolean {
+      const [a0, a1] = g.edgeVertices[e1]!;
+      const [b0, b1] = g.edgeVertices[e2]!;
+      return a0 === b0 || a0 === b1 || a1 === b0 || a1 === b1;
+    }
+    for (let i = 0; i < harborEdges.length; i++) {
+      for (let j = i + 1; j < harborEdges.length; j++) {
+        expect(shareVertex(harborEdges[i]!, harborEdges[j]!)).toBe(false);
       }
     }
   });

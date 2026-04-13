@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { Resource } from "@catan/shared";
 import { RESOURCES } from "@catan/shared";
-import { canPay, COST_DEV, playerHarborPrivileges } from "@catan/engine";
+import { playerHarborPrivileges, totalCards } from "@catan/engine";
 import { listMaritimeOptions } from "../maritimeUtils";
 import { bagTotal, emptyResourceBag, toPartialOffer } from "../tradeDraft";
 import type { GameDockSharedProps } from "../gameDockProps";
@@ -44,12 +44,14 @@ export function GameDockSidebar({
   }, [harbor]);
 
   const myRes = game.resources[playerIndex]!;
-  const partnerRes = game.resources[tradeTo] ?? emptyResourceBag();
+  const partnerTotal = totalCards(game.resources[tradeTo] ?? emptyResourceBag());
   const maxGive = useMemo(() => ({ ...myRes }), [myRes]);
-  const maxWant = useMemo(() => ({ ...partnerRes }), [partnerRes]);
+  /** Opponents' hands are hidden; server still validates trades. */
+  const maxWant = useMemo(
+    () => Object.fromEntries(RESOURCES.map((r) => [r, 19])) as Record<Resource, number>,
+    [],
+  );
   const canPropose = bagTotal(tradeGive) >= 1 && bagTotal(tradeWant) >= 1;
-
-  const affordDev = canPay(myRes, COST_DEV);
 
   return (
     <div className="dock-sidebar-inner">
@@ -184,7 +186,7 @@ export function GameDockSidebar({
                   </select>
                 </label>
                 <p className="partner-hand-hint card-muted">
-                  They have (max you can ask for): <ResourcePile bundle={partnerRes} compact />
+                  They hold <strong>{partnerTotal}</strong> resource cards (exact mix hidden).
                 </p>
                 <div className="trade-preview-bar">
                   <div className="trade-preview-side">
@@ -245,20 +247,9 @@ export function GameDockSidebar({
           {game.phase === "MAIN" && (
             <section className="dock-card">
               <h3>Development</h3>
-              <div className="build-cost-row card-muted" style={{ marginBottom: 6 }}>
-                <span>Dev card cost</span>
-                <ResourcePile bundle={COST_DEV} compact />
-              </div>
-              <div className="row" style={{ marginBottom: 8 }}>
-                <button
-                  type="button"
-                  disabled={!affordDev}
-                  title={!affordDev ? "Need 1 sheep, 1 wheat, and 1 ore" : "Draw a development card"}
-                  onClick={() => send({ type: "BUY_DEV_CARD" })}
-                >
-                  Buy dev card
-                </button>
-              </div>
+              <p className="card-muted" style={{ margin: "0 0 8px", fontSize: "0.78rem" }}>
+                Buy new cards from the <strong>Dev card</strong> button in the bar below.
+              </p>
               <ul className="dev-list">
                 {game.devHands[playerIndex].map((c, i) => {
                   const blocked = c.boughtOnTurn === game.turnNumber || game.devPlayedThisTurn;

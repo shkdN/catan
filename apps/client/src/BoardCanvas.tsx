@@ -38,6 +38,8 @@ export function BoardCanvas({
     origPanX: number;
     origPanY: number;
     dragging: boolean;
+    /** Only set after movement exceeds slop so simple taps reach the board SVG. */
+    captureActive: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -69,12 +71,8 @@ export function BoardCanvas({
         origPanX: pan.x,
         origPanY: pan.y,
         dragging: false,
+        captureActive: false,
       };
-      try {
-        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-      } catch {
-        /* ignore */
-      }
     },
     [pan.x, pan.y],
   );
@@ -87,6 +85,13 @@ export function BoardCanvas({
     if (!s.dragging) {
       if (dx * dx + dy * dy < PAN_SLOP * PAN_SLOP) return;
       s.dragging = true;
+      const el = e.currentTarget as HTMLElement;
+      try {
+        el.setPointerCapture(e.pointerId);
+        s.captureActive = true;
+      } catch {
+        /* ignore */
+      }
     }
     setPan({ x: s.origPanX + dx, y: s.origPanY + dy });
   }, []);
@@ -95,11 +100,14 @@ export function BoardCanvas({
     const s = panSession.current;
     if (!s || e.pointerId !== s.pointerId) return;
     const wasDragging = s.dragging;
+    const hadCapture = s.captureActive;
     panSession.current = null;
-    try {
-      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
-    } catch {
-      /* ignore */
+    if (hadCapture) {
+      try {
+        (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+      } catch {
+        /* ignore */
+      }
     }
     if (wasDragging) suppressClickUntil.current = Date.now() + SUPPRESS_CLICK_MS;
   }, []);

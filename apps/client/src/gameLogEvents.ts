@@ -14,6 +14,27 @@ export type LogEntry = {
   tone?: "info" | "you-gain" | "you-lose";
 };
 
+const RES_LABEL: Record<Resource, string> = {
+  wood: "wood",
+  brick: "brick",
+  sheep: "sheep",
+  wheat: "wheat",
+  ore: "ore",
+};
+
+/** Plain text for toast notifications (no HTML). */
+export function logEntryToPlainText(e: LogEntry): string {
+  return e.parts
+    .map((p) => {
+      if (p.kind === "text") return p.text;
+      const lab = RES_LABEL[p.resource];
+      const n = p.count;
+      if (n != null && n > 1) return `${n}× ${lab}`;
+      return lab;
+    })
+    .join("");
+}
+
 function name(names: string[], i: number) {
   return names[i] ?? `Player ${i}`;
 }
@@ -88,16 +109,27 @@ export function deriveGameLogEvents(
       const d = resDelta(prev.resources[ns.p]!, next.resources[ns.p]!);
       const gained = RESOURCES.filter((r) => (d[r] ?? 0) > 0);
       if (gained.length > 0) {
-        const parts: LogPart[] = [
-          { kind: "text", text: name(names, ns.p) },
-          { kind: "text", text: " received starting resources: " },
-        ];
-        gained.forEach((r, i) => {
-          if (i > 0) parts.push({ kind: "text", text: ", " });
-          parts.push({ kind: "res", resource: r, count: d[r] });
-        });
-        parts.push({ kind: "text", text: "." });
-        push(parts, ns.p === viewerIndex ? "you-gain" : "info");
+        if (ns.p === viewerIndex) {
+          const parts: LogPart[] = [
+            { kind: "text", text: name(names, ns.p) },
+            { kind: "text", text: " received starting resources: " },
+          ];
+          gained.forEach((r, i) => {
+            if (i > 0) parts.push({ kind: "text", text: ", " });
+            parts.push({ kind: "res", resource: r, count: d[r] });
+          });
+          parts.push({ kind: "text", text: "." });
+          push(parts, "you-gain");
+        } else {
+          const n = gained.reduce((s, r) => s + (d[r] ?? 0), 0);
+          push([
+            { kind: "text", text: name(names, ns.p) },
+            {
+              kind: "text",
+              text: ` received ${n} starting resource card${n === 1 ? "" : "s"}.`,
+            },
+          ]);
+        }
       }
     }
   }
@@ -134,17 +166,25 @@ export function deriveGameLogEvents(
         const d = resDelta(prev.resources[p]!, next.resources[p]!);
         const gained = RESOURCES.filter((r) => (d[r] ?? 0) > 0);
         if (gained.length === 0) continue;
-        const parts: LogPart[] = [
-          { kind: "text", text: name(names, p) },
-          { kind: "text", text: " received " },
-        ];
-        gained.forEach((r, i) => {
-          const n = d[r]!;
-          if (i > 0) parts.push({ kind: "text", text: i === gained.length - 1 ? " and " : ", " });
-          parts.push({ kind: "res", resource: r, count: n });
-        });
-        parts.push({ kind: "text", text: "." });
-        push(parts, p === viewerIndex ? "you-gain" : "info");
+        if (p === viewerIndex) {
+          const parts: LogPart[] = [
+            { kind: "text", text: name(names, p) },
+            { kind: "text", text: " received " },
+          ];
+          gained.forEach((r, i) => {
+            const n = d[r]!;
+            if (i > 0) parts.push({ kind: "text", text: i === gained.length - 1 ? " and " : ", " });
+            parts.push({ kind: "res", resource: r, count: n });
+          });
+          parts.push({ kind: "text", text: "." });
+          push(parts, "you-gain");
+        } else {
+          const n = gained.reduce((s, r) => s + (d[r] ?? 0), 0);
+          push([
+            { kind: "text", text: name(names, p) },
+            { kind: "text", text: ` received ${n} resource card${n === 1 ? "" : "s"}.` },
+          ]);
+        }
       }
     }
   }
@@ -184,15 +224,33 @@ export function deriveGameLogEvents(
       if (vLost.length === 1 && tGain.length === 1 && vLost[0] === tGain[0]) {
         const r = vLost[0]!;
         if (vd[r] === -1 && td[r] === 1) {
-          const parts: LogPart[] = [
-            { kind: "text", text: name(names, thief) },
-            { kind: "text", text: " stole " },
-            { kind: "res", resource: r, count: 1 },
-            { kind: "text", text: " from " },
-            { kind: "text", text: name(names, victim) },
-            { kind: "text", text: "." },
-          ];
-          push(parts, victim === viewerIndex ? "you-lose" : thief === viewerIndex ? "you-gain" : "info");
+          if (thief === viewerIndex) {
+            push(
+              [
+                { kind: "text", text: "You stole " },
+                { kind: "res", resource: r, count: 1 },
+                { kind: "text", text: ` from ${name(names, victim)}.` },
+              ],
+              "you-gain",
+            );
+          } else if (victim === viewerIndex) {
+            push(
+              [
+                { kind: "text", text: name(names, thief) },
+                { kind: "text", text: " stole " },
+                { kind: "res", resource: r, count: 1 },
+                { kind: "text", text: " from you." },
+              ],
+              "you-lose",
+            );
+          } else {
+            push([
+              { kind: "text", text: name(names, thief) },
+              { kind: "text", text: " stole a card from " },
+              { kind: "text", text: name(names, victim) },
+              { kind: "text", text: "." },
+            ]);
+          }
           break;
         }
       }
@@ -207,17 +265,25 @@ export function deriveGameLogEvents(
       const d = resDelta(prev.resources[p]!, next.resources[p]!);
       const lost = RESOURCES.filter((r) => (d[r] ?? 0) < 0);
       if (lost.length > 0) {
-        const parts: LogPart[] = [
-          { kind: "text", text: name(names, p) },
-          { kind: "text", text: " discarded " },
-        ];
-        lost.forEach((r, i) => {
-          const n = -(d[r] ?? 0);
-          if (i > 0) parts.push({ kind: "text", text: ", " });
-          parts.push({ kind: "res", resource: r, count: n });
-        });
-        parts.push({ kind: "text", text: "." });
-        push(parts, p === viewerIndex ? "you-lose" : "info");
+        if (p === viewerIndex) {
+          const parts: LogPart[] = [
+            { kind: "text", text: name(names, p) },
+            { kind: "text", text: " discarded " },
+          ];
+          lost.forEach((r, i) => {
+            const n = -(d[r] ?? 0);
+            if (i > 0) parts.push({ kind: "text", text: ", " });
+            parts.push({ kind: "res", resource: r, count: n });
+          });
+          parts.push({ kind: "text", text: "." });
+          push(parts, "you-lose");
+        } else {
+          const n = lost.reduce((s, r) => s - (d[r] ?? 0), 0);
+          push([
+            { kind: "text", text: name(names, p) },
+            { kind: "text", text: ` discarded ${n} card${n === 1 ? "" : "s"}.` },
+          ]);
+        }
       }
     }
   }
@@ -284,16 +350,25 @@ export function deriveGameLogEvents(
         (c) => !next.devHands[next.activePlayer]!.some((nc) => nc.id === c.id) && c.kind === "year_of_plenty",
       );
       if (playedYop) {
-        const parts: LogPart[] = [
-          { kind: "text", text: name(names, next.activePlayer) },
-          { kind: "text", text: " played Year of Plenty and took " },
-        ];
-        up.forEach((r, i) => {
-          if (i > 0) parts.push({ kind: "text", text: " and " });
-          parts.push({ kind: "res", resource: r, count: d[r] });
-        });
-        parts.push({ kind: "text", text: " from the bank." });
-        push(parts, next.activePlayer === viewerIndex ? "you-gain" : "info");
+        if (next.activePlayer === viewerIndex) {
+          const parts: LogPart[] = [
+            { kind: "text", text: name(names, next.activePlayer) },
+            { kind: "text", text: " played Year of Plenty and took " },
+          ];
+          up.forEach((r, i) => {
+            if (i > 0) parts.push({ kind: "text", text: " and " });
+            parts.push({ kind: "res", resource: r, count: d[r] });
+          });
+          parts.push({ kind: "text", text: " from the bank." });
+          push(parts, "you-gain");
+        } else {
+          push([
+            {
+              kind: "text",
+              text: `${name(names, next.activePlayer)} played Year of Plenty.`,
+            },
+          ]);
+        }
       }
     }
   }
