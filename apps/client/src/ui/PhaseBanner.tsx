@@ -61,8 +61,12 @@ export function PhaseBanner({ game, version, roomCode, playerNames, viewerIndex,
                 Your turn — <strong>roll the dice</strong> on the map.
               </span>
             ) : (
-              <span>
-                Waiting for <strong>{activeName}</strong> to roll…
+              <span className="phase-phase-line">
+                <span className="phase-chip">{phaseShortLabel("PRE_ROLL")}</span>
+                <span className="phase-turn-who">
+                  Turn: <strong>{activeName}</strong>
+                  {viewerIndex === game.activePlayer ? " (you)" : ""}
+                </span>
               </span>
             )
           ) : (

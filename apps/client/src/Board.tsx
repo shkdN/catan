@@ -21,7 +21,7 @@ type CoastalDock = {
   harbor: HarborKind | null
 }
 
-/** Every perimeter sea–land edge gets a dock: harbors show trade badges; others show a small pier. */
+/** Sea–land edges that carry a harbor token (2:1 or 3:1); used for dock art and pier lines. */
 function collectCoastalDocks(
   graph: BoardGraph,
   size: number,
@@ -177,12 +177,13 @@ export default function Board({
   }
   const pad = 80
   const coastalDocks = collectCoastalDocks(graph, HEX_SIZE, centers)
+  const tradeDocks = coastalDocks.filter((d) => d.harbor)
   const dockMargin = 96
   let vx0 = minX - pad
   let vy0 = minY - pad
   let vx1 = maxX + pad
   let vy1 = maxY + pad
-  for (const d of coastalDocks) {
+  for (const d of tradeDocks) {
     vx0 = Math.min(vx0, d.bx - dockMargin, d.v0x, d.v1x)
     vx1 = Math.max(vx1, d.bx + dockMargin, d.v0x, d.v1x)
     vy0 = Math.min(vy0, d.by - dockMargin, d.v0y, d.v1y)
@@ -331,7 +332,7 @@ export default function Board({
 
       {/* Pier lines from open water to both settlement corners of the coastal hex edge */}
       <g aria-label="Dock connectors" pointerEvents="none">
-        {coastalDocks.map((d) => (
+        {tradeDocks.map((d) => (
           <g key={`dock-conn-${d.eid}`}>
             <line
               x1={d.bx}
@@ -357,104 +358,74 @@ export default function Board({
         ))}
       </g>
 
-      {/* Coastal docks: trade harbors + plain piers on every sea-facing hex edge */}
+      {/* Nine harbor docks (2:1 / 3:1); layout and kinds come from engine (random, never sharing a corner). */}
       <g aria-label="Coastal docks" pointerEvents="none">
-        {coastalDocks.map((d) => {
-          const hk = d.harbor
-          if (hk) {
-            const isGeneric = hk.type === 'generic'
-            const a11y =
-              hk.type === 'generic'
-                ? 'Generic port: trade three of one resource for one from the bank'
-                : `Two-for-one ${hk.resource} port`
-            const res = hk.type === 'specific' ? hk.resource : null
-            return (
-              <g
-                key={`dock-${d.eid}`}
-                transform={`translate(${d.bx},${d.by}) rotate(${d.tanDeg})`}
-              >
-                <title>{a11y}</title>
-                {isGeneric ? (
-                  <>
-                    <rect
-                      x={-26}
-                      y={-13}
-                      width={52}
-                      height={26}
-                      rx={8}
-                      fill="#fffef7"
-                      stroke="#1e3a5a"
-                      strokeWidth={1.5}
-                    />
-                    <text
-                      x={0}
-                      y={5}
-                      textAnchor="middle"
-                      dominantBaseline="middle"
-                      fontSize={14}
-                      fontWeight={800}
-                      fill="#102a43"
-                      fontFamily="DM Sans, system-ui, sans-serif"
-                    >
-                      3:1
-                    </text>
-                  </>
-                ) : (
-                  <>
-                    <rect
-                      x={-32}
-                      y={-14}
-                      width={64}
-                      height={28}
-                      rx={8}
-                      fill="#fffef7"
-                      stroke="#1e3a5a"
-                      strokeWidth={1.5}
-                    />
-                    <DockResourceIcon resource={res!} />
-                    <text
-                      x={14}
-                      y={5}
-                      textAnchor="middle"
-                      dominantBaseline="middle"
-                      fontSize={12}
-                      fontWeight={800}
-                      fill="#102a43"
-                      fontFamily="DM Sans, system-ui, sans-serif"
-                    >
-                      2:1
-                    </text>
-                  </>
-                )}
-              </g>
-            )
-          }
+        {tradeDocks.map((d) => {
+          const hk = d.harbor!
+          const isGeneric = hk.type === 'generic'
+          const a11y =
+            hk.type === 'generic'
+              ? 'Generic port: trade three of one resource for one from the bank'
+              : `Two-for-one ${hk.resource} port`
+          const res = hk.type === 'specific' ? hk.resource : null
           return (
             <g
               key={`dock-${d.eid}`}
-              transform={`translate(${d.bx},${d.by}) rotate(${d.outDeg - 90})`}
+              transform={`translate(${d.bx},${d.by}) rotate(${d.tanDeg})`}
             >
-              <title>Coastal dock</title>
-              <rect
-                x={-2.5}
-                y={-9}
-                width={5}
-                height={18}
-                rx={1.2}
-                fill="#5d4037"
-                stroke="#3e2723"
-                strokeWidth={0.8}
-              />
-              <rect
-                x={-4}
-                y={-11}
-                width={8}
-                height={3}
-                rx={1}
-                fill="#8d6e63"
-                stroke="#4e342e"
-                strokeWidth={0.5}
-              />
+              <title>{a11y}</title>
+              {isGeneric ? (
+                <>
+                  <rect
+                    x={-26}
+                    y={-13}
+                    width={52}
+                    height={26}
+                    rx={8}
+                    fill="#fffef7"
+                    stroke="#1e3a5a"
+                    strokeWidth={1.5}
+                  />
+                  <text
+                    x={0}
+                    y={5}
+                    textAnchor="middle"
+                    dominantBaseline="middle"
+                    fontSize={14}
+                    fontWeight={800}
+                    fill="#102a43"
+                    fontFamily="DM Sans, system-ui, sans-serif"
+                  >
+                    3:1
+                  </text>
+                </>
+              ) : (
+                <>
+                  <rect
+                    x={-32}
+                    y={-14}
+                    width={64}
+                    height={28}
+                    rx={8}
+                    fill="#fffef7"
+                    stroke="#1e3a5a"
+                    strokeWidth={1.5}
+                  />
+                  <DockResourceIcon resource={res!} />
+                  <text
+                    x={14}
+                    y={5}
+                    textAnchor="middle"
+                    dominantBaseline="middle"
+                    fontSize={12}
+                    fontWeight={800}
+                    fill="#102a43"
+                    fontFamily="DM Sans, system-ui, sans-serif"
+                  >
+                    2:1
+                  </text>
+                </>
+              )}
             </g>
           )
         })}

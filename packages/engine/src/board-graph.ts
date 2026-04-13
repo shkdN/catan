@@ -1,4 +1,5 @@
 import type { Resource } from "@catan/shared";
+import { createRng, shuffleInPlace } from "./rng.js";
 
 /** Axial (q, r) for pointy-top hex layout */
 export type Axial = { q: number; r: number };
@@ -90,7 +91,15 @@ function axialKey(a: Axial): string {
   return `${a.q},${a.r}`;
 }
 
-export function buildStandardBoardGraph(): BoardGraph {
+export type BuildStandardBoardGraphOptions = {
+  /**
+   * Chooses among all valid independent harbor edge sets of maximum size and shuffles
+   * which 2:1 / 3:1 token sits on each chosen edge. Defaults to a fixed RNG for tests.
+   */
+  harborRng?: () => number;
+};
+
+export function buildStandardBoardGraph(options?: BuildStandardBoardGraphOptions): BoardGraph {
   const hexAxial = STANDARD_HEX_AXIAL as unknown as Axial[];
   const axialToHexId = new Map<string, number>();
   hexAxial.forEach((a, id) => axialToHexId.set(axialKey(a), id));
@@ -247,21 +256,20 @@ export function buildStandardBoardGraph(): BoardGraph {
     return true;
   }
 
-  let chosenMask: number | null = null;
-  let chosenCount = 0;
-  for (let want = nTarget; want >= 1; want--) {
-    for (let mask = 0; mask < 1 << nCoast; mask++) {
-      if (popcnt(mask) !== want) continue;
-      if (!coastalMaskIndependent(mask)) continue;
-      chosenMask = mask;
-      chosenCount = want;
-      break;
-    }
-    if (chosenMask !== null) break;
+  const harborRng = options?.harborRng ?? createRng(0);
+  const validMasks: number[] = [];
+  for (let mask = 0; mask < 1 << nCoast; mask++) {
+    if (popcnt(mask) !== nTarget) continue;
+    if (!coastalMaskIndependent(mask)) continue;
+    validMasks.push(mask);
   }
+  const chosenMask =
+    validMasks.length > 0 ? validMasks[Math.floor(harborRng() * validMasks.length)]! : null;
+
+  const seq = harborSequence.slice(0, nTarget);
+  shuffleInPlace(seq, harborRng);
 
   if (chosenMask !== null) {
-    const seq = harborSequence.slice(0, chosenCount);
     let hi = 0;
     for (let i = 0; i < nCoast; i++) {
       if (chosenMask & (1 << i)) {

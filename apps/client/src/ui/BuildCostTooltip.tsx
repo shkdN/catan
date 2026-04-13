@@ -24,12 +24,10 @@ type Props = {
   cost: Record<Resource, number>;
   hand: Record<Resource, number>;
   children: ReactNode;
-  /** Short line above the cards (e.g. “Roll first”, max roads). */
-  subtitle?: string;
 };
 
 /** Colonist-style hover panel: horizontal resource “cards” + caret; dim slots you cannot cover from hand. */
-export function BuildCostTooltip({ cost, hand, children, subtitle }: Props) {
+export function BuildCostTooltip({ cost, hand, children }: Props) {
   const seq = expandCost(cost);
   const rem: Record<Resource, number> = { ...hand };
   const slots = seq.map((r) => {
@@ -43,7 +41,6 @@ export function BuildCostTooltip({ cost, hand, children, subtitle }: Props) {
       {children}
       <span className="build-cost-tip" role="tooltip">
         <span className="build-cost-tip-panel">
-          {subtitle ? <span className="build-cost-tip-sub">{subtitle}</span> : null}
           {slots.length > 0 ? (
             <span className="build-cost-tip-cards">
               {slots.map((s, i) => {

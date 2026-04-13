@@ -22,7 +22,8 @@ export function createGameState(
   beginnerMap: boolean,
 ): GameState {
   const rng = createRng(seed);
-  const graph = buildStandardBoardGraph();
+  const harborRng = createRng((seed ^ 0x85ebca6b) >>> 0);
+  const graph = buildStandardBoardGraph({ harborRng });
   const board = generateBoard(graph, seed, beginnerMap);
   const bank: Record<Resource, number> = {
     wood: 19,

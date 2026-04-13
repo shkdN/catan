@@ -19,7 +19,6 @@ export function GameDockBottomBar({
   send,
   actionMode,
   setActionMode,
-  playerNames,
 }: Props) {
   const myRes = game.resources[playerIndex]!;
   const affordRoad = canPay(myRes, COST_ROAD);
@@ -41,9 +40,6 @@ export function GameDockBottomBar({
   const preRoll = game.phase === "PRE_ROLL";
   const main = game.phase === "MAIN";
   const rb = game.phase === "ROAD_BUILDING";
-  const rollerName = playerNames[game.activePlayer] ?? `Player ${game.activePlayer}`;
-
-  const waitTurn = mustBeActive ? (preRoll ? `Waiting for ${rollerName} to roll.` : "Not your turn.") : undefined;
 
   return (
     <div className="bottom-bar">
@@ -52,21 +48,8 @@ export function GameDockBottomBar({
       </div>
       {showBuildBar && (
         <div className="bottom-bar-actions">
-          {preRoll && mustBeActive && (
-            <p className="bottom-bar-hint card-muted">
-              Waiting for <strong>{rollerName}</strong> to roll.
-            </p>
-          )}
           <div className="bottom-bar-build">
-            <BuildCostTooltip
-              cost={COST_ROAD}
-              hand={myRes}
-              subtitle={
-                waitTurn ??
-                (preRoll && active ? "Roll the dice first." : undefined) ??
-                (roadLimit ? "Maximum roads (15) placed." : undefined)
-              }
-            >
+            <BuildCostTooltip cost={COST_ROAD} hand={myRes}>
               <button
                 type="button"
                 className={actionMode === "road" || rb ? "btn-primary" : ""}
@@ -89,11 +72,7 @@ export function GameDockBottomBar({
                 Road
               </button>
             </BuildCostTooltip>
-            <BuildCostTooltip
-              cost={COST_SETTLEMENT}
-              hand={myRes}
-              subtitle={waitTurn ?? (preRoll && active ? "Roll the dice first." : undefined)}
-            >
+            <BuildCostTooltip cost={COST_SETTLEMENT} hand={myRes}>
               <button
                 type="button"
                 className={actionMode === "settlement" ? "btn-primary" : ""}
@@ -113,15 +92,7 @@ export function GameDockBottomBar({
                 Settlement
               </button>
             </BuildCostTooltip>
-            <BuildCostTooltip
-              cost={COST_CITY}
-              hand={myRes}
-              subtitle={
-                waitTurn ??
-                (preRoll && active ? "Roll the dice first." : undefined) ??
-                (!hasSettlementToUpgrade ? "Upgrade one of your settlements first." : undefined)
-              }
-            >
+            <BuildCostTooltip cost={COST_CITY} hand={myRes}>
               <button
                 type="button"
                 className={actionMode === "city" ? "btn-primary" : ""}
@@ -139,15 +110,7 @@ export function GameDockBottomBar({
                 City
               </button>
             </BuildCostTooltip>
-            <BuildCostTooltip
-              cost={COST_DEV}
-              hand={myRes}
-              subtitle={
-                waitTurn ??
-                (preRoll && active ? "Roll the dice first." : undefined) ??
-                (game.devDeck.length === 0 ? "No development cards left in the deck." : undefined)
-              }
-            >
+            <BuildCostTooltip cost={COST_DEV} hand={myRes}>
               <button
                 type="button"
                 className="bottom-bar-dev-buy"
