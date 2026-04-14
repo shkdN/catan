@@ -1,11 +1,11 @@
-import type { ReactNode } from "react";
+import type { ReactNode } from 'react'
 
 type Props = {
-  phaseBanner: ReactNode;
-  board: ReactNode;
-  sidebar: ReactNode;
-  bottomBar: ReactNode;
-};
+  phaseBanner: ReactNode
+  board: ReactNode
+  sidebar: ReactNode
+  bottomBar: ReactNode
+}
 
 export function GameView({ phaseBanner, board, sidebar, bottomBar }: Props) {
   return (
@@ -19,5 +19,5 @@ export function GameView({ phaseBanner, board, sidebar, bottomBar }: Props) {
       </div>
       <footer className="game-bottom">{bottomBar}</footer>
     </div>
-  );
+  )
 }

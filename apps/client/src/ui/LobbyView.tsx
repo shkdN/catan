@@ -1,4 +1,6 @@
+import { useId } from "react";
 import type { PublicRoomSummary } from "@catan/shared";
+import { ToggleSwitch } from "./ToggleSwitch";
 
 function LobbyPlayerRoster({
   lobbyPlayerNames,
@@ -84,6 +86,7 @@ function InRoomLobbyCard({
   | "lobbyPlayerNames"
   | "viewerPlayerIndex"
 >) {
+  const ids = useId();
   return (
     <div className="card">
       <h3>Room {roomCode}</h3>
@@ -101,12 +104,16 @@ function InRoomLobbyCard({
           <p className="section-label" style={{ marginTop: 0 }}>
             Host — room visibility
           </p>
-          <label className="field lobby-inline-check">
-            <input type="checkbox" checked={roomPublic} onChange={(e) => onSetRoomPublic(e.target.checked)} />
-            <span style={{ textTransform: "none", letterSpacing: "0", fontWeight: 500 }}>
+          <div className="switch-field">
+            <ToggleSwitch
+              id={`${ids}-room-public`}
+              checked={roomPublic}
+              onCheckedChange={onSetRoomPublic}
+            />
+            <label htmlFor={`${ids}-room-public`} className="switch-field-label">
               Public room (listed for players browsing open games)
-            </span>
-          </label>
+            </label>
+          </div>
           <p className="section-label" style={{ marginTop: "1rem" }}>
             Host — start match
           </p>
@@ -119,10 +126,16 @@ function InRoomLobbyCard({
                 <option value={4}>4</option>
               </select>
             </label>
-            <label className="field" style={{ flexDirection: "row", alignItems: "center", gap: "0.5rem" }}>
-              <input type="checkbox" checked={beginnerMap} onChange={(e) => setBeginnerMap(e.target.checked)} />
-              <span style={{ textTransform: "none", letterSpacing: "0", fontWeight: 500 }}>Beginner map</span>
-            </label>
+            <div className="switch-field switch-field--inline">
+              <ToggleSwitch
+                id={`${ids}-beginner`}
+                checked={beginnerMap}
+                onCheckedChange={setBeginnerMap}
+              />
+              <label htmlFor={`${ids}-beginner`} className="switch-field-label">
+                Beginner map
+              </label>
+            </div>
             <button type="button" className="btn-primary" onClick={onStartGame}>
               Start game
             </button>
@@ -133,7 +146,7 @@ function InRoomLobbyCard({
   );
 }
 
-export function LobbyView({
+function LobbyHomePanel({
   name,
   setName,
   joinCode,
@@ -154,28 +167,10 @@ export function LobbyView({
   setBeginnerMap,
   onStartGame,
   onJoinRoomByCode,
-  roomCardOnly = false,
   lobbyPlayerNames,
   viewerPlayerIndex,
-}: Props) {
-  if (roomCardOnly) {
-    return (
-      <InRoomLobbyCard
-        roomCode={roomCode}
-        version={version}
-        isHost={isHost}
-        roomPublic={roomPublic}
-        onSetRoomPublic={onSetRoomPublic}
-        startCount={startCount}
-        setStartCount={setStartCount}
-        beginnerMap={beginnerMap}
-        setBeginnerMap={setBeginnerMap}
-        onStartGame={onStartGame}
-        lobbyPlayerNames={lobbyPlayerNames}
-        viewerPlayerIndex={viewerPlayerIndex}
-      />
-    );
-  }
+}: Omit<Props, "roomCardOnly">) {
+  const homeIds = useId();
 
   return (
     <>
@@ -207,12 +202,16 @@ export function LobbyView({
           </button>
         </div>
         {!roomCode && (
-          <label className="field lobby-inline-check" style={{ marginTop: "0.65rem" }}>
-            <input type="checkbox" checked={createAsPublic} onChange={(e) => setCreateAsPublic(e.target.checked)} />
-            <span style={{ textTransform: "none", letterSpacing: "0", fontWeight: 500 }}>
+          <div className="switch-field" style={{ marginTop: "0.65rem" }}>
+            <ToggleSwitch
+              id={`${homeIds}-create-public`}
+              checked={createAsPublic}
+              onCheckedChange={setCreateAsPublic}
+            />
+            <label htmlFor={`${homeIds}-create-public`} className="switch-field-label">
               List this room publicly (others can join from the browser below)
-            </span>
-          </label>
+            </label>
+          </div>
         )}
         <div className="row" style={{ marginTop: "0.65rem" }}>
           <label className="field">
@@ -238,12 +237,16 @@ export function LobbyView({
             <p className="section-label" style={{ marginTop: 0 }}>
               Host — room visibility
             </p>
-            <label className="field lobby-inline-check">
-              <input type="checkbox" checked={roomPublic} onChange={(e) => onSetRoomPublic(e.target.checked)} />
-              <span style={{ textTransform: "none", letterSpacing: "0", fontWeight: 500 }}>
+            <div className="switch-field">
+              <ToggleSwitch
+                id={`${homeIds}-room-public`}
+                checked={roomPublic}
+                onCheckedChange={onSetRoomPublic}
+              />
+              <label htmlFor={`${homeIds}-room-public`} className="switch-field-label">
                 Public room (listed for players browsing open games)
-              </span>
-            </label>
+              </label>
+            </div>
             <p className="section-label" style={{ marginTop: "1rem" }}>
               Host — start match
             </p>
@@ -256,10 +259,16 @@ export function LobbyView({
                   <option value={4}>4</option>
                 </select>
               </label>
-              <label className="field" style={{ flexDirection: "row", alignItems: "center", gap: "0.5rem" }}>
-                <input type="checkbox" checked={beginnerMap} onChange={(e) => setBeginnerMap(e.target.checked)} />
-                <span style={{ textTransform: "none", letterSpacing: "0", fontWeight: 500 }}>Beginner map</span>
-              </label>
+              <div className="switch-field switch-field--inline">
+                <ToggleSwitch
+                  id={`${homeIds}-beginner`}
+                  checked={beginnerMap}
+                  onCheckedChange={setBeginnerMap}
+                />
+                <label htmlFor={`${homeIds}-beginner`} className="switch-field-label">
+                  Beginner map
+                </label>
+              </div>
               <button type="button" className="btn-primary" onClick={onStartGame}>
                 Start game
               </button>
@@ -305,4 +314,30 @@ export function LobbyView({
       )}
     </>
   );
+}
+
+export function LobbyView({
+  roomCardOnly = false,
+  ...rest
+}: Props) {
+  if (roomCardOnly) {
+    return (
+      <InRoomLobbyCard
+        roomCode={rest.roomCode}
+        version={rest.version}
+        isHost={rest.isHost}
+        roomPublic={rest.roomPublic}
+        onSetRoomPublic={rest.onSetRoomPublic}
+        startCount={rest.startCount}
+        setStartCount={rest.setStartCount}
+        beginnerMap={rest.beginnerMap}
+        setBeginnerMap={rest.setBeginnerMap}
+        onStartGame={rest.onStartGame}
+        lobbyPlayerNames={rest.lobbyPlayerNames}
+        viewerPlayerIndex={rest.viewerPlayerIndex}
+      />
+    );
+  }
+
+  return <LobbyHomePanel {...rest} />;
 }

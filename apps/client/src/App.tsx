@@ -506,9 +506,11 @@ export default function PlayApp() {
       (!roomCode || roomCode.toUpperCase() !== urlRoomCode.toUpperCase()),
   );
 
+  const shellShowHeader = location.pathname !== "/" || !!game;
+
   if (!socket) {
     return (
-      <AppShell>
+      <AppShell showHeader={shellShowHeader}>
         <p className="connecting">Connecting…</p>
       </AppShell>
     );
@@ -526,7 +528,12 @@ export default function PlayApp() {
     ) : null;
 
   return (
-    <AppShell subtitle={headerSubtitle} playMode={!!game} headerActions={headerActions}>
+    <AppShell
+      subtitle={headerSubtitle}
+      playMode={!!game}
+      headerActions={headerActions}
+      showHeader={shellShowHeader}
+    >
       {!game && (
         <>
           {joiningThisRoom ? (
