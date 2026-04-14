@@ -176,6 +176,285 @@ a {
   letter-spacing: 0.04em;
 }
 
+.hero--room-link .hero-title {
+  font-size: clamp(1.5rem, 3.5vw, 1.95rem);
+}
+
+/* --- Lobby: home, room page, join link --- */
+.lobby-home {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.lobby-room-page {
+  max-width: 40rem;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.lobby-split {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 720px) {
+  .lobby-split {
+    grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+  }
+}
+
+.lobby-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1.15rem 1.2rem 1.2rem;
+  min-height: 100%;
+  background: linear-gradient(165deg, #ffffff 0%, var(--panel-elevated) 100%);
+}
+
+.lobby-panel-eyebrow {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+}
+
+.lobby-panel .lobby-panel-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.lobby-panel-desc {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.lobby-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: flex-end;
+  margin-top: 0.25rem;
+}
+
+.lobby-field-grow {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.lobby-panel-primary {
+  flex-shrink: 0;
+  padding: 0.5rem 1.1rem;
+}
+
+.lobby-panel-switch {
+  margin-top: 0.35rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--panel-border);
+}
+
+.lobby-join-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: flex-end;
+  margin-top: 0.35rem;
+}
+
+.lobby-code-input {
+  width: 7.5rem;
+  text-align: center;
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.lobby-join-btn {
+  padding: 0.5rem 1.25rem;
+}
+
+.room-code-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 0.85rem 1rem;
+  margin: 0 0 0.85rem;
+  background: linear-gradient(135deg, rgba(67, 160, 71, 0.1) 0%, rgba(27, 94, 32, 0.06) 100%);
+  border: 1px solid rgba(67, 160, 71, 0.28);
+  border-radius: var(--radius-md);
+}
+
+.room-code-heading--solo {
+  margin-bottom: 0.65rem;
+}
+
+.room-code-heading-main {
+  min-width: 0;
+}
+
+.room-code-heading-label {
+  margin: 0 0 0.2rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+}
+
+.room-code-heading-value {
+  margin: 0;
+  font-family: ui-monospace, 'Cascadia Code', 'Segoe UI Mono', Menlo, monospace;
+  font-size: clamp(1.65rem, 5vw, 2.15rem);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--ink);
+  line-height: 1.1;
+}
+
+.lobby-room-card {
+  padding: 1.15rem 1.25rem 1.25rem;
+}
+
+.lobby-room-lead {
+  margin: 0 0 0.85rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.lobby-wait-note {
+  margin: 0.85rem 0 0;
+  padding: 0.75rem 0.85rem;
+  border-radius: var(--radius-md);
+  background: var(--panel-elevated);
+  border: 1px solid var(--panel-border);
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.lobby-host-settings {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--panel-border);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.lobby-host-section-title {
+  margin: 0 0 0.15rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+
+.lobby-host-section-hint {
+  margin: 0 0 0.55rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.lobby-start-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: flex-end;
+}
+
+.lobby-start-switch {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.lobby-start-btn {
+  margin-left: auto;
+  padding: 0.5rem 1.15rem;
+}
+
+@media (max-width: 560px) {
+  .lobby-start-btn {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+.lobby-roster-title {
+  margin: 0.5rem 0 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.lobby-roster {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.lobby-roster-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.65rem;
+  background: var(--panel-elevated);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-md);
+}
+
+.lobby-public-card {
+  padding: 1.1rem 1.2rem 1.2rem;
+}
+
+.lobby-public-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  color: var(--ink);
+}
+
+.lobby-public-sub {
+  margin: 0.35rem 0 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.lobby-public-empty {
+  margin: 0.85rem 0 0;
+  padding: 0.85rem 1rem;
+  text-align: center;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  background: var(--panel-elevated);
+  border: 1px dashed var(--panel-border);
+  border-radius: var(--radius-md);
+}
+
+.lobby-join-card .lobby-join-actions {
+  margin-top: 0.85rem;
+}
+
 .card {
   background: var(--panel);
   color: var(--text-on-panel);
@@ -2244,34 +2523,27 @@ code {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.5rem 0.65rem;
+  padding: 0.55rem 0.75rem;
   background: var(--panel-elevated);
   border: 1px solid var(--panel-border);
   border-radius: var(--radius-md);
 }
 
+.public-rooms-row-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
 .public-rooms-code {
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
+  font-size: 0.95rem;
 }
 
 .public-rooms-meta {
-  font-size: 0.88rem;
-}
-
-.lobby-player-list {
-  margin: 0;
-  padding-left: 1.15rem;
-  color: var(--text-on-panel);
-}
-
-.lobby-player-list-item {
-  margin: 0.28rem 0;
-  padding-left: 0.15rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
+  font-size: 0.82rem;
 }
 
 .lobby-player-name {

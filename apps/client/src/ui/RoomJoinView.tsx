@@ -8,36 +8,43 @@ type Props = {
 
 export function RoomJoinView({ roomCode, name, setName, onJoin, errorText }: Props) {
   return (
-    <>
-      <section className="hero">
+    <div className="lobby-home lobby-join-page">
+      <section className="hero hero--room-link">
         <div className="hero-inner">
-          <p className="hero-eyebrow">Join a room</p>
-          <h1 className="hero-title">Room {roomCode}</h1>
-          <p className="hero-sub">Choose the name others will see, then join this lobby.</p>
+          <p className="hero-eyebrow">You have an invite</p>
+          <h1 className="hero-title">Join this room</h1>
+          <p className="hero-sub">Pick the name others will see, then enter the lobby.</p>
           <p className="hero-tagline">Trade · Build · Settle</p>
         </div>
       </section>
 
-      <div className="card">
-        <h3>Join room</h3>
-        <p className="card-muted" style={{ marginTop: 0 }}>
-          You are not connected to this room yet. Ask the host for this link if you expected a different code.
+      <div className="card lobby-room-card lobby-join-card">
+        <div className="room-code-heading room-code-heading--solo">
+          <div className="room-code-heading-main">
+            <p className="room-code-heading-label">Room code</p>
+            <p className="room-code-heading-value" translate="no">
+              {roomCode}
+            </p>
+          </div>
+        </div>
+        <p className="card-muted lobby-room-lead">
+          If this is not the room you expected, ask the host for the correct link.
         </p>
         {errorText ? (
           <p className="lobby-error" role="alert">
             {errorText}
           </p>
         ) : null}
-        <div className="row" style={{ marginTop: "0.75rem" }}>
-          <label className="field">
-            <span>Name</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
+        <div className="lobby-panel-actions lobby-join-actions">
+          <label className="field lobby-field-grow">
+            <span>Your name</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="How you appear in the lobby" />
           </label>
-          <button type="button" className="btn-primary" onClick={onJoin}>
+          <button type="button" className="btn-primary lobby-panel-primary" onClick={onJoin}>
             Join room
           </button>
         </div>
       </div>
-    </>
+    </div>
   );
 }
