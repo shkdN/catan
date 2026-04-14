@@ -1,3 +1,5 @@
+import { generateRandomName } from "../randomName";
+
 type Props = {
   roomCode: string;
   name: string;
@@ -40,6 +42,9 @@ export function RoomJoinView({ roomCode, name, setName, onJoin, errorText }: Pro
             <span>Your name</span>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="How you appear in the lobby" />
           </label>
+          <button type="button" className="btn-ghost btn-compact" onClick={() => setName(generateRandomName())}>
+            Randomize
+          </button>
           <button type="button" className="btn-primary lobby-panel-primary" onClick={onJoin}>
             Join room
           </button>

@@ -30,6 +30,7 @@ import { LobbyView } from "./ui/LobbyView";
 import { PhaseBanner } from "./ui/PhaseBanner";
 import { PlayerRoster } from "./ui/PlayerRoster";
 import { RoomJoinView } from "./ui/RoomJoinView";
+import { generateRandomName } from "./randomName";
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || "http://localhost:3001";
 
@@ -53,7 +54,7 @@ export default function PlayApp() {
   const [playerSecret, setPlayerSecret] = useState("");
   const [playerIndex, setPlayerIndex] = useState<number | null>(null);
   const [playerNames, setPlayerNames] = useState<string[]>([]);
-  const [name, setName] = useState("Player");
+  const [name, setName] = useState(() => generateRandomName());
   const [joinCode, setJoinCode] = useState("");
   const [game, setGame] = useState<GameState | null>(null);
   const [version, setVersion] = useState(0);
