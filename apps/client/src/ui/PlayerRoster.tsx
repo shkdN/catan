@@ -1,6 +1,6 @@
 import type { GameState } from "@catan/engine";
 import { totalCards, totalVp, visibleVp } from "@catan/engine";
-import { Hand, Trophy } from "lucide-react";
+import { Hand, Trophy, UserRound } from "lucide-react";
 
 const PLAYER_ACCENT = ["#e53935", "#1e88e5", "#fdd835", "#43a047"];
 
@@ -31,26 +31,26 @@ export function PlayerRoster({ game, viewerIndex, playerNames, excludeSelf, orie
             className={`player-roster-card${isTurn ? " is-turn" : ""}${isSelf ? " is-self" : ""}`}
             style={{ borderLeftColor: accent }}
           >
-            <div className="player-roster-top">
-              <span className="player-roster-name">{name}</span>
-              {isSelf && <span className="player-roster-you">You</span>}
-            </div>
-            <div className="player-roster-stats">
-              <span
-                className="player-roster-stat"
-                title={
-                  isSelf
-                    ? "Victory points (includes hidden VP dev cards)"
-                    : "Public VP (buildings, longest road, largest army)"
-                }
-              >
-                <Trophy size={14} aria-hidden />
-                {vpShown}
-              </span>
-              <span className="player-roster-stat" title="Resource cards held">
-                <Hand size={14} aria-hidden />
-                {hand}
-              </span>
+            <div className="player-roster-row">
+              <div className="player-roster-avatar" aria-hidden>
+                <UserRound size={20} />
+                <span className="player-roster-vp-badge" title={isSelf ? "Your victory points" : "Victory points"}>
+                  <Trophy size={13} aria-hidden />
+                  {vpShown}
+                </span>
+              </div>
+              <div className="player-roster-main">
+                <div className="player-roster-top">
+                  <span className="player-roster-name">{name}</span>
+                  {isSelf && <span className="player-roster-you">You</span>}
+                </div>
+                <div className="player-roster-stats">
+                  <span className="player-roster-stat" title="Resource cards held">
+                    <Hand size={14} aria-hidden />
+                    {hand}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         );

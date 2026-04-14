@@ -38,6 +38,17 @@ export function ResourceStrip({ counts, total, layout = "panel" }: Props) {
       <div className="resource-strip-bar-wrap">
         {strip}
         <span className="resource-strip-bar-total" title="Total cards">
+          <svg
+            className="resource-strip-bar-total-icon"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden
+          >
+            <rect x="8" y="5" width="11" height="15" rx="2.2" stroke="currentColor" strokeWidth="2" />
+            <rect x="5" y="4" width="11" height="15" rx="2.2" stroke="currentColor" strokeWidth="2" opacity="0.85" />
+          </svg>
           {total}
         </span>
       </div>

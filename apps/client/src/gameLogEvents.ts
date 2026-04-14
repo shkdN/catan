@@ -201,7 +201,8 @@ export function deriveGameLogEvents(
     }
   }
 
-  /* --- Steal: single card from one victim to active player (robber resolve); before “moved robber” so steal toasts show first. --- */
+  /* --- Steal: single random card from one victim to active player (robber resolve).
+     Reveal the stolen resource ONLY to the thief and the victim; others see “a card”. --- */
   const stealPhase =
     (prev.phase === "ROBBER_STEAL" && next.phase === "MAIN") ||
     (prev.phase === "ROBBER_STEAL" && next.phase === "PRE_ROLL") ||
@@ -223,7 +224,7 @@ export function deriveGameLogEvents(
               [
                 { kind: "text", text: "You stole " },
                 { kind: "res", resource: r, count: 1 },
-                { kind: "text", text: ` from ${name(names, victim)} with the robber.` },
+                { kind: "text", text: ` from ${name(names, victim)}.` },
               ],
               "you-gain",
             );
@@ -240,9 +241,7 @@ export function deriveGameLogEvents(
           } else {
             push([
               { kind: "text", text: name(names, thief) },
-              { kind: "text", text: " stole a card from " },
-              { kind: "text", text: name(names, victim) },
-              { kind: "text", text: "." },
+              { kind: "text", text: ` stole a card from ${name(names, victim)}.` },
             ]);
           }
           break;
@@ -269,7 +268,7 @@ export function deriveGameLogEvents(
       if (lost.length > 0) {
         if (p === viewerIndex) {
           const parts: LogPart[] = [
-            { kind: "text", text: name(names, p) },
+            { kind: "text", text: "You" },
             { kind: "text", text: " discarded " },
           ];
           lost.forEach((r, i) => {

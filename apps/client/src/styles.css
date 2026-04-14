@@ -515,6 +515,50 @@ code {
     transform 0.1s ease;
 }
 
+.player-roster-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.player-roster-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 999px;
+  background: rgba(8, 20, 36, 0.06);
+  border: 1px solid rgba(8, 20, 36, 0.1);
+  display: grid;
+  place-items: center;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.player-roster-avatar svg {
+  opacity: 0.9;
+}
+
+.player-roster-vp-badge {
+  position: absolute;
+  left: -6px;
+  bottom: -6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.35rem;
+  border-radius: 999px;
+  font-weight: 900;
+  font-size: 0.78rem;
+  color: #102a43;
+  background: #fffef7;
+  border: 1px solid rgba(16, 42, 67, 0.2);
+  box-shadow: 0 2px 10px rgba(2, 12, 24, 0.16);
+}
+
+.player-roster-main {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
 .player-roster-card.is-turn {
   box-shadow:
     0 0 0 2px var(--accent),
@@ -1719,6 +1763,14 @@ code {
   font-size: 0.95rem;
   color: #1565c0;
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.resource-strip-bar-total-icon {
+  flex-shrink: 0;
+  opacity: 0.92;
 }
 
 .player-roster--column {

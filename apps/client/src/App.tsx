@@ -349,7 +349,6 @@ export default function App() {
                   game={game}
                   viewerIndex={playerIndex}
                   playerNames={namesForRoster}
-                  excludeSelf
                   orientation="column"
                 />
               </div>

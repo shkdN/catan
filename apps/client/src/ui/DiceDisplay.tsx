@@ -51,7 +51,13 @@ export function DiceDisplay({ a, b }: Props) {
             {sum}
           </span>
         ) : (
-          <span className="dice-display-sum dice-display-sum--pending">{sumLabel}</span>
+          <span
+            className="dice-display-sum dice-display-sum--pending"
+            title={sumLabel}
+            aria-label={sumLabel}
+          >
+            —
+          </span>
         )}
       </div>
     </div>
