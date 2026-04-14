@@ -306,14 +306,16 @@ export function GameDockSidebar({
                       ? "Add at least one card to give and one to receive"
                       : "Send this offer to the selected player"
                 }
-                onClick={() =>
+                onClick={() => {
                   send({
                     type: "OFFER_TRADE",
                     to: tradeTo,
                     give: toPartialOffer(tradeGive),
                     want: toPartialOffer(tradeWant),
-                  })
-                }
+                  });
+                  setTradeGive(emptyResourceBag());
+                  setTradeWant(emptyResourceBag());
+                }}
               >
                 Propose trade
               </button>
