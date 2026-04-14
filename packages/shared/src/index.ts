@@ -42,13 +42,22 @@ export type WireErrorCode =
   | "ROOM_NOT_FOUND"
   | "NOT_IN_ROOM";
 
+export type PublicRoomSummary = {
+  code: string;
+  players: number;
+  hostName: string;
+};
+
 export type WireServerMessage =
-  | { type: "STATE"; state: unknown; version: number; playerNames?: string[] }
+  | { type: "STATE"; state: unknown; version: number; playerNames?: string[]; roomPublic?: boolean }
   | { type: "JOINED"; roomCode: string; playerSecret: string; playerIndex: number }
+  | { type: "PUBLIC_ROOMS"; rooms: PublicRoomSummary[] }
   | { type: "ERROR"; code: WireErrorCode; message: string };
 
 export type WireClientMessage =
-  | { type: "CREATE_ROOM"; playerName: string }
+  | { type: "CREATE_ROOM"; playerName: string; isPublic?: boolean }
   | { type: "JOIN_ROOM"; roomCode: string; playerName: string }
   | { type: "RECONNECT"; roomCode: string; playerSecret: string }
+  | { type: "LIST_PUBLIC_ROOMS" }
+  | { type: "SET_ROOM_PUBLIC"; isPublic: boolean }
   | { type: "COMMAND"; command: GameCommand };

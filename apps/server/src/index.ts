@@ -1,5 +1,5 @@
 import { createGameState, applyCommand, gameStateToJson } from "@catan/engine";
-import type { GameCommand, WireClientMessage, WireServerMessage } from "@catan/shared";
+import type { GameCommand, PublicRoomSummary, WireClientMessage, WireServerMessage } from "@catan/shared";
 import cors from "cors";
 import express from "express";
 import { createServer } from "http";
@@ -21,6 +21,7 @@ type Room = {
   players: Player[];
   game: import("@catan/engine").GameState | null;
   version: number;
+  isPublic: boolean;
 };
 
 const rooms = new Map<string, Room>();
@@ -48,6 +49,7 @@ function broadcastRoom(room: Room, io: Server): void {
     state: raw,
     version: room.version,
     playerNames,
+    roomPublic: room.isPublic,
   };
   for (const p of room.players) {
     for (const sid of p.socketIds) io.to(sid).emit("msg", msg);
@@ -81,6 +83,7 @@ io.on("connection", (socket) => {
         players: [{ secret: hostSecret, name: raw.playerName, socketIds: new Set([socket.id]) }],
         game: null,
         version: 0,
+        isPublic: Boolean(raw.isPublic),
       };
       rooms.set(code, room);
       socketPlayer.set(socket.id, { roomCode: code, secret: hostSecret });
@@ -140,6 +143,45 @@ io.on("connection", (socket) => {
         playerSecret: raw.playerSecret,
         playerIndex: idx,
       } satisfies import("@catan/shared").WireServerMessage);
+      broadcastRoom(room, io);
+      return;
+    }
+
+    if (raw.type === "LIST_PUBLIC_ROOMS") {
+      const roomsList: PublicRoomSummary[] = [];
+      for (const r of rooms.values()) {
+        if (!r.isPublic || r.game || r.players.length >= 4) continue;
+        roomsList.push({
+          code: r.code,
+          players: r.players.length,
+          hostName: r.players[0]?.name || "Host",
+        });
+      }
+      roomsList.sort((a, b) => a.code.localeCompare(b.code));
+      socket.emit("msg", { type: "PUBLIC_ROOMS", rooms: roomsList } satisfies WireServerMessage);
+      return;
+    }
+
+    if (raw.type === "SET_ROOM_PUBLIC") {
+      const sp = socketPlayer.get(socket.id);
+      if (!sp) {
+        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        return;
+      }
+      const room = rooms.get(sp.roomCode);
+      if (!room) {
+        socket.emit("msg", { type: "ERROR", code: "ROOM_NOT_FOUND", message: "Room" } satisfies WireServerMessage);
+        return;
+      }
+      if (sp.secret !== room.hostSecret) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        return;
+      }
+      if (room.game) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        return;
+      }
+      room.isPublic = raw.isPublic;
       broadcastRoom(room, io);
       return;
     }

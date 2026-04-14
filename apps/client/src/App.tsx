@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
-import type { GameCommand, Resource, WireServerMessage } from "@catan/shared";
+import type { GameCommand, PublicRoomSummary, Resource, WireServerMessage } from "@catan/shared";
 import type { GameState, SerializedGameState } from "@catan/engine";
 import {
   canPay,
@@ -41,6 +41,9 @@ export default function App() {
   const [version, setVersion] = useState(0);
   const [startCount, setStartCount] = useState<2 | 3 | 4>(4);
   const [beginnerMap, setBeginnerMap] = useState(false);
+  const [roomPublic, setRoomPublic] = useState(false);
+  const [createAsPublic, setCreateAsPublic] = useState(false);
+  const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[]>([]);
   const [actionMode, setActionMode] = useState<"road" | "settlement" | "city" | null>(null);
   const [discardDraft, setDiscardDraft] = useState<Record<string, number>>({});
   const [monoPick, setMonoPick] = useState<Resource>("wood");
@@ -109,9 +112,14 @@ export default function App() {
           JSON.stringify({ roomCode: m.roomCode, playerSecret: m.playerSecret, playerIndex: m.playerIndex }),
         );
       }
+      if (m.type === "PUBLIC_ROOMS") {
+        setPublicRooms(m.rooms);
+        return;
+      }
       if (m.type === "STATE") {
         setVersion(m.version);
         if (Array.isArray(m.playerNames)) setPlayerNames(m.playerNames);
+        if (typeof m.roomPublic === "boolean") setRoomPublic(m.roomPublic);
         if (m.state) setGame(gameStateFromJson(m.state as SerializedGameState));
         else setGame(null);
       }
@@ -133,6 +141,14 @@ export default function App() {
       s.disconnect();
     };
   }, []);
+
+  useEffect(() => {
+    if (!socket || roomCode || game) return;
+    const tick = () => socket.emit("msg", { type: "LIST_PUBLIC_ROOMS" });
+    tick();
+    const id = window.setInterval(tick, 4000);
+    return () => window.clearInterval(id);
+  }, [socket, roomCode, game]);
 
   const isHost = useMemo(() => {
     if (!socket || !roomCode || !playerSecret || playerIndex !== 0) return false;
@@ -308,7 +324,6 @@ export default function App() {
     <AppShell subtitle={headerSubtitle} playMode={!!game}>
       {!game && (
         <LobbyView
-          socket={socket}
           name={name}
           setName={setName}
           joinCode={joinCode}
@@ -316,6 +331,25 @@ export default function App() {
           roomCode={roomCode}
           version={version}
           isHost={isHost}
+          roomPublic={roomPublic}
+          createAsPublic={createAsPublic}
+          setCreateAsPublic={setCreateAsPublic}
+          publicRooms={publicRooms}
+          onRefreshPublicRooms={() => socket.emit("msg", { type: "LIST_PUBLIC_ROOMS" })}
+          onSetRoomPublic={(isPublic) => socket.emit("msg", { type: "SET_ROOM_PUBLIC", isPublic })}
+          onCreateRoom={() =>
+            socket.emit("msg", {
+              type: "CREATE_ROOM",
+              playerName: name || "Host",
+              isPublic: createAsPublic,
+            })
+          }
+          onJoinRoomByCode={(code) => {
+            const c = code.toUpperCase().trim();
+            if (!c) return;
+            setJoinCode(c);
+            socket.emit("msg", { type: "JOIN_ROOM", roomCode: c, playerName: name || "Player" });
+          }}
           startCount={startCount}
           setStartCount={setStartCount}
           beginnerMap={beginnerMap}

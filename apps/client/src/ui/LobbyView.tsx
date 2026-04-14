@@ -1,7 +1,6 @@
-import type { Socket } from "socket.io-client";
+import type { PublicRoomSummary } from "@catan/shared";
 
 type Props = {
-  socket: Socket;
   name: string;
   setName: (v: string) => void;
   joinCode: string;
@@ -9,15 +8,22 @@ type Props = {
   roomCode: string;
   version: number;
   isHost: boolean;
+  roomPublic: boolean;
+  createAsPublic: boolean;
+  setCreateAsPublic: (v: boolean) => void;
+  publicRooms: PublicRoomSummary[];
+  onRefreshPublicRooms: () => void;
+  onSetRoomPublic: (isPublic: boolean) => void;
+  onCreateRoom: () => void;
   startCount: 2 | 3 | 4;
   setStartCount: (v: 2 | 3 | 4) => void;
   beginnerMap: boolean;
   setBeginnerMap: (v: boolean) => void;
   onStartGame: () => void;
+  onJoinRoomByCode: (code: string) => void;
 };
 
 export function LobbyView({
-  socket,
   name,
   setName,
   joinCode,
@@ -25,11 +31,19 @@ export function LobbyView({
   roomCode,
   version,
   isHost,
+  roomPublic,
+  createAsPublic,
+  setCreateAsPublic,
+  publicRooms,
+  onRefreshPublicRooms,
+  onSetRoomPublic,
+  onCreateRoom,
   startCount,
   setStartCount,
   beginnerMap,
   setBeginnerMap,
   onStartGame,
+  onJoinRoomByCode,
 }: Props) {
   return (
     <>
@@ -38,7 +52,7 @@ export function LobbyView({
           <p className="hero-eyebrow">Online board</p>
           <h1 className="hero-title">Trade, build, and settle the isle</h1>
           <p className="hero-sub">
-            Create a room, share the code with friends, and play together in real time. Host picks player count and map
+            Create a room, share the code with friends, or browse open public lobbies. Host picks player count and map
             style before sailing.
           </p>
           <p className="hero-tagline">Trade · Build · Settle</p>
@@ -55,14 +69,18 @@ export function LobbyView({
             <span>Name</span>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
           </label>
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => socket.emit("msg", { type: "CREATE_ROOM", playerName: name || "Host" })}
-          >
+          <button type="button" className="btn-primary" onClick={onCreateRoom}>
             Create room
           </button>
         </div>
+        {!roomCode && (
+          <label className="field lobby-inline-check" style={{ marginTop: "0.65rem" }}>
+            <input type="checkbox" checked={createAsPublic} onChange={(e) => setCreateAsPublic(e.target.checked)} />
+            <span style={{ textTransform: "none", letterSpacing: "0", fontWeight: 500 }}>
+              List this room publicly (others can join from the browser below)
+            </span>
+          </label>
+        )}
         <div className="row" style={{ marginTop: "0.65rem" }}>
           <label className="field">
             <span>Room code</span>
@@ -76,9 +94,7 @@ export function LobbyView({
           <button
             type="button"
             className="btn-ghost"
-            onClick={() =>
-              socket.emit("msg", { type: "JOIN_ROOM", roomCode: joinCode.trim(), playerName: name || "Player" })
-            }
+            onClick={() => onJoinRoomByCode(joinCode.trim())}
           >
             Join
           </button>
@@ -91,6 +107,19 @@ export function LobbyView({
         {roomCode && isHost && (
           <div style={{ marginTop: "1rem", paddingTop: "1rem", borderTop: "1px solid rgba(255,255,255,0.08)" }}>
             <p className="section-label" style={{ marginTop: 0 }}>
+              Host — room visibility
+            </p>
+            <label className="field lobby-inline-check">
+              <input
+                type="checkbox"
+                checked={roomPublic}
+                onChange={(e) => onSetRoomPublic(e.target.checked)}
+              />
+              <span style={{ textTransform: "none", letterSpacing: "0", fontWeight: 500 }}>
+                Public room (listed for players browsing open games)
+              </span>
+            </label>
+            <p className="section-label" style={{ marginTop: "1rem" }}>
               Host — start match
             </p>
             <div className="row">
@@ -113,6 +142,42 @@ export function LobbyView({
           </div>
         )}
       </div>
+
+      {!roomCode && (
+        <div className="card" style={{ marginTop: "1rem" }}>
+          <div className="public-rooms-header">
+            <h3 style={{ margin: 0 }}>Public rooms</h3>
+            <button type="button" className="btn-ghost btn-compact" onClick={onRefreshPublicRooms}>
+              Refresh
+            </button>
+          </div>
+          <p className="card-muted" style={{ marginTop: "0.35rem" }}>
+            Open lobbies in progress (not full, match not started). Updates every few seconds.
+          </p>
+          {publicRooms.length === 0 ? (
+            <p className="card-muted" style={{ marginTop: "0.75rem", marginBottom: 0 }}>
+              No public rooms right now.
+            </p>
+          ) : (
+            <ul className="public-rooms-list">
+              {publicRooms.map((r) => (
+                <li key={r.code} className="public-rooms-row">
+                  <div>
+                    <code className="public-rooms-code">{r.code}</code>
+                    <span className="card-muted public-rooms-meta">
+                      {" "}
+                      · {r.players}/4 · host {r.hostName}
+                    </span>
+                  </div>
+                  <button type="button" className="btn-primary btn-compact" onClick={() => onJoinRoomByCode(r.code)}>
+                    Join
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </>
   );
 }

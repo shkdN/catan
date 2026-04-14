@@ -2068,6 +2068,57 @@ code {
   }
 }
 
+.lobby-inline-check {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.lobby-inline-check input {
+  margin-top: 0.2rem;
+}
+
+.btn-compact {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+.public-rooms-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.public-rooms-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.public-rooms-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.65rem;
+  background: var(--panel-elevated);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-md);
+}
+
+.public-rooms-code {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.public-rooms-meta {
+  font-size: 0.88rem;
+}
+
 @media (max-width: 520px) {
   .die-face {
     width: 40px;
