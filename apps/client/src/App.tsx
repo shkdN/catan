@@ -39,7 +39,7 @@ export default function App() {
   const [game, setGame] = useState<GameState | null>(null);
   const [version, setVersion] = useState(0);
   const [startCount, setStartCount] = useState<2 | 3 | 4>(4);
-  const [beginnerMap, setBeginnerMap] = useState(true);
+  const [beginnerMap, setBeginnerMap] = useState(false);
   const [actionMode, setActionMode] = useState<"road" | "settlement" | "city" | null>(null);
   const [discardDraft, setDiscardDraft] = useState<Record<string, number>>({});
   const [monoPick, setMonoPick] = useState<Resource>("wood");
