@@ -514,7 +514,9 @@ export default function PlayApp() {
       (!roomCode || roomCode.toUpperCase() !== urlRoomCode.toUpperCase()),
   );
 
-  const shellShowHeader = location.pathname !== "/" || !!game;
+  // Hide the top header bar on home and in the lobby waiting room.
+  // Keep it for the in-match view and the invite/join page.
+  const shellShowHeader = !!game || (!roomCode && location.pathname !== "/");
 
   if (!socket) {
     return (
@@ -586,6 +588,7 @@ export default function PlayApp() {
               }
               onJoinRoomByCode={joinRoomByCode}
               onKickPlayer={(playerIndex) => socket.emit("msg", { type: "KICK_PLAYER", playerIndex })}
+              onLeave={leaveRoom}
               startCount={startCount}
               setStartCount={handleStartCountChange}
               beginnerMap={beginnerMap}
@@ -622,6 +625,7 @@ export default function PlayApp() {
               }
               onJoinRoomByCode={joinRoomByCode}
               onKickPlayer={(playerIndex) => socket.emit("msg", { type: "KICK_PLAYER", playerIndex })}
+              onLeave={leaveRoom}
               startCount={startCount}
               setStartCount={handleStartCountChange}
               beginnerMap={beginnerMap}

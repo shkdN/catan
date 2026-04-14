@@ -44,7 +44,7 @@ function LobbyPlayerRoster({
   );
 }
 
-function RoomCodeHeading({ roomCode }: { roomCode: string }) {
+function RoomCodeHeading({ roomCode, onLeave }: { roomCode: string; onLeave?: () => void }) {
   const inviteUrl = useMemo(() => `${window.location.origin}/room/${roomCode}`, [roomCode]);
   const [copied, setCopied] = useState<"idle" | "copied">("idle");
 
@@ -70,6 +70,11 @@ function RoomCodeHeading({ roomCode }: { roomCode: string }) {
         <button type="button" className="btn-ghost btn-compact" onClick={copyInviteLink}>
           {copied === "copied" ? "Copied link" : "Copy link"}
         </button>
+        {onLeave ? (
+          <button type="button" className="btn-ghost btn-compact" onClick={onLeave}>
+            Leave
+          </button>
+        ) : null}
       </div>
     </div>
   );
@@ -158,6 +163,7 @@ type Props = {
   onSetRoomPublic: (isPublic: boolean) => void;
   onCreateRoom: () => void;
   onKickPlayer: (playerIndex: number) => void;
+  onLeave: () => void;
   startCount: 2 | 3 | 4;
   setStartCount: (v: 2 | 3 | 4) => void;
   beginnerMap: boolean;
@@ -175,6 +181,7 @@ function InRoomLobbyCard({
   roomPublic,
   onSetRoomPublic,
   onKickPlayer,
+  onLeave,
   startCount,
   setStartCount,
   beginnerMap,
@@ -189,6 +196,7 @@ function InRoomLobbyCard({
   | "roomPublic"
   | "onSetRoomPublic"
   | "onKickPlayer"
+  | "onLeave"
   | "startCount"
   | "setStartCount"
   | "beginnerMap"
@@ -201,7 +209,7 @@ function InRoomLobbyCard({
   return (
     <div className="lobby-room-page">
       <div className="card lobby-room-card">
-        <RoomCodeHeading roomCode={roomCode} />
+        <RoomCodeHeading roomCode={roomCode} onLeave={onLeave} />
         <p className="card-muted lobby-room-lead">
           Share the code or link with your group. Everyone appears below as they join.
         </p>
@@ -248,6 +256,7 @@ function LobbyHomePanel({
   onSetRoomPublic,
   onCreateRoom,
   onKickPlayer,
+  onLeave,
   startCount,
   setStartCount,
   beginnerMap,
@@ -317,7 +326,7 @@ function LobbyHomePanel({
         </div>
       ) : (
         <div className="card lobby-room-card">
-          <RoomCodeHeading roomCode={roomCode} />
+          <RoomCodeHeading roomCode={roomCode} onLeave={onLeave} />
           <p className="card-muted lobby-room-lead">
             Share the code or link with your group. Everyone appears below as they join.
           </p>
@@ -397,6 +406,7 @@ export function LobbyView({ roomCardOnly = false, ...rest }: Props) {
         roomPublic={rest.roomPublic}
         onSetRoomPublic={rest.onSetRoomPublic}
         onKickPlayer={rest.onKickPlayer}
+        onLeave={rest.onLeave}
         startCount={rest.startCount}
         setStartCount={rest.setStartCount}
         beginnerMap={rest.beginnerMap}
