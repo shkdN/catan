@@ -291,6 +291,48 @@ io.on("connection", (socket) => {
       return;
     }
 
+    if (raw.type === "KICK_PLAYER") {
+      const sp = socketPlayer.get(socket.id);
+      if (!sp) {
+        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        return;
+      }
+      const room = rooms.get(sp.roomCode);
+      if (!room) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "That room no longer exists.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      if (sp.secret !== room.hostSecret) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        return;
+      }
+      if (room.game) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        return;
+      }
+      const idx = raw.playerIndex;
+      if (typeof idx !== "number" || !Number.isInteger(idx)) return;
+      if (idx <= 0 || idx >= room.players.length) return; // can't kick host / out of range
+
+      const kicked = room.players[idx]!;
+      cancelLobbyEvict(kicked.secret);
+
+      // Notify + detach all sockets for kicked player
+      for (const sid of kicked.socketIds) {
+        io.to(sid).emit("msg", { type: "KICKED", message: "You were removed from the room by the host." } satisfies WireServerMessage);
+        socketPlayer.delete(sid);
+        io.sockets.sockets.get(sid)?.leave(room.code);
+      }
+
+      room.players.splice(idx, 1);
+      broadcastRoom(room, io);
+      return;
+    }
+
     if (raw.type === "COMMAND") {
       const sp = socketPlayer.get(socket.id);
       if (!sp) {

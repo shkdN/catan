@@ -245,6 +245,13 @@ export default function PlayApp() {
     s.on("connect", tryReconnect);
 
     s.on("msg", (m: WireServerMessage) => {
+      if (m.type === "KICKED") {
+        // Host removed us from the lobby; clear local session and return home.
+        resetConnectionFromRoom();
+        setLobbyError(m.message || "You were removed from the room.");
+        navigateRef.current("/", { replace: true });
+        return;
+      }
       if (m.type === "ERROR") {
         setPendingJoinTo(null);
         if (gameRef.current && m.code === "ILLEGAL_MOVE") {
@@ -578,6 +585,7 @@ export default function PlayApp() {
                 })
               }
               onJoinRoomByCode={joinRoomByCode}
+              onKickPlayer={(playerIndex) => socket.emit("msg", { type: "KICK_PLAYER", playerIndex })}
               startCount={startCount}
               setStartCount={handleStartCountChange}
               beginnerMap={beginnerMap}
@@ -613,6 +621,7 @@ export default function PlayApp() {
                 })
               }
               onJoinRoomByCode={joinRoomByCode}
+              onKickPlayer={(playerIndex) => socket.emit("msg", { type: "KICK_PLAYER", playerIndex })}
               startCount={startCount}
               setStartCount={handleStartCountChange}
               beginnerMap={beginnerMap}

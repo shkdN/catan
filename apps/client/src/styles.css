@@ -305,6 +305,24 @@ a {
   min-width: 0;
 }
 
+.room-code-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.lobby-kick-btn {
+  margin-left: auto;
+  border-color: rgba(198, 40, 40, 0.35);
+  color: var(--danger);
+}
+
+.lobby-kick-btn:hover:not(:disabled) {
+  background: rgba(198, 40, 40, 0.08);
+  border-color: rgba(198, 40, 40, 0.55);
+}
+
 .room-code-heading-label {
   margin: 0 0 0.2rem;
   font-size: 0.68rem;

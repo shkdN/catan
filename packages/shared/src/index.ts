@@ -62,6 +62,7 @@ export type WireServerMessage =
     }
   | { type: "JOINED"; roomCode: string; playerSecret: string; playerIndex: number }
   | { type: "PUBLIC_ROOMS"; rooms: PublicRoomSummary[] }
+  | { type: "KICKED"; message?: string }
   | { type: "ERROR"; code: WireErrorCode; message: string };
 
 export type WireClientMessage =
@@ -71,4 +72,5 @@ export type WireClientMessage =
   | { type: "LIST_PUBLIC_ROOMS" }
   | { type: "SET_ROOM_PUBLIC"; isPublic: boolean }
   | { type: "SET_ROOM_EXPECTED_PLAYERS"; expectedPlayerCount: 2 | 3 | 4 }
+  | { type: "KICK_PLAYER"; playerIndex: number }
   | { type: "COMMAND"; command: GameCommand };

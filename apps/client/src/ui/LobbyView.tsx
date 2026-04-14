@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 import type { PublicRoomSummary } from "@catan/shared";
 import { ToggleSwitch } from "./ToggleSwitch";
 import { generateRandomName } from "../randomName";
@@ -6,9 +6,13 @@ import { generateRandomName } from "../randomName";
 function LobbyPlayerRoster({
   lobbyPlayerNames,
   viewerPlayerIndex,
+  isHost,
+  onKickPlayer,
 }: {
   lobbyPlayerNames: string[];
   viewerPlayerIndex: number | null;
+  isHost?: boolean;
+  onKickPlayer?: (playerIndex: number) => void;
 }) {
   if (lobbyPlayerNames.length === 0) return null;
   return (
@@ -22,6 +26,17 @@ function LobbyPlayerRoster({
             {viewerPlayerIndex === i ? (
               <span className="lobby-player-badge lobby-player-badge--you">You</span>
             ) : null}
+            {isHost && i !== 0 ? (
+              <button
+                type="button"
+                className="btn-ghost btn-compact lobby-kick-btn"
+                onClick={() => onKickPlayer?.(i)}
+                aria-label={`Remove ${playerName} from room`}
+                title="Remove player"
+              >
+                Remove
+              </button>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -30,6 +45,19 @@ function LobbyPlayerRoster({
 }
 
 function RoomCodeHeading({ roomCode }: { roomCode: string }) {
+  const inviteUrl = useMemo(() => `${window.location.origin}/room/${roomCode}`, [roomCode]);
+  const [copied, setCopied] = useState<"idle" | "copied">("idle");
+
+  const copyInviteLink = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopied("copied");
+      window.setTimeout(() => setCopied("idle"), 1500);
+    } catch {
+      window.prompt("Copy this room link:", inviteUrl);
+    }
+  }, [inviteUrl]);
+
   return (
     <div className="room-code-heading">
       <div className="room-code-heading-main">
@@ -37,6 +65,11 @@ function RoomCodeHeading({ roomCode }: { roomCode: string }) {
         <p className="room-code-heading-value" translate="no">
           {roomCode}
         </p>
+      </div>
+      <div className="room-code-heading-actions">
+        <button type="button" className="btn-ghost btn-compact" onClick={copyInviteLink}>
+          {copied === "copied" ? "Copied link" : "Copy link"}
+        </button>
       </div>
     </div>
   );
@@ -124,6 +157,7 @@ type Props = {
   onRefreshPublicRooms: () => void;
   onSetRoomPublic: (isPublic: boolean) => void;
   onCreateRoom: () => void;
+  onKickPlayer: (playerIndex: number) => void;
   startCount: 2 | 3 | 4;
   setStartCount: (v: 2 | 3 | 4) => void;
   beginnerMap: boolean;
@@ -140,6 +174,7 @@ function InRoomLobbyCard({
   isHost,
   roomPublic,
   onSetRoomPublic,
+  onKickPlayer,
   startCount,
   setStartCount,
   beginnerMap,
@@ -153,6 +188,7 @@ function InRoomLobbyCard({
   | "isHost"
   | "roomPublic"
   | "onSetRoomPublic"
+  | "onKickPlayer"
   | "startCount"
   | "setStartCount"
   | "beginnerMap"
@@ -169,7 +205,12 @@ function InRoomLobbyCard({
         <p className="card-muted lobby-room-lead">
           Share the code or link with your group. Everyone appears below as they join.
         </p>
-        <LobbyPlayerRoster lobbyPlayerNames={lobbyPlayerNames} viewerPlayerIndex={viewerPlayerIndex} />
+        <LobbyPlayerRoster
+          lobbyPlayerNames={lobbyPlayerNames}
+          viewerPlayerIndex={viewerPlayerIndex}
+          isHost={isHost}
+          onKickPlayer={onKickPlayer}
+        />
         {!isHost && (
           <p className="lobby-wait-note">
             You are in the room. Sit tight until the host starts the match.
@@ -206,6 +247,7 @@ function LobbyHomePanel({
   onRefreshPublicRooms,
   onSetRoomPublic,
   onCreateRoom,
+  onKickPlayer,
   startCount,
   setStartCount,
   beginnerMap,
@@ -279,7 +321,12 @@ function LobbyHomePanel({
           <p className="card-muted lobby-room-lead">
             Share the code or link with your group. Everyone appears below as they join.
           </p>
-          <LobbyPlayerRoster lobbyPlayerNames={lobbyPlayerNames} viewerPlayerIndex={viewerPlayerIndex} />
+          <LobbyPlayerRoster
+            lobbyPlayerNames={lobbyPlayerNames}
+            viewerPlayerIndex={viewerPlayerIndex}
+            isHost={isHost}
+            onKickPlayer={onKickPlayer}
+          />
           {!isHost && (
             <p className="lobby-wait-note">
               You are in the room. Sit tight until the host starts the match.
@@ -349,6 +396,7 @@ export function LobbyView({ roomCardOnly = false, ...rest }: Props) {
         isHost={rest.isHost}
         roomPublic={rest.roomPublic}
         onSetRoomPublic={rest.onSetRoomPublic}
+        onKickPlayer={rest.onKickPlayer}
         startCount={rest.startCount}
         setStartCount={rest.setStartCount}
         beginnerMap={rest.beginnerMap}
