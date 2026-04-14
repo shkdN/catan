@@ -292,7 +292,11 @@ a {
   gap: 0.75rem 1rem;
   padding: 0.85rem 1rem;
   margin: 0 0 0.85rem;
-  background: linear-gradient(135deg, rgba(67, 160, 71, 0.1) 0%, rgba(27, 94, 32, 0.06) 100%);
+  background: linear-gradient(
+    135deg,
+    rgba(67, 160, 71, 0.1) 0%,
+    rgba(27, 94, 32, 0.06) 100%
+  );
   border: 1px solid rgba(67, 160, 71, 0.28);
   border-radius: var(--radius-md);
 }
@@ -1858,6 +1862,17 @@ code {
   }
 }
 
+.app-toast-wrap {
+  position: fixed;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  max-width: min(420px, calc(100% - 2rem));
+  pointer-events: none;
+  filter: drop-shadow(0 6px 20px rgba(21, 53, 31, 0.22));
+}
+
 /* Map trade offer (floating card, top-right of board) */
 .map-trade-overlay {
   position: absolute;
@@ -2480,7 +2495,9 @@ code {
   border: 1px solid var(--panel-border);
   background: #cfd8dc;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .toggle-switch[aria-checked='true'] {

@@ -139,6 +139,26 @@ io.on("connection", (socket) => {
       return;
     }
 
+    if (raw.type === "CHECK_ROOM") {
+      const code = raw.roomCode.toUpperCase().trim();
+      if (!code) return;
+      const room = rooms.get(code);
+      if (!room) {
+        socket.emit("msg", { type: "ROOM_STATUS", roomCode: code, status: "not_found" } satisfies WireServerMessage);
+        return;
+      }
+      if (room.game) {
+        socket.emit("msg", { type: "ROOM_STATUS", roomCode: code, status: "started" } satisfies WireServerMessage);
+        return;
+      }
+      if (room.players.length >= room.expectedPlayerCount) {
+        socket.emit("msg", { type: "ROOM_STATUS", roomCode: code, status: "full" } satisfies WireServerMessage);
+        return;
+      }
+      socket.emit("msg", { type: "ROOM_STATUS", roomCode: code, status: "open" } satisfies WireServerMessage);
+      return;
+    }
+
     if (raw.type === "JOIN_ROOM") {
       const room = rooms.get(raw.roomCode.toUpperCase());
       if (!room) {

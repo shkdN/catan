@@ -23,6 +23,7 @@ import { BankSupplyStrip } from "./ui/BankSupplyStrip";
 import { GameDockBottomBar } from "./ui/GameDockBottomBar";
 import { GameDockSidebar } from "./ui/GameDockSidebar";
 import { GameEventLog } from "./ui/GameEventLog";
+import { AppToast } from "./ui/AppToast";
 import { MapGameToast } from "./ui/MapGameToast";
 import { MapTradeOfferOverlay } from "./ui/MapTradeOfferOverlay";
 import { GameView } from "./ui/GameView";
@@ -104,6 +105,32 @@ export default function PlayApp() {
   const showMapToastRef = useRef(showMapToast);
   showMapToastRef.current = showMapToast;
 
+  const [lobbyToast, setLobbyToast] = useState<{ text: string; tone: "steal" | "error" } | null>(null);
+  const lobbyToastTimeoutRef = useRef<number | null>(null);
+
+  const dismissLobbyToast = useCallback(() => {
+    if (lobbyToastTimeoutRef.current != null) {
+      window.clearTimeout(lobbyToastTimeoutRef.current);
+      lobbyToastTimeoutRef.current = null;
+    }
+    setLobbyToast(null);
+  }, []);
+
+  const showLobbyToast = useCallback((text: string, tone: "steal" | "error" = "error") => {
+    if (lobbyToastTimeoutRef.current != null) {
+      window.clearTimeout(lobbyToastTimeoutRef.current);
+      lobbyToastTimeoutRef.current = null;
+    }
+    setLobbyToast({ text, tone });
+    lobbyToastTimeoutRef.current = window.setTimeout(() => {
+      setLobbyToast(null);
+      lobbyToastTimeoutRef.current = null;
+    }, 5200);
+  }, []);
+
+  const showLobbyToastRef = useRef(showLobbyToast);
+  showLobbyToastRef.current = showLobbyToast;
+
   const clearRoomSessionState = useCallback(() => {
     dismissMapToast();
     setRoomCode("");
@@ -173,13 +200,14 @@ export default function PlayApp() {
   );
 
   const leaveRoom = useCallback(() => {
+    dismissLobbyToast();
     skipHomeUrlSyncRef.current = true;
     resetConnectionFromRoom();
     navigate("/", { replace: true });
     window.setTimeout(() => {
       skipHomeUrlSyncRef.current = false;
     }, 0);
-  }, [resetConnectionFromRoom, navigate]);
+  }, [resetConnectionFromRoom, navigate, dismissLobbyToast]);
 
   useEffect(() => {
     setLobbyError(null);
@@ -245,10 +273,25 @@ export default function PlayApp() {
     s.on("connect", tryReconnect);
 
     s.on("msg", (m: WireServerMessage) => {
+      if (m.type === "ROOM_STATUS") {
+        const pathRoom = urlRoomRef.current;
+        if (!pathRoom || m.roomCode.toUpperCase() !== pathRoom) return;
+        if (m.status === "open") return;
+        const msg =
+          m.status === "not_found"
+            ? "No room exists with that code."
+            : m.status === "started"
+              ? "That match has already started."
+              : "This lobby is full.";
+        showLobbyToastRef.current(msg, "error");
+        setPendingJoinTo(null);
+        setLobbyError(null);
+        navigateRef.current("/", { replace: true });
+        return;
+      }
       if (m.type === "KICKED") {
-        // Host removed us from the lobby; clear local session and return home.
+        showLobbyToastRef.current(m.message || "You were removed from the room by the host.", "error");
         resetConnectionFromRoom();
-        setLobbyError(m.message || "You were removed from the room.");
         navigateRef.current("/", { replace: true });
         return;
       }
@@ -304,6 +347,10 @@ export default function PlayApp() {
       if (mapToastTimeoutRef.current != null) {
         window.clearTimeout(mapToastTimeoutRef.current);
         mapToastTimeoutRef.current = null;
+      }
+      if (lobbyToastTimeoutRef.current != null) {
+        window.clearTimeout(lobbyToastTimeoutRef.current);
+        lobbyToastTimeoutRef.current = null;
       }
     };
   }, []);
@@ -514,15 +561,29 @@ export default function PlayApp() {
       (!roomCode || roomCode.toUpperCase() !== urlRoomCode.toUpperCase()),
   );
 
+  const lastInviteRoomProbeRef = useRef<{ code: string; t: number } | null>(null);
+  useEffect(() => {
+    if (!socket || !showJoinGate || !urlRoomCode) return;
+    const code = urlRoomCode.toUpperCase();
+    const now = Date.now();
+    const prev = lastInviteRoomProbeRef.current;
+    if (prev && prev.code === code && now - prev.t < 900) return;
+    lastInviteRoomProbeRef.current = { code, t: now };
+    socket.emit("msg", { type: "CHECK_ROOM", roomCode: code });
+  }, [socket, showJoinGate, urlRoomCode]);
+
   // Hide the top header bar on home and in the lobby waiting room.
   // Keep it for the in-match view and the invite/join page.
   const shellShowHeader = !!game || (!roomCode && location.pathname !== "/");
 
   if (!socket) {
     return (
-      <AppShell showHeader={shellShowHeader}>
-        <p className="connecting">Connecting…</p>
-      </AppShell>
+      <>
+        <AppShell showHeader={shellShowHeader}>
+          <p className="connecting">Connecting…</p>
+        </AppShell>
+        <AppToast toast={lobbyToast} />
+      </>
     );
   }
 
@@ -538,6 +599,7 @@ export default function PlayApp() {
     ) : null;
 
   return (
+    <>
     <AppShell
       subtitle={headerSubtitle}
       playMode={!!game}
@@ -711,5 +773,7 @@ export default function PlayApp() {
         />
       )}
     </AppShell>
+    <AppToast toast={lobbyToast} />
+    </>
   );
 }

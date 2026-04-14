@@ -50,6 +50,8 @@ export type PublicRoomSummary = {
   hostName: string;
 };
 
+export type RoomInviteStatus = "open" | "not_found" | "started" | "full";
+
 export type WireServerMessage =
   | {
       type: "STATE";
@@ -62,6 +64,7 @@ export type WireServerMessage =
     }
   | { type: "JOINED"; roomCode: string; playerSecret: string; playerIndex: number }
   | { type: "PUBLIC_ROOMS"; rooms: PublicRoomSummary[] }
+  | { type: "ROOM_STATUS"; roomCode: string; status: RoomInviteStatus }
   | { type: "KICKED"; message?: string }
   | { type: "ERROR"; code: WireErrorCode; message: string };
 
@@ -69,6 +72,7 @@ export type WireClientMessage =
   | { type: "CREATE_ROOM"; playerName: string; isPublic?: boolean }
   | { type: "JOIN_ROOM"; roomCode: string; playerName: string }
   | { type: "RECONNECT"; roomCode: string; playerSecret: string }
+  | { type: "CHECK_ROOM"; roomCode: string }
   | { type: "LIST_PUBLIC_ROOMS" }
   | { type: "SET_ROOM_PUBLIC"; isPublic: boolean }
   | { type: "SET_ROOM_EXPECTED_PLAYERS"; expectedPlayerCount: 2 | 3 | 4 }
