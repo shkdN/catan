@@ -498,17 +498,18 @@ code {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+  align-items: flex-start;
 }
 
 .player-roster-card {
-  flex: 1 1 140px;
+  flex: 0 0 auto;
   min-width: 120px;
   max-width: 200px;
   background: var(--panel);
   border: 1px solid var(--panel-border);
   border-left: 4px solid #888;
   border-radius: var(--radius-md);
-  padding: 0.5rem 0.65rem;
+  padding: 0.4rem 0.55rem;
   box-shadow: var(--shadow-soft);
   transition:
     box-shadow 0.15s ease,
@@ -522,8 +523,8 @@ code {
 }
 
 .player-roster-avatar {
-  width: 46px;
-  height: 46px;
+  width: 40px;
+  height: 40px;
   border-radius: 999px;
   background: rgba(8, 20, 36, 0.06);
   border: 1px solid rgba(8, 20, 36, 0.1);
@@ -547,7 +548,7 @@ code {
   padding: 0.15rem 0.35rem;
   border-radius: 999px;
   font-weight: 900;
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   color: #102a43;
   background: #fffef7;
   border: 1px solid rgba(16, 42, 67, 0.2);
@@ -579,7 +580,7 @@ code {
 
 .player-roster-name {
   font-weight: 700;
-  font-size: 0.88rem;
+  font-size: 0.84rem;
   color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1781,6 +1782,7 @@ code {
 .player-roster--column .player-roster-card {
   max-width: none;
   width: 100%;
+  flex: 0 0 auto;
 }
 
 .phase-banner--slim.phase-banner--play {
