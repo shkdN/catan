@@ -35,7 +35,7 @@ function collectCoastalDocks(
   islandCx /= Math.max(1, centers.length)
   islandCy /= Math.max(1, centers.length)
 
-  const badgeOffset = size * 2.0
+  const badgeOffset = size * 1.4
 
   const list: CoastalDock[] = []
   for (let eid = 0; eid < graph.edgeCount; eid++) {
