@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { RESOURCES } from "@catan/shared";
 import {
   applyCommand,
   buildStandardBoardGraph,
   canMaritime,
+  COLONIST_HARBOR_EDGES_CLOCKWISE,
+  COLONIST_HARBOR_SIDE,
   createGameState,
+  createRng,
   generateBoard,
-  maxHarborsWithoutSharedVertex,
 } from "./index.js";
 import { legalRoadEdges, legalSettlementVertices } from "./rules-helpers.js";
 
@@ -56,23 +59,13 @@ describe("board generation", () => {
 });
 
 describe("standard board graph", () => {
-  it("places the maximum harbors with no two on edges that share a vertex", () => {
+  it("places 9 harbors with no two on edges that share a vertex", () => {
     const g = buildStandardBoardGraph();
-    const coastal: number[] = [];
-    for (let e = 0; e < g.edgeCount; e++) {
-      const [ha, hb] = g.edgeHexes[e]!;
-      if ((ha >= 0 && hb < 0) || (hb >= 0 && ha < 0)) {
-        const realHex = ha >= 0 ? ha : hb;
-        if (realHex >= 0) coastal.push(e);
-      }
-    }
-    const capacity = maxHarborsWithoutSharedVertex(coastal, g.edgeVertices);
     const harborEdges: number[] = [];
     for (let e = 0; e < g.edgeCount; e++) {
       if (g.edgeHarbor[e]) harborEdges.push(e);
     }
-    const harborKinds = 9;
-    expect(harborEdges.length).toBe(Math.min(harborKinds, capacity));
+    expect(harborEdges.length).toBe(9);
     function shareVertex(e1: number, e2: number): boolean {
       const [a0, a1] = g.edgeVertices[e1]!;
       const [b0, b1] = g.edgeVertices[e2]!;
@@ -83,6 +76,30 @@ describe("standard board graph", () => {
         expect(shareVertex(harborEdges[i]!, harborEdges[j]!)).toBe(false);
       }
     }
+    expect([...harborEdges].sort((a, b) => a - b)).toEqual(
+      [...COLONIST_HARBOR_EDGES_CLOCKWISE].sort((a, b) => a - b),
+    );
+    const specifics = RESOURCES.map((r) =>
+      harborEdges.filter((e) => g.edgeHarbor[e]?.type === "specific" && g.edgeHarbor[e]?.resource === r).length,
+    );
+    expect(specifics.every((c) => c === 1)).toBe(true);
+    expect(harborEdges.filter((e) => g.edgeHarbor[e]?.type === "generic").length).toBe(4);
+    for (const e of COLONIST_HARBOR_EDGES_CLOCKWISE) {
+      expect(g.edgeHarbor[e]).toBeTruthy();
+    }
+    const sides = { top: 0, bottom: 0, left: 0, right: 0 };
+    for (const e of harborEdges) {
+      sides[COLONIST_HARBOR_SIDE[e]!]++;
+    }
+    expect(sides).toEqual({ top: 2, bottom: 2, left: 2, right: 3 });
+  });
+
+  it("randomizes generic vs 2:1 slots when harbor RNG differs", () => {
+    const a = buildStandardBoardGraph({ harborResourceRng: createRng(0x111) });
+    const b = buildStandardBoardGraph({ harborResourceRng: createRng(0x999) });
+    const ga = COLONIST_HARBOR_EDGES_CLOCKWISE.map((e) => a.edgeHarbor[e]?.type === "generic").join("");
+    const gb = COLONIST_HARBOR_EDGES_CLOCKWISE.map((e) => b.edgeHarbor[e]?.type === "generic").join("");
+    expect(ga).not.toBe(gb);
   });
 });
 

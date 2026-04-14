@@ -1,5 +1,11 @@
 export { applyCommand } from "./apply-command.js";
-export { buildStandardBoardGraph, hexesAdjacent, maxHarborsWithoutSharedVertex } from "./board-graph.js";
+export {
+  buildStandardBoardGraph,
+  COLONIST_HARBOR_EDGES_CLOCKWISE,
+  COLONIST_HARBOR_SIDE,
+  hexesAdjacent,
+  maxHarborsWithoutSharedVertex,
+} from "./board-graph.js";
 export type { BoardGraph, HarborKind } from "./board-graph.js";
 export { canMaritime, generateBoard, harborRatesForVertex, hexVisitOrder, playerHarborPrivileges } from "./board-gen.js";
 export type { GeneratedBoard } from "./board-gen.js";

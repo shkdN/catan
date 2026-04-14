@@ -1,9 +1,4 @@
-import {
-  createElement,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react'
+import { createElement, useLayoutEffect, useRef, useState } from 'react'
 import type { Resource } from '@catan/shared'
 import { TERRAIN_TILE_SPRITES } from './tileAssets'
 import type { BoardGraph, GameState, HarborKind } from '@catan/engine'
@@ -22,24 +17,32 @@ type CoastalDock = {
   v0y: number
   v1x: number
   v1y: number
-  tanDeg: number
-  outDeg: number
   harbor: HarborKind | null
 }
 
-/** Sea–land edges that carry a harbor token (2:1 or 3:1); used for dock art and pier lines. */
+/** Edges that carry a harbor token (2:1 or 3:1); used for dock art and pier lines. */
 function collectCoastalDocks(
   graph: BoardGraph,
   size: number,
   centers: { x: number; y: number }[],
 ): CoastalDock[] {
+  let islandCx = 0
+  let islandCy = 0
+  for (const c of centers) {
+    islandCx += c.x
+    islandCy += c.y
+  }
+  islandCx /= Math.max(1, centers.length)
+  islandCy /= Math.max(1, centers.length)
+
+  const badgeOffset = size * 2.0
+
   const list: CoastalDock[] = []
   for (let eid = 0; eid < graph.edgeCount; eid++) {
+    const harbor = graph.edgeHarbor[eid]
+    if (!harbor) continue
     const [ha, hb] = graph.edgeHexes[eid]!
-    const coastal = (ha >= 0 && hb < 0) || (hb >= 0 && ha < 0)
-    if (!coastal) continue
-    const landHex = ha >= 0 ? ha : hb
-    const H = centers[landHex]!
+    if (ha < 0 && hb < 0) continue
     const m = edgeMidpoint(graph, eid, size)
     const mx = m.x
     const my = m.y
@@ -51,18 +54,16 @@ function collectCoastalDocks(
     const L = Math.hypot(dx, dy) || 1
     const tx = dx / L
     const ty = dy / L
-    let ox = mx - H.x
-    let oy = my - H.y
-    const olen = Math.hypot(ox, oy) || 1
-    ox /= olen
-    oy /= olen
-    const harbor = graph.edgeHarbor[eid]
-    /** Far out in the water; pier lines run from (bx,by) to both settlement corners of this coastal edge. */
-    const badgeOffset = harbor ? size * 1.12 : size * 0.81
+    let ox = -ty
+    let oy = tx
+    const rdx = mx - islandCx
+    const rdy = my - islandCy
+    if (ox * rdx + oy * rdy < 0) {
+      ox = ty
+      oy = -tx
+    }
     const bx = mx + ox * badgeOffset
     const by = my + oy * badgeOffset
-    const tanDeg = (Math.atan2(ty, tx) * 180) / Math.PI
-    const outDeg = (Math.atan2(oy, ox) * 180) / Math.PI
     list.push({
       eid,
       mx,
@@ -73,8 +74,6 @@ function collectCoastalDocks(
       v0y: p0.y,
       v1x: p1.x,
       v1y: p1.y,
-      tanDeg,
-      outDeg,
       harbor,
     })
   }
@@ -198,7 +197,8 @@ export default function Board({
   const chitR = Math.round(HEX_SIZE * 0.36)
   const edgeHit = Math.round(HEX_SIZE * 0.22)
 
-  const spriteHref = (t: string) => TERRAIN_TILE_SPRITES[t] ?? TERRAIN_TILE_SPRITES.desert!
+  const spriteHref = (t: string) =>
+    TERRAIN_TILE_SPRITES[t] ?? TERRAIN_TILE_SPRITES.desert!
 
   const wrapRef = useRef<HTMLDivElement>(null)
   const [backing, setBacking] = useState<{
@@ -254,487 +254,487 @@ export default function Board({
             : { width: '100%', height: '100%', display: 'block' }
         }
       >
-      <defs>
-        <pattern
-          id="paperTile"
-          patternUnits="objectBoundingBox"
-          patternContentUnits="objectBoundingBox"
-          x={0}
-          y={0}
-          width={1}
-          height={1}
-        >
-          <image
-            href="/textures/paper-tile.svg"
+        <defs>
+          <pattern
+            id="paperTile"
+            patternUnits="objectBoundingBox"
+            patternContentUnits="objectBoundingBox"
             x={0}
             y={0}
             width={1}
             height={1}
-            preserveAspectRatio="xMidYMid slice"
-            opacity={0.18}
-          />
-        </pattern>
-
-        {Array.from({ length: graph.hexCount }, (_, h) => (
-          <clipPath key={`hex-clip-${h}`} id={`boardHexClip${h}`}>
-            <polygon points={hexPolygon(h, HEX_SIZE + HEX_SKIN)} />
-          </clipPath>
-        ))}
-      </defs>
-
-      {Array.from({ length: graph.hexCount }, (_, h) => {
-        const hi = highlightHexes.has(h)
-        const t = terrain[h] ?? 'desert'
-        const skinR = HEX_SIZE + HEX_SKIN
-        const c = centers[h]!
-        const img = hexTileImageRect(c.x, c.y, skinR)
-        return (
-          <g key={`h${h}`}>
-            <g clipPath={`url(#boardHexClip${h})`}>
-              <image
-                href={spriteHref(t)}
-                x={img.x}
-                y={img.y}
-                width={img.width}
-                height={img.height}
-                preserveAspectRatio="xMidYMid slice"
-                pointerEvents="none"
-              />
-            </g>
-            <polygon
-              points={hexPolygon(h, skinR)}
-              fill="url(#paperTile)"
-              stroke="none"
-              pointerEvents="none"
-              opacity={0.2}
+          >
+            <image
+              href="/textures/paper-tile.svg"
+              x={0}
+              y={0}
+              width={1}
+              height={1}
+              preserveAspectRatio="xMidYMid slice"
+              opacity={0.18}
             />
-            {hi ? (
-              <>
-                <polygon
-                  points={hexPolygon(h)}
-                  fill="none"
-                  stroke="#ffeb3b"
-                  strokeWidth={3.8}
-                  strokeLinejoin="round"
+          </pattern>
+
+          {Array.from({ length: graph.hexCount }, (_, h) => (
+            <clipPath key={`hex-clip-${h}`} id={`boardHexClip${h}`}>
+              <polygon points={hexPolygon(h, HEX_SIZE + HEX_SKIN)} />
+            </clipPath>
+          ))}
+        </defs>
+
+        {Array.from({ length: graph.hexCount }, (_, h) => {
+          const hi = highlightHexes.has(h)
+          const t = terrain[h] ?? 'desert'
+          const skinR = HEX_SIZE + HEX_SKIN
+          const c = centers[h]!
+          const img = hexTileImageRect(c.x, c.y, skinR)
+          return (
+            <g key={`h${h}`}>
+              <g clipPath={`url(#boardHexClip${h})`}>
+                <image
+                  href={spriteHref(t)}
+                  x={img.x}
+                  y={img.y}
+                  width={img.width}
+                  height={img.height}
+                  preserveAspectRatio="xMidYMid slice"
                   pointerEvents="none"
                 />
-                <polygon
-                  points={hexPolygon(h, skinR)}
-                  fill="transparent"
-                  stroke="none"
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => onPickHex(h)}
-                />
-              </>
-            ) : null}
-          </g>
-        )
-      })}
-
-      {/* Pier lines from open water to both settlement corners of the coastal hex edge */}
-      <g aria-label="Dock connectors" pointerEvents="none">
-        {tradeDocks.map((d) => (
-          <g key={`dock-conn-${d.eid}`}>
-            <line
-              x1={d.bx}
-              y1={d.by}
-              x2={d.v0x}
-              y2={d.v0y}
-              stroke="#3d2817"
-              strokeWidth={HEX_SIZE * 0.046}
-              strokeLinecap="round"
-              strokeOpacity={0.9}
-            />
-            <line
-              x1={d.bx}
-              y1={d.by}
-              x2={d.v1x}
-              y2={d.v1y}
-              stroke="#3d2817"
-              strokeWidth={HEX_SIZE * 0.046}
-              strokeLinecap="round"
-              strokeOpacity={0.9}
-            />
-          </g>
-        ))}
-      </g>
-
-      {/* Nine harbor docks (2:1 / 3:1); layout and kinds come from engine (random, never sharing a corner). */}
-      <g aria-label="Coastal docks" pointerEvents="none">
-        {tradeDocks.map((d) => {
-          const hk = d.harbor!
-          const isGeneric = hk.type === 'generic'
-          const a11y =
-            hk.type === 'generic'
-              ? 'Generic port: trade three of one resource for one from the bank'
-              : `Two-for-one ${hk.resource} port`
-          const res = hk.type === 'specific' ? hk.resource : null
-          return (
-            <g
-              key={`dock-${d.eid}`}
-              transform={`translate(${d.bx},${d.by}) rotate(${d.tanDeg})`}
-            >
-              <title>{a11y}</title>
-              {isGeneric ? (
+              </g>
+              <polygon
+                points={hexPolygon(h, skinR)}
+                fill="url(#paperTile)"
+                stroke="none"
+                pointerEvents="none"
+                opacity={0.2}
+              />
+              {hi ? (
                 <>
-                  <rect
-                    x={-26}
-                    y={-13}
-                    width={52}
-                    height={26}
-                    rx={8}
-                    fill="#fffef7"
-                    stroke="#1e3a5a"
-                    strokeWidth={1.5}
+                  <polygon
+                    points={hexPolygon(h)}
+                    fill="none"
+                    stroke="#ffeb3b"
+                    strokeWidth={3.8}
+                    strokeLinejoin="round"
+                    pointerEvents="none"
                   />
-                  <text
-                    x={0}
-                    y={5}
-                    textAnchor="middle"
-                    dominantBaseline="middle"
-                    fontSize={14}
-                    fontWeight={800}
-                    fill="#102a43"
-                    fontFamily="DM Sans, system-ui, sans-serif"
-                  >
-                    3:1
-                  </text>
-                </>
-              ) : (
-                <>
-                  <rect
-                    x={-32}
-                    y={-14}
-                    width={64}
-                    height={28}
-                    rx={8}
-                    fill="#fffef7"
-                    stroke="#1e3a5a"
-                    strokeWidth={1.5}
+                  <polygon
+                    points={hexPolygon(h, skinR)}
+                    fill="transparent"
+                    stroke="none"
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => onPickHex(h)}
                   />
-                  <DockResourceIcon resource={res!} />
-                  <text
-                    x={14}
-                    y={5}
-                    textAnchor="middle"
-                    dominantBaseline="middle"
-                    fontSize={12}
-                    fontWeight={800}
-                    fill="#102a43"
-                    fontFamily="DM Sans, system-ui, sans-serif"
-                  >
-                    2:1
-                  </text>
                 </>
-              )}
+              ) : null}
             </g>
           )
         })}
-      </g>
 
-      {/* Placed roads */}
-      <g aria-label="Roads">
-        {roads.size > 0
-          ? [...roads.entries()].map(([eid, pl]) => {
-              const [v0, v1] = graph.edgeVertices[eid]!
-              const p0 = vertexPixel(graph, v0, HEX_SIZE)
-              const p1 = vertexPixel(graph, v1, HEX_SIZE)
-              const fill = PLAYER_FILL[pl % PLAYER_FILL.length]!
-              const stroke = PLAYER_STROKE[pl % PLAYER_STROKE.length]!
-              return (
-                <g key={`road-${eid}`}>
-                  <line
-                    x1={p0.x}
-                    y1={p0.y}
-                    x2={p1.x}
-                    y2={p1.y}
-                    stroke="#0a1628"
-                    strokeWidth={11}
-                    strokeLinecap="round"
-                    opacity={0.45}
-                    pointerEvents="none"
-                  />
-                  <line
-                    x1={p0.x}
-                    y1={p0.y}
-                    x2={p1.x}
-                    y2={p1.y}
-                    stroke={fill}
-                    strokeWidth={7}
-                    strokeLinecap="round"
-                    pointerEvents="none"
-                  />
-                  <line
-                    x1={p0.x}
-                    y1={p0.y}
-                    x2={p1.x}
-                    y2={p1.y}
-                    stroke={stroke}
-                    strokeWidth={1.5}
-                    strokeLinecap="round"
-                    opacity={0.85}
-                    pointerEvents="none"
-                  />
-                </g>
-              )
-            })
-          : null}
-      </g>
+        {/* Pier lines from open water to both settlement corners of the coastal hex edge */}
+        <g aria-label="Dock connectors" pointerEvents="none">
+          {tradeDocks.map((d) => (
+            <g key={`dock-conn-${d.eid}`}>
+              <line
+                x1={d.bx}
+                y1={d.by}
+                x2={d.v0x}
+                y2={d.v0y}
+                stroke="#3d2817"
+                strokeWidth={HEX_SIZE * 0.046}
+                strokeLinecap="round"
+                strokeOpacity={0.9}
+              />
+              <line
+                x1={d.bx}
+                y1={d.by}
+                x2={d.v1x}
+                y2={d.v1y}
+                stroke="#3d2817"
+                strokeWidth={HEX_SIZE * 0.046}
+                strokeLinecap="round"
+                strokeOpacity={0.9}
+              />
+            </g>
+          ))}
+        </g>
 
-      {/* Settlements (vertices that are not cities) */}
-      <g aria-label="Settlements">
-        {[...settlements.entries()]
-          .filter(([vid]) => !cities.has(vid))
-          .map(([vid, pl]) => {
-            const p = vertexPixel(graph, vid, HEX_SIZE)
-            const str = PLAYER_STROKE[pl % PLAYER_STROKE.length]!
-            const roof = PLAYER_ROOF[pl % PLAYER_ROOF.length]!
+        {/* Nine harbor docks (2:1 / 3:1); fixed perimeter placement from engine (Colonist-style). */}
+        <g aria-label="Coastal docks" pointerEvents="none">
+          {tradeDocks.map((d) => {
+            const hk = d.harbor!
+            const isGeneric = hk.type === 'generic'
+            const a11y =
+              hk.type === 'generic'
+                ? 'Generic port: trade three of one resource for one from the bank'
+                : `Two-for-one ${hk.resource} port`
+            const res = hk.type === 'specific' ? hk.resource : null
             return (
               <g
-                key={`set-${vid}`}
-                transform={`translate(${p.x},${p.y})`}
-                pointerEvents="none"
+                key={`dock-${d.eid}`}
+                transform={`translate(${d.bx},${d.by})`}
               >
-                <rect
-                  x={-8}
-                  y={-1}
-                  width={16}
-                  height={11}
-                  rx={1}
-                  fill="#5d4037"
-                  stroke={str}
-                  strokeWidth={1.2}
-                />
-                <polygon
-                  points="-10,-1 0,-11 10,-1"
-                  fill={roof}
-                  stroke={str}
-                  strokeWidth={1.2}
-                />
-                <rect
-                  x={-6}
-                  y={2}
-                  width={5}
-                  height={6}
-                  fill="#3e2723"
-                  opacity={0.5}
-                />
+                <title>{a11y}</title>
+                {isGeneric ? (
+                  <>
+                    <rect
+                      x={-26}
+                      y={-13}
+                      width={52}
+                      height={26}
+                      rx={8}
+                      fill="#fffef7"
+                      stroke="#1e3a5a"
+                      strokeWidth={1.5}
+                    />
+                    <text
+                      x={0}
+                      y={5}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      fontSize={14}
+                      fontWeight={800}
+                      fill="#102a43"
+                      fontFamily="DM Sans, system-ui, sans-serif"
+                    >
+                      3:1
+                    </text>
+                  </>
+                ) : (
+                  <>
+                    <rect
+                      x={-32}
+                      y={-14}
+                      width={64}
+                      height={28}
+                      rx={8}
+                      fill="#fffef7"
+                      stroke="#1e3a5a"
+                      strokeWidth={1.5}
+                    />
+                    <DockResourceIcon resource={res!} />
+                    <text
+                      x={14}
+                      y={5}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      fontSize={12}
+                      fontWeight={800}
+                      fill="#102a43"
+                      fontFamily="DM Sans, system-ui, sans-serif"
+                    >
+                      2:1
+                    </text>
+                  </>
+                )}
               </g>
             )
           })}
-      </g>
+        </g>
 
-      {/* Cities */}
-      <g aria-label="Cities">
-        {cities.size > 0
-          ? [...cities.entries()].map(([vid, pl]) => {
+        {/* Placed roads */}
+        <g aria-label="Roads">
+          {roads.size > 0
+            ? [...roads.entries()].map(([eid, pl]) => {
+                const [v0, v1] = graph.edgeVertices[eid]!
+                const p0 = vertexPixel(graph, v0, HEX_SIZE)
+                const p1 = vertexPixel(graph, v1, HEX_SIZE)
+                const fill = PLAYER_FILL[pl % PLAYER_FILL.length]!
+                const stroke = PLAYER_STROKE[pl % PLAYER_STROKE.length]!
+                return (
+                  <g key={`road-${eid}`}>
+                    <line
+                      x1={p0.x}
+                      y1={p0.y}
+                      x2={p1.x}
+                      y2={p1.y}
+                      stroke="#0a1628"
+                      strokeWidth={11}
+                      strokeLinecap="round"
+                      opacity={0.45}
+                      pointerEvents="none"
+                    />
+                    <line
+                      x1={p0.x}
+                      y1={p0.y}
+                      x2={p1.x}
+                      y2={p1.y}
+                      stroke={fill}
+                      strokeWidth={7}
+                      strokeLinecap="round"
+                      pointerEvents="none"
+                    />
+                    <line
+                      x1={p0.x}
+                      y1={p0.y}
+                      x2={p1.x}
+                      y2={p1.y}
+                      stroke={stroke}
+                      strokeWidth={1.5}
+                      strokeLinecap="round"
+                      opacity={0.85}
+                      pointerEvents="none"
+                    />
+                  </g>
+                )
+              })
+            : null}
+        </g>
+
+        {/* Settlements (vertices that are not cities) */}
+        <g aria-label="Settlements">
+          {[...settlements.entries()]
+            .filter(([vid]) => !cities.has(vid))
+            .map(([vid, pl]) => {
               const p = vertexPixel(graph, vid, HEX_SIZE)
               const str = PLAYER_STROKE[pl % PLAYER_STROKE.length]!
               const roof = PLAYER_ROOF[pl % PLAYER_ROOF.length]!
               return (
                 <g
-                  key={`city-${vid}`}
+                  key={`set-${vid}`}
                   transform={`translate(${p.x},${p.y})`}
                   pointerEvents="none"
                 >
                   <rect
-                    x={-14}
-                    y={0}
-                    width={28}
-                    height={14}
-                    rx={1.5}
-                    fill="#4e342e"
-                    stroke={str}
-                    strokeWidth={1.5}
-                  />
-                  <polygon
-                    points="-16,0 -4,-14 8,0"
-                    fill={roof}
+                    x={-8}
+                    y={-1}
+                    width={16}
+                    height={11}
+                    rx={1}
+                    fill="#5d4037"
                     stroke={str}
                     strokeWidth={1.2}
                   />
                   <polygon
-                    points="-2,0 10,-14 22,0"
+                    points="-10,-1 0,-11 10,-1"
                     fill={roof}
                     stroke={str}
                     strokeWidth={1.2}
-                    opacity={0.95}
                   />
                   <rect
-                    x={-10}
-                    y={4}
+                    x={-6}
+                    y={2}
                     width={5}
-                    height={8}
+                    height={6}
                     fill="#3e2723"
-                    opacity={0.55}
-                  />
-                  <rect
-                    x={2}
-                    y={4}
-                    width={5}
-                    height={8}
-                    fill="#3e2723"
-                    opacity={0.55}
+                    opacity={0.5}
                   />
                 </g>
               )
-            })
-          : null}
-      </g>
-
-      {centers.map((c, h) => (
-        <g key={`chit${h}`} pointerEvents="none">
-          {pip[h] != null && (
-            <>
-              <circle
-                cx={c.x}
-                cy={c.y}
-                r={chitR}
-                fill="#f7f0e4"
-                stroke="#7d5e32"
-                strokeWidth={Math.max(1.5, HEX_SIZE * 0.028)}
-              />
-              <circle
-                cx={c.x}
-                cy={c.y}
-                r={chitR - Math.round(HEX_SIZE * 0.058)}
-                fill="none"
-                stroke="rgba(125,94,50,0.2)"
-                strokeWidth={1}
-              />
-            </>
-          )}
+            })}
         </g>
-      ))}
 
-      {centers.map((c, h) => (
-        <g key={`t${h}`} pointerEvents="none">
-          {pip[h] != null && (
-            <text
-              className={`board-hex-pip-num ${pip[h] === 6 || pip[h] === 8 ? 'board-hex-pip-num--red' : ''}`}
-              x={c.x}
-              y={c.y + HEX_SIZE * 0.115}
-              textAnchor="middle"
-              fontSize={
-                pip[h] === 6 || pip[h] === 8
-                  ? Math.round(HEX_SIZE * 0.36)
-                  : Math.round(HEX_SIZE * 0.31)
-              }
-              fontWeight="800"
-              fontFamily="DM Sans, system-ui, sans-serif"
-              style={{
-                paintOrder: 'stroke fill',
-                stroke: 'rgba(255,255,255,0.92)',
-                strokeWidth: Math.max(3, HEX_SIZE * 0.055),
-              }}
-            >
-              {pip[h]}
-            </text>
-          )}
+        {/* Cities */}
+        <g aria-label="Cities">
+          {cities.size > 0
+            ? [...cities.entries()].map(([vid, pl]) => {
+                const p = vertexPixel(graph, vid, HEX_SIZE)
+                const str = PLAYER_STROKE[pl % PLAYER_STROKE.length]!
+                const roof = PLAYER_ROOF[pl % PLAYER_ROOF.length]!
+                return (
+                  <g
+                    key={`city-${vid}`}
+                    transform={`translate(${p.x},${p.y})`}
+                    pointerEvents="none"
+                  >
+                    <rect
+                      x={-14}
+                      y={0}
+                      width={28}
+                      height={14}
+                      rx={1.5}
+                      fill="#4e342e"
+                      stroke={str}
+                      strokeWidth={1.5}
+                    />
+                    <polygon
+                      points="-16,0 -4,-14 8,0"
+                      fill={roof}
+                      stroke={str}
+                      strokeWidth={1.2}
+                    />
+                    <polygon
+                      points="-2,0 10,-14 22,0"
+                      fill={roof}
+                      stroke={str}
+                      strokeWidth={1.2}
+                      opacity={0.95}
+                    />
+                    <rect
+                      x={-10}
+                      y={4}
+                      width={5}
+                      height={8}
+                      fill="#3e2723"
+                      opacity={0.55}
+                    />
+                    <rect
+                      x={2}
+                      y={4}
+                      width={5}
+                      height={8}
+                      fill="#3e2723"
+                      opacity={0.55}
+                    />
+                  </g>
+                )
+              })
+            : null}
         </g>
-      ))}
 
-      {Array.from({ length: graph.edgeCount }, (_, e) => {
-        const m = edgeMidpoint(graph, e, HEX_SIZE)
-        const hi = highlightEdges.has(e)
-        return (
-          <g key={`e${e}`}>
-            <rect
-              x={m.x - edgeHit}
-              y={m.y - edgeHit}
-              width={edgeHit * 2}
-              height={edgeHit * 2}
-              rx={4}
-              transform={`rotate(30 ${m.x} ${m.y})`}
-              fill="transparent"
-              stroke="none"
-              style={{
-                cursor: hi ? 'pointer' : 'default',
-                pointerEvents: hi ? 'auto' : 'none',
-              }}
-              onClick={() => hi && onPickEdge(e)}
-            />
-            {hi && (
-              <rect
-                x={m.x - 7}
-                y={m.y - 7}
-                width={14}
-                height={14}
-                rx={3}
-                transform={`rotate(30 ${m.x} ${m.y})`}
-                fill="rgba(255,214,120,0.92)"
-                stroke="#a06010"
-                strokeWidth={2}
-                pointerEvents="none"
-              />
+        {centers.map((c, h) => (
+          <g key={`chit${h}`} pointerEvents="none">
+            {pip[h] != null && (
+              <>
+                <circle
+                  cx={c.x}
+                  cy={c.y}
+                  r={chitR}
+                  fill="#f7f0e4"
+                  stroke="#7d5e32"
+                  strokeWidth={Math.max(1.5, HEX_SIZE * 0.028)}
+                />
+                <circle
+                  cx={c.x}
+                  cy={c.y}
+                  r={chitR - Math.round(HEX_SIZE * 0.058)}
+                  fill="none"
+                  stroke="rgba(125,94,50,0.2)"
+                  strokeWidth={1}
+                />
+              </>
             )}
           </g>
-        )
-      })}
+        ))}
 
-      {Array.from({ length: graph.vertexCount }, (_, v) => {
-        const p = vertexPixel(graph, v, HEX_SIZE)
-        const hi = highlightVertices.has(v)
-        const hitR = Math.round(HEX_SIZE * 0.22)
-        return (
-          <g key={`v${v}`}>
-            <circle
-              cx={p.x}
-              cy={p.y}
-              r={hitR}
-              fill="transparent"
-              stroke="none"
-              style={{
-                cursor: hi ? 'pointer' : 'default',
-                pointerEvents: hi ? 'auto' : 'none',
-              }}
-              onClick={() => hi && onPickVertex(v)}
-            />
-            {hi && (
+        {centers.map((c, h) => (
+          <g key={`t${h}`} pointerEvents="none">
+            {pip[h] != null && (
+              <text
+                className={`board-hex-pip-num ${pip[h] === 6 || pip[h] === 8 ? 'board-hex-pip-num--red' : ''}`}
+                x={c.x}
+                y={c.y + HEX_SIZE * 0.115}
+                textAnchor="middle"
+                fontSize={
+                  pip[h] === 6 || pip[h] === 8
+                    ? Math.round(HEX_SIZE * 0.36)
+                    : Math.round(HEX_SIZE * 0.31)
+                }
+                fontWeight="800"
+                fontFamily="DM Sans, system-ui, sans-serif"
+                style={{
+                  paintOrder: 'stroke fill',
+                  stroke: 'rgba(255,255,255,0.92)',
+                  strokeWidth: Math.max(3, HEX_SIZE * 0.055),
+                }}
+              >
+                {pip[h]}
+              </text>
+            )}
+          </g>
+        ))}
+
+        {Array.from({ length: graph.edgeCount }, (_, e) => {
+          const m = edgeMidpoint(graph, e, HEX_SIZE)
+          const hi = highlightEdges.has(e)
+          return (
+            <g key={`e${e}`}>
+              <rect
+                x={m.x - edgeHit}
+                y={m.y - edgeHit}
+                width={edgeHit * 2}
+                height={edgeHit * 2}
+                rx={4}
+                transform={`rotate(30 ${m.x} ${m.y})`}
+                fill="transparent"
+                stroke="none"
+                style={{
+                  cursor: hi ? 'pointer' : 'default',
+                  pointerEvents: hi ? 'auto' : 'none',
+                }}
+                onClick={() => hi && onPickEdge(e)}
+              />
+              {hi && (
+                <rect
+                  x={m.x - 7}
+                  y={m.y - 7}
+                  width={14}
+                  height={14}
+                  rx={3}
+                  transform={`rotate(30 ${m.x} ${m.y})`}
+                  fill="rgba(255,214,120,0.92)"
+                  stroke="#a06010"
+                  strokeWidth={2}
+                  pointerEvents="none"
+                />
+              )}
+            </g>
+          )
+        })}
+
+        {Array.from({ length: graph.vertexCount }, (_, v) => {
+          const p = vertexPixel(graph, v, HEX_SIZE)
+          const hi = highlightVertices.has(v)
+          const hitR = Math.round(HEX_SIZE * 0.22)
+          return (
+            <g key={`v${v}`}>
               <circle
                 cx={p.x}
                 cy={p.y}
-                r={10}
-                fill="rgba(255,230,140,0.95)"
-                stroke="#b87300"
-                strokeWidth={2.5}
-                pointerEvents="none"
+                r={hitR}
+                fill="transparent"
+                stroke="none"
+                style={{
+                  cursor: hi ? 'pointer' : 'default',
+                  pointerEvents: hi ? 'auto' : 'none',
+                }}
+                onClick={() => hi && onPickVertex(v)}
               />
-            )}
-          </g>
-        )
-      })}
+              {hi && (
+                <circle
+                  cx={p.x}
+                  cy={p.y}
+                  r={10}
+                  fill="rgba(255,230,140,0.95)"
+                  stroke="#b87300"
+                  strokeWidth={2.5}
+                  pointerEvents="none"
+                />
+              )}
+            </g>
+          )
+        })}
 
-      {(() => {
-        const c = centers[robberHex]!
-        const y0 = c.y - 8
-        return (
-          <g
-            key="robber"
-            transform={`translate(${c.x},${y0})`}
-            style={{ pointerEvents: 'none' }}
-            aria-label="Robber"
-          >
-            <ellipse cx={0} cy={18} rx={14} ry={8} fill="rgba(0,0,0,0.35)" />
-            <path
-              d="M-10 14 Q-12 -2 0 -14 Q12 -2 10 14 Z"
-              fill="#2a1f3d"
-              stroke="#0d0814"
-              strokeWidth={1.5}
-            />
-            <circle
-              cx={0}
-              cy={-16}
-              r={7}
-              fill="#d4a574"
-              stroke="#3d2918"
-              strokeWidth={1.2}
-            />
-            <path d="M-8 -20 L8 -20 L6 -14 L-6 -14 Z" fill="#1a1424" />
-          </g>
-        )
-      })()}
-    </svg>
+        {(() => {
+          const c = centers[robberHex]!
+          const y0 = c.y - 8
+          return (
+            <g
+              key="robber"
+              transform={`translate(${c.x},${y0})`}
+              style={{ pointerEvents: 'none' }}
+              aria-label="Robber"
+            >
+              <ellipse cx={0} cy={18} rx={14} ry={8} fill="rgba(0,0,0,0.35)" />
+              <path
+                d="M-10 14 Q-12 -2 0 -14 Q12 -2 10 14 Z"
+                fill="#2a1f3d"
+                stroke="#0d0814"
+                strokeWidth={1.5}
+              />
+              <circle
+                cx={0}
+                cy={-16}
+                r={7}
+                fill="#d4a574"
+                stroke="#3d2918"
+                strokeWidth={1.2}
+              />
+              <path d="M-8 -20 L8 -20 L6 -14 L-6 -14 Z" fill="#1a1424" />
+            </g>
+          )
+        })()}
+      </svg>
     </div>
   )
 }
