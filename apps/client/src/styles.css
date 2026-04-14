@@ -176,10 +176,6 @@ a {
   letter-spacing: 0.04em;
 }
 
-.hero--room-link .hero-title {
-  font-size: clamp(1.5rem, 3.5vw, 1.95rem);
-}
-
 /* --- Lobby: home, room page, join link --- */
 .lobby-home {
   display: flex;

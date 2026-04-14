@@ -10,16 +10,7 @@ type Props = {
 
 export function RoomJoinView({ roomCode, name, setName, onJoin, errorText }: Props) {
   return (
-    <div className="lobby-home lobby-join-page">
-      <section className="hero hero--room-link">
-        <div className="hero-inner">
-          <p className="hero-eyebrow">You have an invite</p>
-          <h1 className="hero-title">Join this room</h1>
-          <p className="hero-sub">Pick the name others will see, then enter the lobby.</p>
-          <p className="hero-tagline">Trade · Build · Settle</p>
-        </div>
-      </section>
-
+    <div className="lobby-home">
       <div className="card lobby-room-card lobby-join-card">
         <div className="room-code-heading room-code-heading--solo">
           <div className="room-code-heading-main">
