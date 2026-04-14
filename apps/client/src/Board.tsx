@@ -610,12 +610,11 @@ export default function Board({
         <g key={`t${h}`} pointerEvents="none">
           {pip[h] != null && (
             <text
-              className="board-hex-pip-num"
+              className={`board-hex-pip-num ${pip[h] === 6 || pip[h] === 8 ? 'board-hex-pip-num--red' : ''}`}
               x={c.x}
               y={c.y + 6}
               textAnchor="middle"
               fontSize={pip[h] === 6 || pip[h] === 8 ? 19 : 16}
-              fill={pip[h] === 6 || pip[h] === 8 ? '#b71c1c' : '#1a1208'}
               fontWeight="800"
               fontFamily="DM Sans, system-ui, sans-serif"
               style={{
