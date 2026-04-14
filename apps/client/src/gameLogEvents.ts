@@ -10,8 +10,8 @@ export type LogEntry = {
   id: string
   at: number
   parts: LogPart[]
-  /** Emphasis for the local player */
-  tone?: 'info' | 'you-gain' | 'you-lose'
+  /** Emphasis for the local player (or errors from the server) */
+  tone?: 'info' | 'you-gain' | 'you-lose' | 'error'
 }
 
 const RES_LABEL: Record<Resource, string> = {
@@ -22,7 +22,7 @@ const RES_LABEL: Record<Resource, string> = {
   ore: 'ore',
 }
 
-/** Plain text for toast notifications (no HTML). */
+/** Plain text for a log line (no HTML). */
 export function logEntryToPlainText(e: LogEntry): string {
   return e.parts
     .map((p) => {

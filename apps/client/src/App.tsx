@@ -14,13 +14,14 @@ import {
 } from "@catan/engine";
 import Board from "./Board";
 import { BoardCanvas } from "./BoardCanvas";
-import { deriveGameLogEvents, logEntryToPlainText } from "./gameLogEvents";
+import { deriveGameLogEvents, type LogEntry } from "./gameLogEvents";
 import { emptyResourceBag } from "./tradeDraft";
 import { AppShell } from "./ui/AppShell";
 import { BankSupplyStrip } from "./ui/BankSupplyStrip";
 import { GameDockBottomBar } from "./ui/GameDockBottomBar";
 import { GameDockSidebar } from "./ui/GameDockSidebar";
-import { GameLogToasts, type ToastItem } from "./ui/GameLogToasts";
+import { GameEventLog } from "./ui/GameEventLog";
+import { MapTradeOfferOverlay } from "./ui/MapTradeOfferOverlay";
 import { GameView } from "./ui/GameView";
 import { LobbyView } from "./ui/LobbyView";
 import { PhaseBanner } from "./ui/PhaseBanner";
@@ -47,30 +48,31 @@ export default function App() {
   const [tradeGive, setTradeGive] = useState(emptyResourceBag);
   const [tradeWant, setTradeWant] = useState(emptyResourceBag);
   const [yop, setYop] = useState<[Resource, Resource]>(["wheat", "wheat"]);
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const toastTimersRef = useRef<Map<string, number>>(new Map());
+  const [gameLog, setGameLog] = useState<LogEntry[]>([]);
   const prevGameRef = useRef<GameState | null>(null);
   /** Tracks build counts across state versions so we can clear build mode after a successful place. */
   const prevBuildCountsRef = useRef<{ v: number; roads: number; settlements: number; cities: number } | null>(null);
 
-  const dismissToast = useCallback((id: string) => {
-    const tid = toastTimersRef.current.get(id);
-    if (tid !== undefined) window.clearTimeout(tid);
-    toastTimersRef.current.delete(id);
-    setToasts((t) => t.filter((x) => x.id !== id));
+  const appendLogEntries = useCallback((entries: LogEntry[]) => {
+    if (entries.length === 0) return;
+    setGameLog((prev) => [...prev, ...entries].slice(-280));
   }, []);
 
-  const enqueueToast = useCallback(
-    (text: string, tone: ToastItem["tone"], durationMs = 4200) => {
-      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-      setToasts((t) => [...t.slice(-6), { id, text, tone }]);
-      const tid = window.setTimeout(() => dismissToast(id), durationMs);
-      toastTimersRef.current.set(id, tid);
+  const pushServerErrorLog = useCallback(
+    (text: string) => {
+      appendLogEntries([
+        {
+          id: `err-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+          at: Date.now(),
+          parts: [{ kind: "text", text }],
+          tone: "error",
+        },
+      ]);
     },
-    [dismissToast],
+    [appendLogEntries],
   );
-  const enqueueToastRef = useRef(enqueueToast);
-  enqueueToastRef.current = enqueueToast;
+  const pushServerErrorLogRef = useRef(pushServerErrorLog);
+  pushServerErrorLogRef.current = pushServerErrorLog;
 
   const send = useCallback(
     (cmd: GameCommand) => {
@@ -95,7 +97,7 @@ export default function App() {
     setSocket(s);
     s.on("msg", (m: WireServerMessage) => {
       if (m.type === "ERROR") {
-        enqueueToastRef.current(`${m.code}: ${m.message}`, "error", 6500);
+        pushServerErrorLogRef.current(`${m.code}: ${m.message}`);
         return;
       }
       if (m.type === "JOINED") {
@@ -221,9 +223,7 @@ export default function App() {
   useEffect(() => {
     if (game) return;
     prevGameRef.current = null;
-    for (const tid of toastTimersRef.current.values()) window.clearTimeout(tid);
-    toastTimersRef.current.clear();
-    setToasts([]);
+    setGameLog([]);
   }, [game]);
 
   useEffect(() => {
@@ -231,17 +231,26 @@ export default function App() {
     const prev = prevGameRef.current;
     if (!prev) {
       prevGameRef.current = game;
-      enqueueToast("Match connected — rolls, trades, and steals pop up here as toasts.", "info");
+      appendLogEntries([
+        {
+          id: `welcome-${game.version}`,
+          at: Date.now(),
+          parts: [
+            {
+              kind: "text",
+              text: "Match connected — rolls, trades, and builds appear in the game log.",
+            },
+          ],
+          tone: "info",
+        },
+      ]);
       return;
     }
     if (prev.version < game.version) {
-      const lines = deriveGameLogEvents(prev, game, namesForRoster, playerIndex);
-      for (const line of lines) {
-        enqueueToast(logEntryToPlainText(line), line.tone ?? "info");
-      }
+      appendLogEntries(deriveGameLogEvents(prev, game, namesForRoster, playerIndex));
     }
     prevGameRef.current = game;
-  }, [game, playerIndex, namesForRoster, enqueueToast]);
+  }, [game, playerIndex, namesForRoster, appendLogEntries]);
 
   const dockProps = useMemo(() => {
     if (!game || playerIndex === null) return null;
@@ -297,7 +306,6 @@ export default function App() {
 
   return (
     <AppShell subtitle={headerSubtitle} playMode={!!game}>
-      <GameLogToasts items={toasts} onDismiss={dismissToast} />
       {!game && (
         <LobbyView
           socket={socket}
@@ -361,15 +369,16 @@ export default function App() {
                   onPickHex={(hexId) => send({ type: "MOVE_ROBBER", hexId })}
                 />
               </BoardCanvas>
+              <MapTradeOfferOverlay game={game} viewerIndex={playerIndex} playerNames={namesForRoster} send={send} />
             </div>
           }
           sidebar={
             <div className="game-sidebar-inner">
+              <section className="game-event-log-panel" aria-label="Game log">
+                <h3 className="sidebar-section-title">Game log</h3>
+                <GameEventLog entries={gameLog} />
+              </section>
               <BankSupplyStrip bank={game.bank} />
-              <details className="chat-stub">
-                <summary>Chat</summary>
-                <p className="card-muted chat-stub-body">Live chat is not connected in this build.</p>
-              </details>
               <div className="sidebar-opponents">
                 <h3 className="sidebar-section-title">Players</h3>
                 <PlayerRoster

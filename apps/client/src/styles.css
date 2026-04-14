@@ -388,6 +388,7 @@ label.field span {
 }
 
 .board-frame {
+  position: relative;
   background: linear-gradient(180deg, #1565c0 0%, #0d47a1 55%, #0a3d91 100%);
   border-radius: var(--radius-lg);
   padding: 0.75rem;
@@ -643,6 +644,18 @@ code {
 
 .dock-card-wide {
   grid-column: 1 / -1;
+}
+
+/* Sidebar: trade collapsible (same chrome as chat-stub; full width in dock grid) */
+.dock-trade-details {
+  align-self: start;
+  grid-column: 1 / -1;
+}
+
+.dock-trade-details-body {
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--panel-border);
+  margin-top: 0.35rem;
 }
 
 .dock-card-alert {
@@ -1050,6 +1063,18 @@ code {
   margin-bottom: 0.4rem;
 }
 
+.app-main--play .chat-stub summary {
+  font-size: 0.88rem;
+}
+
+.app-main--play .game-event-log-panel {
+  max-height: min(200px, 30vh);
+}
+
+.app-main--play .game-event-log-scroller {
+  font-size: 0.74rem;
+}
+
 .app-main--play .dock-grid {
   gap: 0.45rem;
 }
@@ -1354,6 +1379,39 @@ code {
   cursor: pointer;
   font-weight: 700;
   color: var(--ink);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  user-select: none;
+}
+
+.chat-stub summary::-webkit-details-marker {
+  display: none;
+}
+
+.chat-stub summary::marker {
+  content: "";
+  font-size: 0;
+}
+
+.chat-stub summary::before {
+  content: "";
+  display: inline-block;
+  width: 0.4em;
+  height: 0.4em;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  margin-top: -0.12em;
+  opacity: 0.65;
+  flex-shrink: 0;
+  transition: transform 0.15s ease, margin 0.15s ease;
+}
+
+.chat-stub[open] > summary::before {
+  transform: rotate(45deg);
+  margin-top: 0.08em;
 }
 
 .chat-stub-body {
@@ -1361,57 +1419,215 @@ code {
   font-size: 0.78rem;
 }
 
-/* Transient game events (toast stack over play view) */
-.game-log-toasts {
-  position: fixed;
-  left: 50%;
-  bottom: 5.25rem;
-  transform: translateX(-50%);
-  z-index: 60;
+/* Sidebar game log (Colonist-style event feed) */
+.game-event-log-panel {
+  flex-shrink: 0;
   display: flex;
-  flex-direction: column-reverse;
-  gap: 0.35rem;
-  align-items: center;
-  max-width: min(520px, 94vw);
-  pointer-events: none;
+  flex-direction: column;
+  min-height: 0;
+  max-height: min(220px, 32vh);
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-md);
+  padding: 0.35rem 0.45rem 0.45rem;
 }
 
-.game-log-toast {
-  pointer-events: auto;
-  margin: 0;
-  padding: 0.45rem 0.65rem;
-  border-radius: 10px;
-  border: 1px solid rgba(8, 24, 48, 0.16);
-  background: rgba(255, 253, 247, 0.97);
-  color: #102a43;
-  font-size: 0.82rem;
-  font-weight: 600;
-  line-height: 1.35;
-  text-align: center;
-  box-shadow: 0 6px 22px rgba(2, 12, 24, 0.28);
-  cursor: pointer;
-  max-width: 100%;
+.game-event-log-panel .sidebar-section-title {
+  flex-shrink: 0;
 }
 
-.game-log-toast--you-gain {
-  border-color: rgba(46, 125, 50, 0.45);
+.game-event-log-scroller {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.game-event-log-line {
+  padding: 0.28rem 0.35rem;
+  margin-bottom: 0.2rem;
+  border-radius: 6px;
+  border: 1px solid rgba(8, 24, 48, 0.08);
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.game-event-log-line--you-gain {
+  border-color: rgba(46, 125, 50, 0.35);
   background: linear-gradient(180deg, #f1f8e9 0%, #e8f5e9 100%);
 }
 
-.game-log-toast--you-lose {
-  border-color: rgba(198, 40, 40, 0.45);
+.game-event-log-line--you-lose {
+  border-color: rgba(198, 40, 40, 0.3);
   background: linear-gradient(180deg, #fff8f8 0%, #ffebee 100%);
 }
 
-.game-log-toast--error {
-  border-color: rgba(183, 28, 28, 0.55);
+.game-event-log-line--error {
+  border-color: rgba(183, 28, 28, 0.45);
   background: linear-gradient(180deg, #fff3e0 0%, #ffe0b2 100%);
   color: #4e342e;
 }
 
-.game-log-toast:focus-visible {
-  outline: 2px solid #1976d2;
-  outline-offset: 2px;
+.game-event-log-line-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.35rem;
+}
+
+.game-event-log-res.resource-pile {
+  vertical-align: middle;
+}
+
+/* Map trade offer (floating card, top-right of board) */
+.map-trade-overlay {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.55rem;
+  left: auto;
+  transform: none;
+  z-index: 6;
+  max-width: min(420px, calc(100% - 1rem));
+  pointer-events: auto;
+  filter: drop-shadow(0 8px 28px rgba(0, 0, 0, 0.35));
+}
+
+.map-trade-card {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0.65rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 12px;
+  background: rgba(248, 250, 252, 0.97);
+  border: 1px solid rgba(8, 24, 48, 0.12);
+}
+
+.map-trade-rows {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.map-trade-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.map-trade-avatar {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid #90a4ae;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.95);
+  color: #37474f;
+}
+
+.map-trade-arrow {
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.map-trade-arrow--give {
+  color: #2e7d32;
+}
+
+.map-trade-arrow--want {
+  color: #c62828;
+}
+
+.map-trade-pile {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.map-trade-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.map-trade-actions {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 5.5rem;
+}
+
+.map-trade-watcher {
+  margin: 0;
+  font-size: 0.72rem;
+  max-width: 7rem;
+}
+
+.map-trade-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border-radius: 8px;
+  border: 1px solid rgba(8, 24, 48, 0.15);
+  cursor: pointer;
+  background: #fff;
+  color: #102a43;
+}
+
+.map-trade-btn--accept {
+  background: linear-gradient(180deg, #26a69a 0%, #00897b 100%);
+  border-color: #00695c;
+  color: #fff;
+}
+
+.map-trade-btn--accept:hover {
+  filter: brightness(1.05);
+}
+
+.map-trade-btn--reject {
+  background: #fff;
+  border-color: #b0bec5;
+}
+
+.map-trade-btn--cancel {
+  font-weight: 600;
+  font-size: 0.72rem;
+}
+
+@media (max-width: 520px) {
+  .map-trade-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .map-trade-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .map-trade-watcher {
+    max-width: none;
+  }
 }
 
 /* Bank strip */
