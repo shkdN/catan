@@ -194,6 +194,11 @@ Points:
 - React + Vite
 - Zustand / Redux
 
+### Client routes (SPA)
+
+- `/` — home: create a room, browse public lobbies, or join using a room code.
+- `/room/<CODE>` — shareable room URL (Richup-style). If you are not already in that room, you pick a name and join; otherwise you see the lobby or the live match. Refreshing this path requires static hosting to fall back to `index.html` for all routes (for example Netlify `_redirects`: `/* /index.html 200`, or the equivalent rewrite on Vercel / CloudFront).
+
 ### Backend
 
 - Node.js + Socket.IO

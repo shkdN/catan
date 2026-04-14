@@ -87,9 +87,37 @@ a {
   letter-spacing: 0.02em;
 }
 
+.app-header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-left: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 .app-header-meta {
   font-size: 0.8rem;
   opacity: 0.85;
+}
+
+.app-header-actions .btn-ghost {
+  color: #f5faf6;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.app-header-actions .btn-ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.lobby-error {
+  margin: 0.65rem 0 0;
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--radius-sm);
+  background: rgba(198, 40, 40, 0.12);
+  color: var(--danger);
+  font-size: 0.9rem;
+  font-weight: 600;
 }
 
 .app-main {
@@ -2117,6 +2145,43 @@ code {
 
 .public-rooms-meta {
   font-size: 0.88rem;
+}
+
+.lobby-player-list {
+  margin: 0;
+  padding-left: 1.15rem;
+  color: var(--text-on-panel);
+}
+
+.lobby-player-list-item {
+  margin: 0.28rem 0;
+  padding-left: 0.15rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.lobby-player-name {
+  font-weight: 600;
+}
+
+.lobby-player-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.12rem 0.4rem;
+  border-radius: var(--radius-sm);
+  background: var(--panel-elevated);
+  border: 1px solid var(--panel-border);
+  color: var(--text-muted);
+}
+
+.lobby-player-badge--you {
+  color: var(--accent-ink);
+  background: rgba(67, 160, 71, 0.18);
+  border-color: rgba(67, 160, 71, 0.45);
 }
 
 @media (max-width: 520px) {

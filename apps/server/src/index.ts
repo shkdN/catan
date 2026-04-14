@@ -22,6 +22,8 @@ type Room = {
   game: import("@catan/engine").GameState | null;
   version: number;
   isPublic: boolean;
+  /** Host lobby setting; caps joins and must match START_GAME playerCount. */
+  expectedPlayerCount: 2 | 3 | 4;
 };
 
 const rooms = new Map<string, Room>();
@@ -29,6 +31,43 @@ const socketPlayer = new Map<
   string,
   { roomCode: string; secret: string }
 >();
+
+/** Pre-game: defer removing a player so RECONNECT can win (React StrictMode / quick refresh). */
+const LOBBY_EVICT_DELAY_MS = 2800;
+const lobbyEvictTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+function cancelLobbyEvict(secret: string): void {
+  const t = lobbyEvictTimers.get(secret);
+  if (t) {
+    clearTimeout(t);
+    lobbyEvictTimers.delete(secret);
+  }
+}
+
+function performLobbyEviction(roomCode: string, secret: string, io: Server): void {
+  const room = rooms.get(roomCode);
+  if (!room || room.game) return;
+  const idx = findPlayerIndex(room, secret);
+  if (idx < 0) return;
+  if (room.players[idx]!.socketIds.size > 0) return;
+  const wasHost = secret === room.hostSecret;
+  room.players.splice(idx, 1);
+  if (room.players.length === 0) {
+    rooms.delete(roomCode);
+  } else {
+    if (wasHost) room.hostSecret = room.players[0]!.secret;
+    broadcastRoom(room, io);
+  }
+}
+
+function scheduleLobbyEvict(room: Room, secret: string, io: Server): void {
+  cancelLobbyEvict(secret);
+  const t = setTimeout(() => {
+    lobbyEvictTimers.delete(secret);
+    performLobbyEviction(room.code, secret, io);
+  }, LOBBY_EVICT_DELAY_MS);
+  lobbyEvictTimers.set(secret, t);
+}
 
 function randomCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -50,6 +89,7 @@ function broadcastRoom(room: Room, io: Server): void {
     version: room.version,
     playerNames,
     roomPublic: room.isPublic,
+    roomExpectedPlayers: room.game ? undefined : room.expectedPlayerCount,
   };
   for (const p of room.players) {
     for (const sid of p.socketIds) io.to(sid).emit("msg", msg);
@@ -84,6 +124,7 @@ io.on("connection", (socket) => {
         game: null,
         version: 0,
         isPublic: Boolean(raw.isPublic),
+        expectedPlayerCount: 4,
       };
       rooms.set(code, room);
       socketPlayer.set(socket.id, { roomCode: code, secret: hostSecret });
@@ -100,12 +141,28 @@ io.on("connection", (socket) => {
 
     if (raw.type === "JOIN_ROOM") {
       const room = rooms.get(raw.roomCode.toUpperCase());
-      if (!room || room.game) {
-        socket.emit("msg", { type: "ERROR", code: "ROOM_NOT_FOUND", message: "Room" } satisfies WireServerMessage);
+      if (!room) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "No room exists with that code.",
+        } satisfies WireServerMessage);
         return;
       }
-      if (room.players.length >= 4) {
-        socket.emit("msg", { type: "ERROR", code: "ROOM_NOT_FOUND", message: "Full" } satisfies WireServerMessage);
+      if (room.game) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "That match has already started.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      if (room.players.length >= room.expectedPlayerCount) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "This lobby is already full.",
+        } satisfies WireServerMessage);
         return;
       }
       const secret = randomSecret();
@@ -126,7 +183,11 @@ io.on("connection", (socket) => {
     if (raw.type === "RECONNECT") {
       const room = rooms.get(raw.roomCode.toUpperCase());
       if (!room) {
-        socket.emit("msg", { type: "ERROR", code: "ROOM_NOT_FOUND", message: "Room" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "That room no longer exists (it may have been closed).",
+        } satisfies WireServerMessage);
         return;
       }
       const idx = findPlayerIndex(room, raw.playerSecret);
@@ -134,6 +195,7 @@ io.on("connection", (socket) => {
         socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Bad secret" } satisfies WireServerMessage);
         return;
       }
+      cancelLobbyEvict(raw.playerSecret);
       room.players[idx]!.socketIds.add(socket.id);
       socketPlayer.set(socket.id, { roomCode: room.code, secret: raw.playerSecret });
       socket.join(room.code);
@@ -150,10 +212,11 @@ io.on("connection", (socket) => {
     if (raw.type === "LIST_PUBLIC_ROOMS") {
       const roomsList: PublicRoomSummary[] = [];
       for (const r of rooms.values()) {
-        if (!r.isPublic || r.game || r.players.length >= 4) continue;
+        if (!r.isPublic || r.game || r.players.length >= r.expectedPlayerCount) continue;
         roomsList.push({
           code: r.code,
           players: r.players.length,
+          maxPlayers: r.expectedPlayerCount,
           hostName: r.players[0]?.name || "Host",
         });
       }
@@ -170,7 +233,11 @@ io.on("connection", (socket) => {
       }
       const room = rooms.get(sp.roomCode);
       if (!room) {
-        socket.emit("msg", { type: "ERROR", code: "ROOM_NOT_FOUND", message: "Room" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "That room no longer exists.",
+        } satisfies WireServerMessage);
         return;
       }
       if (sp.secret !== room.hostSecret) {
@@ -186,6 +253,44 @@ io.on("connection", (socket) => {
       return;
     }
 
+    if (raw.type === "SET_ROOM_EXPECTED_PLAYERS") {
+      const sp = socketPlayer.get(socket.id);
+      if (!sp) {
+        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        return;
+      }
+      const room = rooms.get(sp.roomCode);
+      if (!room) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "That room no longer exists.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      if (sp.secret !== room.hostSecret) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        return;
+      }
+      if (room.game) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        return;
+      }
+      const n = raw.expectedPlayerCount;
+      if (n !== 2 && n !== 3 && n !== 4) return;
+      if (n < room.players.length) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: `Need at least ${room.players.length} players (already in room)`,
+        } satisfies WireServerMessage);
+        return;
+      }
+      room.expectedPlayerCount = n;
+      broadcastRoom(room, io);
+      return;
+    }
+
     if (raw.type === "COMMAND") {
       const sp = socketPlayer.get(socket.id);
       if (!sp) {
@@ -194,7 +299,11 @@ io.on("connection", (socket) => {
       }
       const room = rooms.get(sp.roomCode);
       if (!room) {
-        socket.emit("msg", { type: "ERROR", code: "ROOM_NOT_FOUND", message: "Room" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "That room no longer exists.",
+        } satisfies WireServerMessage);
         return;
       }
       const playerIndex = findPlayerIndex(room, sp.secret);
@@ -206,6 +315,14 @@ io.on("connection", (socket) => {
           return;
         }
         const c = raw.command as Extract<GameCommand, { type: "START_GAME" }>;
+        if (c.playerCount !== room.expectedPlayerCount) {
+          socket.emit("msg", {
+            type: "ERROR",
+            code: "INVALID_COMMAND",
+            message: `Host has set this match to ${room.expectedPlayerCount} players`,
+          } satisfies WireServerMessage);
+          return;
+        }
         if (room.players.length !== c.playerCount) {
           socket.emit("msg", {
             type: "ERROR",
@@ -250,7 +367,13 @@ io.on("connection", (socket) => {
     const room = rooms.get(sp.roomCode);
     if (room) {
       const idx = findPlayerIndex(room, sp.secret);
-      if (idx >= 0) room.players[idx]!.socketIds.delete(socket.id);
+      if (idx >= 0) {
+        room.players[idx]!.socketIds.delete(socket.id);
+        const stillConnected = room.players[idx]!.socketIds.size > 0;
+        if (!stillConnected && !room.game) {
+          scheduleLobbyEvict(room, sp.secret, io);
+        }
+      }
     }
     socketPlayer.delete(socket.id);
   });

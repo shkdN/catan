@@ -45,11 +45,21 @@ export type WireErrorCode =
 export type PublicRoomSummary = {
   code: string;
   players: number;
+  /** Host-selected size for this lobby (shown in public browser; joins allowed until this many). */
+  maxPlayers: number;
   hostName: string;
 };
 
 export type WireServerMessage =
-  | { type: "STATE"; state: unknown; version: number; playerNames?: string[]; roomPublic?: boolean }
+  | {
+      type: "STATE";
+      state: unknown;
+      version: number;
+      playerNames?: string[];
+      roomPublic?: boolean;
+      /** Lobby only: host’s “Players” setting for START_GAME (2–4). */
+      roomExpectedPlayers?: 2 | 3 | 4;
+    }
   | { type: "JOINED"; roomCode: string; playerSecret: string; playerIndex: number }
   | { type: "PUBLIC_ROOMS"; rooms: PublicRoomSummary[] }
   | { type: "ERROR"; code: WireErrorCode; message: string };
@@ -60,4 +70,5 @@ export type WireClientMessage =
   | { type: "RECONNECT"; roomCode: string; playerSecret: string }
   | { type: "LIST_PUBLIC_ROOMS" }
   | { type: "SET_ROOM_PUBLIC"; isPublic: boolean }
+  | { type: "SET_ROOM_EXPECTED_PLAYERS"; expectedPlayerCount: 2 | 3 | 4 }
   | { type: "COMMAND"; command: GameCommand };

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { io, Socket } from "socket.io-client";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import type { GameCommand, PublicRoomSummary, Resource, WireServerMessage } from "@catan/shared";
 import type { GameState, SerializedGameState } from "@catan/engine";
 import {
@@ -26,11 +28,26 @@ import { GameView } from "./ui/GameView";
 import { LobbyView } from "./ui/LobbyView";
 import { PhaseBanner } from "./ui/PhaseBanner";
 import { PlayerRoster } from "./ui/PlayerRoster";
+import { RoomJoinView } from "./ui/RoomJoinView";
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || "http://localhost:3001";
 
-export default function App() {
+function normalizePathRoomCode(raw: string | undefined): string {
+  return (raw ?? "").toUpperCase().trim();
+}
+
+export default function PlayApp() {
+  const { roomCode: roomCodeParam } = useParams<{ roomCode: string }>();
+  const urlRoomCode = normalizePathRoomCode(roomCodeParam);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const urlRoomRef = useRef(urlRoomCode);
+  urlRoomRef.current = urlRoomCode;
+
+  const [socketBootId, setSocketBootId] = useState(0);
+  const socketRef = useRef<Socket | null>(null);
   const [socket, setSocket] = useState<Socket | null>(null);
+
   const [roomCode, setRoomCode] = useState("");
   const [playerSecret, setPlayerSecret] = useState("");
   const [playerIndex, setPlayerIndex] = useState<number | null>(null);
@@ -44,6 +61,9 @@ export default function App() {
   const [roomPublic, setRoomPublic] = useState(false);
   const [createAsPublic, setCreateAsPublic] = useState(false);
   const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[]>([]);
+  const [lobbyError, setLobbyError] = useState<string | null>(null);
+  /** Room code we have emitted JOIN_ROOM for but not yet received JOINED (avoids flashing join gate after home join). */
+  const [pendingJoinTo, setPendingJoinTo] = useState<string | null>(null);
   const [actionMode, setActionMode] = useState<"road" | "settlement" | "city" | null>(null);
   const [discardDraft, setDiscardDraft] = useState<Record<string, number>>({});
   const [monoPick, setMonoPick] = useState<Resource>("wood");
@@ -53,8 +73,37 @@ export default function App() {
   const [yop, setYop] = useState<[Resource, Resource]>(["wheat", "wheat"]);
   const [gameLog, setGameLog] = useState<LogEntry[]>([]);
   const prevGameRef = useRef<GameState | null>(null);
-  /** Tracks build counts across state versions so we can clear build mode after a successful place. */
+  const gameRef = useRef<GameState | null>(null);
+  gameRef.current = game;
   const prevBuildCountsRef = useRef<{ v: number; roads: number; settlements: number; cities: number } | null>(null);
+
+  const clearRoomSessionState = useCallback(() => {
+    setRoomCode("");
+    setPlayerSecret("");
+    setPlayerIndex(null);
+    setPlayerNames([]);
+    setJoinCode("");
+    setGame(null);
+    setVersion(0);
+    setRoomPublic(false);
+    setGameLog([]);
+    setActionMode(null);
+    setLobbyError(null);
+  }, []);
+
+  const resetConnectionFromRoom = useCallback(() => {
+    localStorage.removeItem("catanSession");
+    setPendingJoinTo(null);
+    clearRoomSessionState();
+    socketRef.current?.disconnect();
+    setSocketBootId((x) => x + 1);
+  }, [clearRoomSessionState]);
+
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+
+  /** Skip URL effect once after intentional Leave (avoids race with stale roomCode on `/`). */
+  const skipHomeUrlSyncRef = useRef(false);
 
   const appendLogEntries = useCallback((entries: LogEntry[]) => {
     if (entries.length === 0) return;
@@ -85,6 +134,52 @@ export default function App() {
     [socket],
   );
 
+  const handleStartCountChange = useCallback(
+    (v: 2 | 3 | 4) => {
+      setStartCount(v);
+      if (socket && roomCode && playerIndex === 0 && !game) {
+        socket.emit("msg", { type: "SET_ROOM_EXPECTED_PLAYERS", expectedPlayerCount: v });
+      }
+    },
+    [socket, roomCode, playerIndex, game],
+  );
+
+  const leaveRoom = useCallback(() => {
+    skipHomeUrlSyncRef.current = true;
+    resetConnectionFromRoom();
+    navigate("/", { replace: true });
+    window.setTimeout(() => {
+      skipHomeUrlSyncRef.current = false;
+    }, 0);
+  }, [resetConnectionFromRoom, navigate]);
+
+  useEffect(() => {
+    setLobbyError(null);
+    setPendingJoinTo((p) => {
+      if (!p || !urlRoomCode) return p;
+      return p === urlRoomCode.toUpperCase() ? p : null;
+    });
+  }, [urlRoomCode]);
+
+  useEffect(() => {
+    if (!urlRoomCode || !roomCode) return;
+    if (roomCode.toUpperCase() === urlRoomCode) return;
+    resetConnectionFromRoom();
+  }, [urlRoomCode, roomCode, resetConnectionFromRoom]);
+
+  /** Keep URL aligned with session, or drop session when user navigates to `/` while still joined. */
+  useEffect(() => {
+    if (skipHomeUrlSyncRef.current) return;
+    if (!roomCode) return;
+    const target = `/room/${roomCode}`;
+    if (location.pathname === target) return;
+    if (location.pathname === "/") {
+      resetConnectionFromRoom();
+      return;
+    }
+    navigate(target, { replace: true });
+  }, [roomCode, location.pathname, navigate, resetConnectionFromRoom]);
+
   useEffect(() => {
     if (playerIndex === null || !game) return;
     const others = Array.from({ length: game.playerCount }, (_, p) => p).filter((p) => p !== playerIndex);
@@ -97,20 +192,50 @@ export default function App() {
 
   useEffect(() => {
     const s = io(SOCKET_URL, { transports: ["websocket", "polling"] });
+    socketRef.current = s;
     setSocket(s);
+
+    const tryReconnect = () => {
+      const saved = localStorage.getItem("catanSession");
+      if (!saved) return;
+      let rc: string;
+      let ps: string;
+      try {
+        const parsed = JSON.parse(saved) as { roomCode: string; playerSecret: string };
+        rc = parsed.roomCode;
+        ps = parsed.playerSecret;
+      } catch {
+        return;
+      }
+      const pathRoom = urlRoomRef.current;
+      if (pathRoom) {
+        if (rc.toUpperCase().trim() !== pathRoom) return;
+      }
+      s.emit("msg", { type: "RECONNECT", roomCode: rc, playerSecret: ps });
+    };
+
+    s.on("connect", tryReconnect);
+
     s.on("msg", (m: WireServerMessage) => {
       if (m.type === "ERROR") {
-        pushServerErrorLogRef.current(`${m.code}: ${m.message}`);
+        setPendingJoinTo(null);
+        if (!gameRef.current) setLobbyError(`${m.code}: ${m.message}`);
+        else pushServerErrorLogRef.current(`${m.code}: ${m.message}`);
         return;
       }
       if (m.type === "JOINED") {
-        setRoomCode(m.roomCode);
-        setPlayerSecret(m.playerSecret);
-        setPlayerIndex(m.playerIndex);
+        flushSync(() => {
+          setPendingJoinTo(null);
+          setLobbyError(null);
+          setRoomCode(m.roomCode);
+          setPlayerSecret(m.playerSecret);
+          setPlayerIndex(m.playerIndex);
+        });
         localStorage.setItem(
           "catanSession",
           JSON.stringify({ roomCode: m.roomCode, playerSecret: m.playerSecret, playerIndex: m.playerIndex }),
         );
+        navigateRef.current(`/room/${m.roomCode}`, { replace: true });
       }
       if (m.type === "PUBLIC_ROOMS") {
         setPublicRooms(m.rooms);
@@ -120,35 +245,30 @@ export default function App() {
         setVersion(m.version);
         if (Array.isArray(m.playerNames)) setPlayerNames(m.playerNames);
         if (typeof m.roomPublic === "boolean") setRoomPublic(m.roomPublic);
+        if (m.roomExpectedPlayers === 2 || m.roomExpectedPlayers === 3 || m.roomExpectedPlayers === 4) {
+          setStartCount(m.roomExpectedPlayers);
+        }
         if (m.state) setGame(gameStateFromJson(m.state as SerializedGameState));
         else setGame(null);
       }
     });
-    const saved = localStorage.getItem("catanSession");
-    if (saved) {
-      try {
-        const { roomCode: rc, playerSecret: ps } = JSON.parse(saved) as {
-          roomCode: string;
-          playerSecret: string;
-          playerIndex: number;
-        };
-        s.emit("msg", { type: "RECONNECT", roomCode: rc, playerSecret: ps });
-      } catch {
-        /* ignore */
-      }
-    }
+
     return () => {
+      s.removeAllListeners();
+      socketRef.current = null;
+      setSocket(null);
       s.disconnect();
     };
-  }, []);
+  }, [socketBootId]);
 
   useEffect(() => {
     if (!socket || roomCode || game) return;
+    if (location.pathname !== "/") return;
     const tick = () => socket.emit("msg", { type: "LIST_PUBLIC_ROOMS" });
     tick();
     const id = window.setInterval(tick, 4000);
     return () => window.clearInterval(id);
-  }, [socket, roomCode, game]);
+  }, [socket, roomCode, game, location.pathname]);
 
   const isHost = useMemo(() => {
     if (!socket || !roomCode || !playerSecret || playerIndex !== 0) return false;
@@ -310,6 +430,37 @@ export default function App() {
     namesForRoster,
   ]);
 
+  const joinRoomByCode = useCallback(
+    (code: string) => {
+      if (!socket) return;
+      const c = code.toUpperCase().trim();
+      if (!c) return;
+      setJoinCode(c);
+      setLobbyError(null);
+      setPendingJoinTo(c);
+      const target = `/room/${c}`;
+      if (location.pathname !== target) navigate(target, { replace: true });
+      socket.emit("msg", { type: "JOIN_ROOM", roomCode: c, playerName: name || "Player" });
+    },
+    [socket, name, navigate, location.pathname],
+  );
+
+  const onHomePath = location.pathname === "/";
+  const inRoomForUrl =
+    Boolean(urlRoomCode && roomCode && roomCode.toUpperCase() === urlRoomCode.toUpperCase());
+  const joiningThisRoom = Boolean(
+    pendingJoinTo &&
+      urlRoomCode &&
+      pendingJoinTo.toUpperCase() === urlRoomCode.toUpperCase() &&
+      !roomCode,
+  );
+  const showJoinGate = Boolean(
+    urlRoomCode &&
+      !game &&
+      !joiningThisRoom &&
+      (!roomCode || roomCode.toUpperCase() !== urlRoomCode.toUpperCase()),
+  );
+
   if (!socket) {
     return (
       <AppShell>
@@ -320,44 +471,108 @@ export default function App() {
 
   const headerSubtitle = roomCode ? (game ? `Match · ${roomCode}` : `Lobby · ${roomCode}`) : "Play online";
 
+  const headerActions =
+    roomCode || game ? (
+      <div className="app-header-actions">
+        <button type="button" className="btn-ghost btn-compact" onClick={leaveRoom}>
+          Leave
+        </button>
+      </div>
+    ) : null;
+
   return (
-    <AppShell subtitle={headerSubtitle} playMode={!!game}>
+    <AppShell subtitle={headerSubtitle} playMode={!!game} headerActions={headerActions}>
       {!game && (
-        <LobbyView
-          name={name}
-          setName={setName}
-          joinCode={joinCode}
-          setJoinCode={setJoinCode}
-          roomCode={roomCode}
-          version={version}
-          isHost={isHost}
-          roomPublic={roomPublic}
-          createAsPublic={createAsPublic}
-          setCreateAsPublic={setCreateAsPublic}
-          publicRooms={publicRooms}
-          onRefreshPublicRooms={() => socket.emit("msg", { type: "LIST_PUBLIC_ROOMS" })}
-          onSetRoomPublic={(isPublic) => socket.emit("msg", { type: "SET_ROOM_PUBLIC", isPublic })}
-          onCreateRoom={() =>
-            socket.emit("msg", {
-              type: "CREATE_ROOM",
-              playerName: name || "Host",
-              isPublic: createAsPublic,
-            })
-          }
-          onJoinRoomByCode={(code) => {
-            const c = code.toUpperCase().trim();
-            if (!c) return;
-            setJoinCode(c);
-            socket.emit("msg", { type: "JOIN_ROOM", roomCode: c, playerName: name || "Player" });
-          }}
-          startCount={startCount}
-          setStartCount={setStartCount}
-          beginnerMap={beginnerMap}
-          setBeginnerMap={setBeginnerMap}
-          onStartGame={() =>
-            send({ type: "START_GAME", playerCount: startCount, beginnerMap, boardSeed: Date.now() })
-          }
-        />
+        <>
+          {joiningThisRoom ? (
+            <p className="connecting">Joining room…</p>
+          ) : showJoinGate ? (
+            <RoomJoinView
+              roomCode={urlRoomCode}
+              name={name}
+              setName={(v) => {
+                setName(v);
+                setLobbyError(null);
+              }}
+              errorText={lobbyError}
+              onJoin={() => {
+                if (!socket || !urlRoomCode) return;
+                setLobbyError(null);
+                setPendingJoinTo(urlRoomCode.toUpperCase());
+                socket.emit("msg", { type: "JOIN_ROOM", roomCode: urlRoomCode, playerName: name || "Player" });
+              }}
+            />
+          ) : onHomePath && !roomCode ? (
+            <LobbyView
+              name={name}
+              setName={setName}
+              joinCode={joinCode}
+              setJoinCode={setJoinCode}
+              roomCode={roomCode}
+              version={version}
+              isHost={isHost}
+              roomPublic={roomPublic}
+              createAsPublic={createAsPublic}
+              setCreateAsPublic={setCreateAsPublic}
+              publicRooms={publicRooms}
+              onRefreshPublicRooms={() => socket.emit("msg", { type: "LIST_PUBLIC_ROOMS" })}
+              onSetRoomPublic={(isPublic) => socket.emit("msg", { type: "SET_ROOM_PUBLIC", isPublic })}
+              onCreateRoom={() =>
+                socket.emit("msg", {
+                  type: "CREATE_ROOM",
+                  playerName: name || "Host",
+                  isPublic: createAsPublic,
+                })
+              }
+              onJoinRoomByCode={joinRoomByCode}
+              startCount={startCount}
+              setStartCount={handleStartCountChange}
+              beginnerMap={beginnerMap}
+              setBeginnerMap={setBeginnerMap}
+              onStartGame={() =>
+                send({ type: "START_GAME", playerCount: startCount, beginnerMap, boardSeed: Date.now() })
+              }
+              lobbyPlayerNames={playerNames}
+              viewerPlayerIndex={playerIndex}
+            />
+          ) : onHomePath && roomCode ? (
+            <p className="connecting">Entering room…</p>
+          ) : inRoomForUrl ? (
+            <LobbyView
+              name={name}
+              setName={setName}
+              joinCode={joinCode}
+              setJoinCode={setJoinCode}
+              roomCode={roomCode}
+              version={version}
+              isHost={isHost}
+              roomPublic={roomPublic}
+              createAsPublic={createAsPublic}
+              setCreateAsPublic={setCreateAsPublic}
+              publicRooms={publicRooms}
+              onRefreshPublicRooms={() => socket.emit("msg", { type: "LIST_PUBLIC_ROOMS" })}
+              onSetRoomPublic={(isPublic) => socket.emit("msg", { type: "SET_ROOM_PUBLIC", isPublic })}
+              onCreateRoom={() =>
+                socket.emit("msg", {
+                  type: "CREATE_ROOM",
+                  playerName: name || "Host",
+                  isPublic: createAsPublic,
+                })
+              }
+              onJoinRoomByCode={joinRoomByCode}
+              startCount={startCount}
+              setStartCount={handleStartCountChange}
+              beginnerMap={beginnerMap}
+              setBeginnerMap={setBeginnerMap}
+              onStartGame={() =>
+                send({ type: "START_GAME", playerCount: startCount, beginnerMap, boardSeed: Date.now() })
+              }
+              roomCardOnly
+              lobbyPlayerNames={playerNames}
+              viewerPlayerIndex={playerIndex}
+            />
+          ) : null}
+        </>
       )}
       {game && playerIndex !== null && (
         <GameView
