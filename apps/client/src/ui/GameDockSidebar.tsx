@@ -15,7 +15,6 @@ export function GameDockSidebar({
   playerIndex,
   active,
   send,
-  stealTargets,
   discardNeed,
   discardDraft,
   setDiscardDraft,
@@ -94,19 +93,6 @@ export function GameDockSidebar({
           >
             Submit discard
           </button>
-        </section>
-      )}
-
-      {game.phase === "ROBBER_STEAL" && active && stealTargets.length > 0 && (
-        <section className="dock-card dock-card-alert">
-          <h3>Steal from</h3>
-          <div className="row">
-            {stealTargets.map((t) => (
-              <button key={t} type="button" onClick={() => send({ type: "CHOOSE_STEAL_TARGET", victimPlayerIndex: t })}>
-                {playerNames[t] ?? `Player ${t}`}
-              </button>
-            ))}
-          </div>
         </section>
       )}
 

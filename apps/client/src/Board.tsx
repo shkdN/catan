@@ -1,5 +1,11 @@
-import { createElement } from 'react'
+import {
+  createElement,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import type { Resource } from '@catan/shared'
+import { TERRAIN_TILE_SPRITES } from './tileAssets'
 import type { BoardGraph, GameState, HarborKind } from '@catan/engine'
 import { edgeMidpoint, hexCenterPixel, vertexPixel } from '@catan/engine'
 import type { LucideIcon } from 'lucide-react'
@@ -52,7 +58,7 @@ function collectCoastalDocks(
     oy /= olen
     const harbor = graph.edgeHarbor[eid]
     /** Far out in the water; pier lines run from (bx,by) to both settlement corners of this coastal edge. */
-    const badgeOffset = harbor ? 58 : 42
+    const badgeOffset = harbor ? size * 1.12 : size * 0.81
     const bx = mx + ox * badgeOffset
     const by = my + oy * badgeOffset
     const tanDeg = (Math.atan2(ty, tx) * 180) / Math.PI
@@ -75,34 +81,14 @@ function collectCoastalDocks(
   return list
 }
 
-const HEX_SIZE = 52
+/** Board scale — vertices/edges/chits derive from this via engine helpers. */
+const HEX_SIZE = 72
 
-/** Terrain tile art in `public/sprites/` (vector, repo-original). */
-const terrainSprite: Record<string, string> = {
-  wood: '/sprites/terrain-wood.svg',
-  brick: '/sprites/terrain-brick.svg',
-  sheep: '/sprites/terrain-sheep.svg',
-  wheat: '/sprites/terrain-wheat.svg',
-  ore: '/sprites/terrain-ore.svg',
-  desert: '/sprites/terrain-desert.svg',
-}
-
-const terrainGradId: Record<string, string> = {
-  wood: 'gradWood',
-  brick: 'gradBrick',
-  sheep: 'gradSheep',
-  wheat: 'gradWheat',
-  ore: 'gradOre',
-  desert: 'gradDesert',
-}
-
-const terrainPatImg: Record<string, string> = {
-  wood: 'patImgWood',
-  brick: 'patImgBrick',
-  sheep: 'patImgSheep',
-  wheat: 'patImgWheat',
-  ore: 'patImgOre',
-  desert: 'patImgDesert',
+/** Pointy-top hex: image box (circumradius R) for `preserveAspectRatio="xMidYMid slice"` + clip. */
+function hexTileImageRect(cx: number, cy: number, R: number) {
+  const w = R * Math.sqrt(3)
+  const h = 2 * R
+  return { x: cx - w / 2, y: cy - h / 2, width: w, height: h }
 }
 
 /** Fill (buildings / roads) — high contrast on board. */
@@ -142,6 +128,8 @@ type Props = {
   onPickVertex: (v: number) => void
   onPickEdge: (e: number) => void
   onPickHex: (h: number) => void
+  /** Set by `BoardCanvas` so we can rematch backing-store size when map zoom changes. */
+  boardCanvasZoom?: number
 }
 
 export default function Board({
@@ -152,6 +140,7 @@ export default function Board({
   onPickVertex,
   onPickEdge,
   onPickHex,
+  boardCanvasZoom = 1,
 }: Props) {
   const {
     graph,
@@ -175,10 +164,10 @@ export default function Board({
     minY = Math.min(minY, c.y - HEX_SIZE)
     maxY = Math.max(maxY, c.y + HEX_SIZE)
   }
-  const pad = 80
+  const pad = Math.round(HEX_SIZE * 1.1)
   const coastalDocks = collectCoastalDocks(graph, HEX_SIZE, centers)
   const tradeDocks = coastalDocks.filter((d) => d.harbor)
-  const dockMargin = 96
+  const dockMargin = Math.round(HEX_SIZE * 1.35)
   let vx0 = minX - pad
   let vy0 = minY - pad
   let vx1 = maxX + pad
@@ -191,141 +180,153 @@ export default function Board({
   }
   const vb = `${vx0} ${vy0} ${vx1 - vx0} ${vy1 - vy0}`
 
-  function hexPolygon(h: number): string {
+  /** Tiny outward bias so neighboring hex fills overlap and hide SVG antialias seams. */
+  const HEX_SKIN = 0.55
+
+  function hexPolygon(h: number, radius = HEX_SIZE): string {
     const c = centers[h]!
     const pts: string[] = []
     for (let i = 0; i < 6; i++) {
       const ang = (Math.PI / 3) * i - Math.PI / 6
-      const x = c.x + HEX_SIZE * Math.cos(ang)
-      const y = c.y + HEX_SIZE * Math.sin(ang)
+      const x = c.x + radius * Math.cos(ang)
+      const y = c.y + radius * Math.sin(ang)
       pts.push(`${x},${y}`)
     }
     return pts.join(' ')
   }
 
-  const chitR = 22
-  const edgeHit = 14
+  const chitR = Math.round(HEX_SIZE * 0.36)
+  const edgeHit = Math.round(HEX_SIZE * 0.22)
 
-  const spriteHref = (t: string) => terrainSprite[t] ?? terrainSprite.desert!
+  const spriteHref = (t: string) => TERRAIN_TILE_SPRITES[t] ?? TERRAIN_TILE_SPRITES.desert!
+
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const [backing, setBacking] = useState<{
+    rw: number
+    rh: number
+    cw: number
+    ch: number
+  } | null>(null)
+
+  useLayoutEffect(() => {
+    const el = wrapRef.current
+    if (!el) return
+    const sync = () => {
+      const r = el.getBoundingClientRect()
+      const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1))
+      const cw = Math.max(1, r.width)
+      const ch = Math.max(1, r.height)
+      setBacking({
+        rw: Math.round(cw * dpr),
+        rh: Math.round(ch * dpr),
+        cw,
+        ch,
+      })
+    }
+    sync()
+    const ro = new ResizeObserver(sync)
+    ro.observe(el)
+    window.addEventListener('resize', sync)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', sync)
+    }
+  }, [boardCanvasZoom])
+
+  const useHiResBacking = backing && backing.rw > 0 && backing.rh > 0
 
   return (
-    <svg
-      viewBox={vb}
-      className="board-svg"
-      role="img"
-      aria-label="Island board"
-    >
+    <div ref={wrapRef} className="board-svg-measure">
+      <svg
+        viewBox={vb}
+        className="board-svg"
+        role="img"
+        aria-label="Island board"
+        width={useHiResBacking ? backing.rw : undefined}
+        height={useHiResBacking ? backing.rh : undefined}
+        style={
+          useHiResBacking
+            ? {
+                width: `${backing.cw}px`,
+                height: `${backing.ch}px`,
+                display: 'block',
+              }
+            : { width: '100%', height: '100%', display: 'block' }
+        }
+      >
       <defs>
         <pattern
           id="paperTile"
-          patternUnits="userSpaceOnUse"
-          width="96"
-          height="96"
+          patternUnits="objectBoundingBox"
+          patternContentUnits="objectBoundingBox"
+          x={0}
+          y={0}
+          width={1}
+          height={1}
         >
           <image
             href="/textures/paper-tile.svg"
-            width="96"
-            height="96"
-            opacity="0.14"
+            x={0}
+            y={0}
+            width={1}
+            height={1}
+            preserveAspectRatio="xMidYMid slice"
+            opacity={0.18}
           />
         </pattern>
 
-        <linearGradient id="gradWood" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#4caf50" />
-          <stop offset="100%" stopColor="#1b5e20" />
-        </linearGradient>
-        <linearGradient id="gradBrick" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#e64a19" />
-          <stop offset="100%" stopColor="#4e342e" />
-        </linearGradient>
-        <linearGradient id="gradSheep" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#aed581" />
-          <stop offset="100%" stopColor="#33691e" />
-        </linearGradient>
-        <linearGradient id="gradWheat" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#ffeb3b" />
-          <stop offset="100%" stopColor="#f57c00" />
-        </linearGradient>
-        <linearGradient id="gradOre" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#90a4ae" />
-          <stop offset="100%" stopColor="#263238" />
-        </linearGradient>
-        <linearGradient id="gradDesert" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#efebe9" />
-          <stop offset="100%" stopColor="#8d6e63" />
-        </linearGradient>
-
-        {(['wood', 'brick', 'sheep', 'wheat', 'ore', 'desert'] as const).map(
-          (key) => (
-            <pattern
-              key={key}
-              id={terrainPatImg[key]}
-              patternUnits="userSpaceOnUse"
-              width={100}
-              height={100}
-            >
-              <image
-                href={spriteHref(key)}
-                width={100}
-                height={100}
-                preserveAspectRatio="xMidYMid slice"
-              />
-            </pattern>
-          ),
-        )}
-        <filter
-          id="hexTileDrop"
-          x="-40%"
-          y="-40%"
-          width="180%"
-          height="180%"
-        >
-          <feDropShadow
-            dx="0"
-            dy="1.4"
-            stdDeviation="1.6"
-            floodColor="#030810"
-            floodOpacity="0.42"
-          />
-        </filter>
+        {Array.from({ length: graph.hexCount }, (_, h) => (
+          <clipPath key={`hex-clip-${h}`} id={`boardHexClip${h}`}>
+            <polygon points={hexPolygon(h, HEX_SIZE + HEX_SKIN)} />
+          </clipPath>
+        ))}
       </defs>
 
       {Array.from({ length: graph.hexCount }, (_, h) => {
         const hi = highlightHexes.has(h)
         const t = terrain[h] ?? 'desert'
-        const gid = terrainGradId[t] ?? 'gradDesert'
-        const pid = terrainPatImg[t] ?? terrainPatImg.desert!
+        const skinR = HEX_SIZE + HEX_SKIN
+        const c = centers[h]!
+        const img = hexTileImageRect(c.x, c.y, skinR)
         return (
-          <g key={`h${h}`} filter="url(#hexTileDrop)">
+          <g key={`h${h}`}>
+            <g clipPath={`url(#boardHexClip${h})`}>
+              <image
+                href={spriteHref(t)}
+                x={img.x}
+                y={img.y}
+                width={img.width}
+                height={img.height}
+                preserveAspectRatio="xMidYMid slice"
+                pointerEvents="none"
+              />
+            </g>
             <polygon
-              points={hexPolygon(h)}
-              fill={`url(#${gid})`}
-              stroke={hi ? '#ffeb3b' : 'rgba(8, 20, 36, 0.72)'}
-              strokeWidth={hi ? 3.6 : 2}
-              style={{ cursor: hi ? 'pointer' : 'default' }}
-              onClick={() => hi && onPickHex(h)}
-            />
-            <polygon
-              points={hexPolygon(h)}
-              fill={`url(#${pid})`}
-              stroke="none"
-              pointerEvents="none"
-              opacity={0.94}
-            />
-            <polygon
-              points={hexPolygon(h)}
+              points={hexPolygon(h, skinR)}
               fill="url(#paperTile)"
               stroke="none"
               pointerEvents="none"
-              opacity={0.22}
+              opacity={0.2}
             />
-            <polygon
-              points={hexPolygon(h)}
-              fill="none"
-              stroke="rgba(255,255,255,0.22)"
-              strokeWidth={1.1}
-              pointerEvents="none"
-            />
+            {hi ? (
+              <>
+                <polygon
+                  points={hexPolygon(h)}
+                  fill="none"
+                  stroke="#ffeb3b"
+                  strokeWidth={3.8}
+                  strokeLinejoin="round"
+                  pointerEvents="none"
+                />
+                <polygon
+                  points={hexPolygon(h, skinR)}
+                  fill="transparent"
+                  stroke="none"
+                  style={{ cursor: 'pointer' }}
+                  onClick={() => onPickHex(h)}
+                />
+              </>
+            ) : null}
           </g>
         )
       })}
@@ -340,7 +341,7 @@ export default function Board({
               x2={d.v0x}
               y2={d.v0y}
               stroke="#3d2817"
-              strokeWidth={2.4}
+              strokeWidth={HEX_SIZE * 0.046}
               strokeLinecap="round"
               strokeOpacity={0.9}
             />
@@ -350,7 +351,7 @@ export default function Board({
               x2={d.v1x}
               y2={d.v1y}
               stroke="#3d2817"
-              strokeWidth={2.4}
+              strokeWidth={HEX_SIZE * 0.046}
               strokeLinecap="round"
               strokeOpacity={0.9}
             />
@@ -591,12 +592,12 @@ export default function Board({
                 r={chitR}
                 fill="#f7f0e4"
                 stroke="#7d5e32"
-                strokeWidth={2}
+                strokeWidth={Math.max(1.5, HEX_SIZE * 0.028)}
               />
               <circle
                 cx={c.x}
                 cy={c.y}
-                r={chitR - 3}
+                r={chitR - Math.round(HEX_SIZE * 0.058)}
                 fill="none"
                 stroke="rgba(125,94,50,0.2)"
                 strokeWidth={1}
@@ -612,15 +613,19 @@ export default function Board({
             <text
               className={`board-hex-pip-num ${pip[h] === 6 || pip[h] === 8 ? 'board-hex-pip-num--red' : ''}`}
               x={c.x}
-              y={c.y + 6}
+              y={c.y + HEX_SIZE * 0.115}
               textAnchor="middle"
-              fontSize={pip[h] === 6 || pip[h] === 8 ? 19 : 16}
+              fontSize={
+                pip[h] === 6 || pip[h] === 8
+                  ? Math.round(HEX_SIZE * 0.36)
+                  : Math.round(HEX_SIZE * 0.31)
+              }
               fontWeight="800"
               fontFamily="DM Sans, system-ui, sans-serif"
               style={{
                 paintOrder: 'stroke fill',
                 stroke: 'rgba(255,255,255,0.92)',
-                strokeWidth: 4,
+                strokeWidth: Math.max(3, HEX_SIZE * 0.055),
               }}
             >
               {pip[h]}
@@ -670,7 +675,7 @@ export default function Board({
       {Array.from({ length: graph.vertexCount }, (_, v) => {
         const p = vertexPixel(graph, v, HEX_SIZE)
         const hi = highlightVertices.has(v)
-        const hitR = 14
+        const hitR = Math.round(HEX_SIZE * 0.22)
         return (
           <g key={`v${v}`}>
             <circle
@@ -730,5 +735,6 @@ export default function Board({
         )
       })()}
     </svg>
+    </div>
   )
 }

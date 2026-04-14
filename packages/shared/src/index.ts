@@ -52,6 +52,8 @@ export type PublicRoomSummary = {
 
 export type RoomInviteStatus = "open" | "not_found" | "started" | "full";
 
+export type PlayerPresenceReason = "kick" | "lobby_timeout";
+
 export type WireServerMessage =
   | {
       type: "STATE";
@@ -63,6 +65,14 @@ export type WireServerMessage =
       roomExpectedPlayers?: 2 | 3 | 4;
     }
   | { type: "JOINED"; roomCode: string; playerSecret: string; playerIndex: number }
+  | {
+      type: "PLAYER_PRESENCE";
+      event: "disconnected" | "reconnected" | "left";
+      playerIndex: number;
+      playerName: string;
+      /** Set when `event` is `"left"`. */
+      reason?: PlayerPresenceReason;
+    }
   | { type: "PUBLIC_ROOMS"; rooms: PublicRoomSummary[] }
   | { type: "ROOM_STATUS"; roomCode: string; status: RoomInviteStatus }
   | { type: "KICKED"; message?: string }

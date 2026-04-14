@@ -51,11 +51,19 @@ function performLobbyEviction(roomCode: string, secret: string, io: Server): voi
   if (idx < 0) return;
   if (room.players[idx]!.socketIds.size > 0) return;
   const wasHost = secret === room.hostSecret;
+  const leftName = room.players[idx]!.name;
   room.players.splice(idx, 1);
   if (room.players.length === 0) {
     rooms.delete(roomCode);
   } else {
     if (wasHost) room.hostSecret = room.players[0]!.secret;
+    emitPlayerPresence(io, roomCode, {
+      type: "PLAYER_PRESENCE",
+      event: "left",
+      playerIndex: idx,
+      playerName: leftName,
+      reason: "lobby_timeout",
+    });
     broadcastRoom(room, io);
   }
 }
@@ -94,6 +102,10 @@ function broadcastRoom(room: Room, io: Server): void {
   for (const p of room.players) {
     for (const sid of p.socketIds) io.to(sid).emit("msg", msg);
   }
+}
+
+function emitPlayerPresence(io: Server, roomCode: string, msg: Extract<WireServerMessage, { type: "PLAYER_PRESENCE" }>): void {
+  io.to(roomCode).emit("msg", msg);
 }
 
 function findPlayerIndex(room: Room, secret: string): number {
@@ -216,7 +228,9 @@ io.on("connection", (socket) => {
         return;
       }
       cancelLobbyEvict(raw.playerSecret);
-      room.players[idx]!.socketIds.add(socket.id);
+      const p = room.players[idx]!;
+      const wasAbsent = p.socketIds.size === 0;
+      p.socketIds.add(socket.id);
       socketPlayer.set(socket.id, { roomCode: room.code, secret: raw.playerSecret });
       socket.join(room.code);
       socket.emit("msg", {
@@ -226,6 +240,14 @@ io.on("connection", (socket) => {
         playerIndex: idx,
       } satisfies import("@catan/shared").WireServerMessage);
       broadcastRoom(room, io);
+      if (wasAbsent) {
+        emitPlayerPresence(io, room.code, {
+          type: "PLAYER_PRESENCE",
+          event: "reconnected",
+          playerIndex: idx,
+          playerName: p.name,
+        });
+      }
       return;
     }
 
@@ -339,6 +361,7 @@ io.on("connection", (socket) => {
       if (idx <= 0 || idx >= room.players.length) return; // can't kick host / out of range
 
       const kicked = room.players[idx]!;
+      const kickedName = kicked.name;
       cancelLobbyEvict(kicked.secret);
 
       // Notify + detach all sockets for kicked player
@@ -350,6 +373,13 @@ io.on("connection", (socket) => {
 
       room.players.splice(idx, 1);
       broadcastRoom(room, io);
+      emitPlayerPresence(io, room.code, {
+        type: "PLAYER_PRESENCE",
+        event: "left",
+        playerIndex: idx,
+        playerName: kickedName,
+        reason: "kick",
+      });
       return;
     }
 
@@ -432,6 +462,14 @@ io.on("connection", (socket) => {
       if (idx >= 0) {
         room.players[idx]!.socketIds.delete(socket.id);
         const stillConnected = room.players[idx]!.socketIds.size > 0;
+        if (!stillConnected) {
+          emitPlayerPresence(io, room.code, {
+            type: "PLAYER_PRESENCE",
+            event: "disconnected",
+            playerIndex: idx,
+            playerName: room.players[idx]!.name,
+          });
+        }
         if (!stillConnected && !room.game) {
           scheduleLobbyEvict(room, sp.secret, io);
         }

@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  cloneElement,
+  isValidElement,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import type { GameState } from "@catan/engine";
 import { DiceDisplay } from "./ui/DiceDisplay";
 
@@ -145,14 +154,20 @@ export function BoardCanvas({
       <div
         className="board-canvas-panlayer"
         style={{
-          transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+          transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
         }}
         onPointerDown={onPanPointerDown}
         onPointerMove={onPanPointerMove}
         onPointerUp={endPanSession}
         onPointerCancel={endPanSession}
       >
-        <div className="board-canvas-boardslot">{children}</div>
+        <div className="board-canvas-boardslot">
+          {isValidElement(children)
+            ? cloneElement(children as ReactElement<{ boardCanvasZoom?: number }>, {
+                boardCanvasZoom: zoom,
+              })
+            : children}
+        </div>
       </div>
 
       <div

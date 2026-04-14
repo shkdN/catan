@@ -25,6 +25,7 @@ import { GameDockSidebar } from "./ui/GameDockSidebar";
 import { GameEventLog } from "./ui/GameEventLog";
 import { AppToast } from "./ui/AppToast";
 import { MapGameToast } from "./ui/MapGameToast";
+import { MapStealChoiceOverlay } from "./ui/MapStealChoiceOverlay";
 import { MapTradeOfferOverlay } from "./ui/MapTradeOfferOverlay";
 import { GameView } from "./ui/GameView";
 import { LobbyView } from "./ui/LobbyView";
@@ -86,7 +87,7 @@ export default function PlayApp() {
   const [tradeWant, setTradeWant] = useState(emptyResourceBag);
   const [yop, setYop] = useState<[Resource, Resource]>(["wheat", "wheat"]);
   const [gameLog, setGameLog] = useState<LogEntry[]>([]);
-  const [mapToast, setMapToast] = useState<{ text: string; tone: "steal" | "error" } | null>(null);
+  const [mapToast, setMapToast] = useState<{ text: string; tone: "steal" | "error" | "info" } | null>(null);
   const mapToastTimeoutRef = useRef<number | null>(null);
   const prevGameRef = useRef<GameState | null>(null);
   const gameRef = useRef<GameState | null>(null);
@@ -101,7 +102,7 @@ export default function PlayApp() {
     setMapToast(null);
   }, []);
 
-  const showMapToast = useCallback((text: string, tone: "steal" | "error") => {
+  const showMapToast = useCallback((text: string, tone: "steal" | "error" | "info") => {
     if (mapToastTimeoutRef.current != null) {
       window.clearTimeout(mapToastTimeoutRef.current);
       mapToastTimeoutRef.current = null;
@@ -116,7 +117,7 @@ export default function PlayApp() {
   const showMapToastRef = useRef(showMapToast);
   showMapToastRef.current = showMapToast;
 
-  const [lobbyToast, setLobbyToast] = useState<{ text: string; tone: "steal" | "error" } | null>(null);
+  const [lobbyToast, setLobbyToast] = useState<{ text: string; tone: "steal" | "error" | "info" } | null>(null);
   const lobbyToastTimeoutRef = useRef<number | null>(null);
 
   const dismissLobbyToast = useCallback(() => {
@@ -127,7 +128,7 @@ export default function PlayApp() {
     setLobbyToast(null);
   }, []);
 
-  const showLobbyToast = useCallback((text: string, tone: "steal" | "error" = "error") => {
+  const showLobbyToast = useCallback((text: string, tone: "steal" | "error" | "info" = "error") => {
     if (lobbyToastTimeoutRef.current != null) {
       window.clearTimeout(lobbyToastTimeoutRef.current);
       lobbyToastTimeoutRef.current = null;
@@ -185,6 +186,11 @@ export default function PlayApp() {
     if (entries.length === 0) return;
     setGameLog((prev) => [...prev, ...entries].slice(-280));
   }, []);
+  const appendLogEntriesRef = useRef(appendLogEntries);
+  appendLogEntriesRef.current = appendLogEntries;
+
+  const roomCodeRef = useRef("");
+  roomCodeRef.current = roomCode;
 
   const pushServerErrorLog = useCallback(
     (text: string) => {
@@ -314,6 +320,29 @@ export default function PlayApp() {
         showLobbyToastRef.current(m.message || "You were removed from the room by the host.", "error");
         resetConnectionFromRoom();
         navigateRef.current("/", { replace: true });
+        return;
+      }
+      if (m.type === "PLAYER_PRESENCE") {
+        const label = m.playerName.trim() || `Player ${m.playerIndex}`;
+        let line: string;
+        if (m.event === "disconnected") line = `${label} disconnected.`;
+        else if (m.event === "reconnected") line = `${label} reconnected.`;
+        else if (m.reason === "kick") line = `${label} was removed by the host.`;
+        else line = `${label} left the lobby.`;
+
+        if (gameRef.current) {
+          appendLogEntriesRef.current([
+            {
+              id: `presence-${m.event}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+              at: Date.now(),
+              parts: [{ kind: "text", text: line }],
+              tone: "info",
+            },
+          ]);
+          showMapToastRef.current(line, "info");
+        } else if (roomCodeRef.current) {
+          showLobbyToastRef.current(line, "info");
+        }
         return;
       }
       if (m.type === "ERROR") {
@@ -518,7 +547,6 @@ export default function PlayApp() {
       send,
       actionMode,
       setActionMode,
-      stealTargets,
       discardNeed,
       discardDraft,
       setDiscardDraft,
@@ -540,7 +568,6 @@ export default function PlayApp() {
     active,
     send,
     actionMode,
-    stealTargets,
     discardNeed,
     discardDraft,
     monoPick,
@@ -769,6 +796,13 @@ export default function PlayApp() {
               </BoardCanvas>
               <MapGameToast toast={mapToast} />
               <MapTradeOfferOverlay game={game} viewerIndex={playerIndex} playerNames={namesForRoster} send={send} />
+              <MapStealChoiceOverlay
+                game={game}
+                active={Boolean(active)}
+                stealTargets={stealTargets}
+                playerNames={namesForRoster}
+                send={send}
+              />
             </div>
           }
           sidebar={

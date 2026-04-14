@@ -1,4 +1,4 @@
-type Toast = { text: string; tone: "error" | "steal" };
+type Toast = { text: string; tone: "error" | "steal" | "info" };
 
 type Props = {
   toast: Toast | null;
