@@ -24,10 +24,14 @@ type Props = {
   cost: Record<Resource, number>;
   hand: Record<Resource, number>;
   children: ReactNode;
+  /** Action name shown above the cost strip (e.g. “Road”). */
+  label: string;
+  /** Rule / status text shown under the cost strip (custom tooltip body). */
+  hint?: string;
 };
 
 /** Colonist-style hover panel: horizontal resource “cards” + caret; dim slots you cannot cover from hand. */
-export function BuildCostTooltip({ cost, hand, children }: Props) {
+export function BuildCostTooltip({ cost, hand, children, label, hint }: Props) {
   const seq = expandCost(cost);
   const rem: Record<Resource, number> = { ...hand };
   const slots = seq.map((r) => {
@@ -41,6 +45,7 @@ export function BuildCostTooltip({ cost, hand, children }: Props) {
       {children}
       <span className="build-cost-tip" role="tooltip">
         <span className="build-cost-tip-panel">
+          <span className="build-cost-tip-label">{label}</span>
           {slots.length > 0 ? (
             <span className="build-cost-tip-cards">
               {slots.map((s, i) => {
@@ -56,6 +61,7 @@ export function BuildCostTooltip({ cost, hand, children }: Props) {
               })}
             </span>
           ) : null}
+          {hint ? <span className="build-cost-tip-hint">{hint}</span> : null}
         </span>
         <span className="build-cost-tip-caret" aria-hidden />
       </span>

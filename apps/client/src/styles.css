@@ -526,16 +526,18 @@ code {
   width: 40px;
   height: 40px;
   border-radius: 999px;
-  background: rgba(8, 20, 36, 0.06);
-  border: 1px solid rgba(8, 20, 36, 0.1);
+  background: linear-gradient(180deg, #f5f7fa 0%, #e8ecf0 100%);
+  border: 3px solid rgba(8, 20, 36, 0.18);
   display: grid;
   place-items: center;
   position: relative;
   flex-shrink: 0;
+  color: #37474f;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
 
 .player-roster-avatar svg {
-  opacity: 0.9;
+  opacity: 0.98;
 }
 
 .player-roster-vp-badge {
@@ -1510,10 +1512,17 @@ code {
   z-index: 4;
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
   align-items: flex-end;
-  gap: 0.4rem;
   pointer-events: auto;
   filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.4));
+}
+
+.board-dice-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.4rem;
 }
 
 .board-dice-knight {
@@ -1619,6 +1628,16 @@ code {
   gap: 0.35rem;
 }
 
+.bottom-bar-build-btn.is-locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: auto;
+}
+
+.bottom-bar-build-btn.is-locked.btn-primary {
+  opacity: 0.5;
+}
+
 .bottom-bar-dev-buy {
   font-weight: 700;
 }
@@ -1667,6 +1686,28 @@ code {
   box-shadow:
     0 4px 0 rgba(12, 28, 48, 0.06),
     0 10px 28px rgba(2, 12, 28, 0.28);
+}
+
+.build-cost-tip-label {
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #102a43;
+  text-align: center;
+}
+
+.build-cost-tip-hint {
+  display: block;
+  max-width: 18rem;
+  margin-top: 0.05rem;
+  font-size: 0.72rem;
+  line-height: 1.38;
+  font-weight: 600;
+  color: rgba(16, 42, 67, 0.88);
+  text-align: center;
+  white-space: pre-line;
 }
 
 .build-cost-tip-cards {

@@ -160,25 +160,27 @@ export function BoardCanvas({
         onWheel={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
       >
-        {showRoll ? (
-          <button
-            type="button"
-            className={`board-dice-roll-hit${rollGlow ? " board-dice-roll-hit--glow" : ""}`}
-            onClick={() => onRollDice()}
-            title="Roll dice"
-          >
-            <DiceDisplay a={diceA} b={diceB} />
-          </button>
-        ) : (
-          <div className={`board-dice-static${yourTurn ? " board-dice-static--your-turn" : ""}`}>
-            <DiceDisplay a={diceA} b={diceB} />
-          </div>
-        )}
-        {canKnightBefore && (
-          <button type="button" className="btn-knight-preroll board-dice-knight" onClick={() => onKnightBeforeRoll()}>
-            Knight first
-          </button>
-        )}
+        <div className="board-dice-stack">
+          {canKnightBefore && (
+            <button type="button" className="btn-knight-preroll board-dice-knight" onClick={() => onKnightBeforeRoll()}>
+              Knight first
+            </button>
+          )}
+          {showRoll ? (
+            <button
+              type="button"
+              className={`board-dice-roll-hit${rollGlow ? " board-dice-roll-hit--glow" : ""}`}
+              onClick={() => onRollDice()}
+              title="Roll dice"
+            >
+              <DiceDisplay a={diceA} b={diceB} />
+            </button>
+          ) : (
+            <div className={`board-dice-static${yourTurn ? " board-dice-static--your-turn" : ""}`}>
+              <DiceDisplay a={diceA} b={diceB} />
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

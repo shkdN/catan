@@ -50,6 +50,8 @@ export default function App() {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastTimersRef = useRef<Map<string, number>>(new Map());
   const prevGameRef = useRef<GameState | null>(null);
+  /** Tracks build counts across state versions so we can clear build mode after a successful place. */
+  const prevBuildCountsRef = useRef<{ v: number; roads: number; settlements: number; cities: number } | null>(null);
 
   const dismissToast = useCallback((id: string) => {
     const tid = toastTimersRef.current.get(id);
@@ -136,6 +138,31 @@ export default function App() {
   }, [socket, roomCode, playerSecret, playerIndex]);
 
   const active = game && playerIndex !== null && game.activePlayer === playerIndex;
+
+  useEffect(() => {
+    if (!game || playerIndex === null) {
+      prevBuildCountsRef.current = null;
+      return;
+    }
+    const p = playerIndex;
+    const cur = {
+      v: game.version,
+      roads: game.roadsBuilt[p]!,
+      settlements: game.settlementsBuilt[p]!,
+      cities: game.citiesBuilt[p]!,
+    };
+    if (!active || game.phase !== "MAIN") {
+      setActionMode(null);
+      prevBuildCountsRef.current = cur;
+      return;
+    }
+    const prev = prevBuildCountsRef.current;
+    prevBuildCountsRef.current = cur;
+    if (!prev || prev.v === cur.v) return;
+    if (actionMode === "road" && cur.roads > prev.roads) setActionMode(null);
+    else if (actionMode === "settlement" && cur.settlements > prev.settlements) setActionMode(null);
+    else if (actionMode === "city" && cur.cities > prev.cities) setActionMode(null);
+  }, [game, playerIndex, active, actionMode]);
 
   const { hv, he, hh } = useMemo(() => {
     const v = new Set<number>();

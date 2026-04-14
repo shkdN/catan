@@ -1,6 +1,6 @@
 import type { GameState } from "@catan/engine";
 import { longestRoadLength, totalCards, totalVp, visibleVp } from "@catan/engine";
-import { Gavel, Hammer, Hand, Shield, Trophy, UserRound } from "lucide-react";
+import { Gavel, Hammer, Hand, Shield, Trophy, User, Users } from "lucide-react";
 
 const PLAYER_ACCENT = ["#e53935", "#1e88e5", "#fdd835", "#43a047"];
 
@@ -35,8 +35,13 @@ export function PlayerRoster({ game, viewerIndex, playerNames, excludeSelf, orie
             style={{ borderLeftColor: accent }}
           >
             <div className="player-roster-row">
-              <div className="player-roster-avatar" aria-hidden>
-                <UserRound size={20} />
+              <div
+                className="player-roster-avatar"
+                style={{ borderColor: accent }}
+                aria-hidden
+                title={isSelf ? "You" : "Player"}
+              >
+                {isSelf ? <User size={22} strokeWidth={2.2} /> : <Users size={22} strokeWidth={2.2} />}
                 <span className="player-roster-vp-badge" title={isSelf ? "Your victory points" : "Victory points"}>
                   <Trophy size={13} aria-hidden />
                   {vpShown}
