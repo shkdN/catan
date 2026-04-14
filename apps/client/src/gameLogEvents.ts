@@ -12,6 +12,8 @@ export type LogEntry = {
   parts: LogPart[]
   /** Emphasis for the local player (or errors from the server) */
   tone?: 'info' | 'you-gain' | 'you-lose' | 'error'
+  /** Also show as a short-lived banner on the board (game log still receives the line). */
+  mapToast?: true
 }
 
 const RES_LABEL: Record<Resource, string> = {
@@ -90,8 +92,14 @@ export function deriveGameLogEvents(
 ): LogEntry[] {
   const out: LogEntry[] = []
   const stamp = next.version
-  const push = (parts: LogPart[], tone?: LogEntry['tone']) => {
-    out.push({ id: `v${stamp}-${out.length}`, at: Date.now(), parts, tone })
+  const push = (parts: LogPart[], tone?: LogEntry['tone'], mapToast?: boolean) => {
+    out.push({
+      id: `v${stamp}-${out.length}`,
+      at: Date.now(),
+      parts,
+      tone,
+      ...(mapToast ? { mapToast: true as const } : {}),
+    })
   }
 
   if (next.winner !== null && prev.winner === null) {
@@ -258,6 +266,7 @@ export function deriveGameLogEvents(
                 { kind: 'text', text: ` from ${name(names, victim)}.` },
               ],
               'you-gain',
+              true,
             )
           } else if (victim === viewerIndex) {
             push(
@@ -268,15 +277,20 @@ export function deriveGameLogEvents(
                 { kind: 'text', text: ' from you.' },
               ],
               'you-lose',
+              true,
             )
           } else {
-            push([
-              { kind: 'text', text: name(names, thief) },
-              {
-                kind: 'text',
-                text: ` stole a card from ${name(names, victim)}.`,
-              },
-            ])
+            push(
+              [
+                { kind: 'text', text: name(names, thief) },
+                {
+                  kind: 'text',
+                  text: ` stole a card from ${name(names, victim)}.`,
+                },
+              ],
+              undefined,
+              true,
+            )
           }
           break
         }

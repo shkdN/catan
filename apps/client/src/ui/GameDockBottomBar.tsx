@@ -114,9 +114,8 @@ export function GameDockBottomBar({
     if (phaseBlock) return phaseBlock;
     if (game.phase !== "MAIN") return "Development cards can only be bought during the main phase.";
     if (game.devDeck.length === 0) return "The development card deck is empty.";
-    if (!affordDev) return undefined;
-    return "Draw the top development card (VP cards stay hidden until the end of the game).";
-  }, [phaseBlock, game.phase, game.devDeck.length, affordDev]);
+    return undefined;
+  }, [phaseBlock, game.phase, game.devDeck.length]);
 
   const roadLocked =
     mustBeActive || preRoll || (rb ? roadLimit : roadBtnDisabled && actionMode !== "road");

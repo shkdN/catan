@@ -16,13 +16,14 @@ import {
 } from "@catan/engine";
 import Board from "./Board";
 import { BoardCanvas } from "./BoardCanvas";
-import { deriveGameLogEvents, type LogEntry } from "./gameLogEvents";
+import { deriveGameLogEvents, logEntryToPlainText, type LogEntry } from "./gameLogEvents";
 import { emptyResourceBag } from "./tradeDraft";
 import { AppShell } from "./ui/AppShell";
 import { BankSupplyStrip } from "./ui/BankSupplyStrip";
 import { GameDockBottomBar } from "./ui/GameDockBottomBar";
 import { GameDockSidebar } from "./ui/GameDockSidebar";
 import { GameEventLog } from "./ui/GameEventLog";
+import { MapGameToast } from "./ui/MapGameToast";
 import { MapTradeOfferOverlay } from "./ui/MapTradeOfferOverlay";
 import { GameView } from "./ui/GameView";
 import { LobbyView } from "./ui/LobbyView";
@@ -72,12 +73,38 @@ export default function PlayApp() {
   const [tradeWant, setTradeWant] = useState(emptyResourceBag);
   const [yop, setYop] = useState<[Resource, Resource]>(["wheat", "wheat"]);
   const [gameLog, setGameLog] = useState<LogEntry[]>([]);
+  const [mapToast, setMapToast] = useState<{ text: string; tone: "steal" | "error" } | null>(null);
+  const mapToastTimeoutRef = useRef<number | null>(null);
   const prevGameRef = useRef<GameState | null>(null);
   const gameRef = useRef<GameState | null>(null);
   gameRef.current = game;
   const prevBuildCountsRef = useRef<{ v: number; roads: number; settlements: number; cities: number } | null>(null);
 
+  const dismissMapToast = useCallback(() => {
+    if (mapToastTimeoutRef.current != null) {
+      window.clearTimeout(mapToastTimeoutRef.current);
+      mapToastTimeoutRef.current = null;
+    }
+    setMapToast(null);
+  }, []);
+
+  const showMapToast = useCallback((text: string, tone: "steal" | "error") => {
+    if (mapToastTimeoutRef.current != null) {
+      window.clearTimeout(mapToastTimeoutRef.current);
+      mapToastTimeoutRef.current = null;
+    }
+    setMapToast({ text, tone });
+    mapToastTimeoutRef.current = window.setTimeout(() => {
+      setMapToast(null);
+      mapToastTimeoutRef.current = null;
+    }, 4500);
+  }, []);
+
+  const showMapToastRef = useRef(showMapToast);
+  showMapToastRef.current = showMapToast;
+
   const clearRoomSessionState = useCallback(() => {
+    dismissMapToast();
     setRoomCode("");
     setPlayerSecret("");
     setPlayerIndex(null);
@@ -89,7 +116,7 @@ export default function PlayApp() {
     setGameLog([]);
     setActionMode(null);
     setLobbyError(null);
-  }, []);
+  }, [dismissMapToast]);
 
   const resetConnectionFromRoom = useCallback(() => {
     localStorage.removeItem("catanSession");
@@ -219,6 +246,9 @@ export default function PlayApp() {
     s.on("msg", (m: WireServerMessage) => {
       if (m.type === "ERROR") {
         setPendingJoinTo(null);
+        if (gameRef.current && m.code === "ILLEGAL_MOVE") {
+          showMapToastRef.current(`${m.code}: ${m.message}`, "error");
+        }
         if (!gameRef.current) setLobbyError(`${m.code}: ${m.message}`);
         else pushServerErrorLogRef.current(`${m.code}: ${m.message}`);
         return;
@@ -260,6 +290,15 @@ export default function PlayApp() {
       s.disconnect();
     };
   }, [socketBootId]);
+
+  useEffect(() => {
+    return () => {
+      if (mapToastTimeoutRef.current != null) {
+        window.clearTimeout(mapToastTimeoutRef.current);
+        mapToastTimeoutRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!socket || roomCode || game) return;
@@ -383,7 +422,13 @@ export default function PlayApp() {
       return;
     }
     if (prev.version < game.version) {
-      appendLogEntries(deriveGameLogEvents(prev, game, namesForRoster, playerIndex));
+      const newEntries = deriveGameLogEvents(prev, game, namesForRoster, playerIndex);
+      appendLogEntries(newEntries);
+      const stealToasts = newEntries.filter((e) => e.mapToast);
+      if (stealToasts.length > 0) {
+        const line = stealToasts[stealToasts.length - 1]!;
+        showMapToastRef.current(logEntryToPlainText(line), "steal");
+      }
     }
     prevGameRef.current = game;
   }, [game, playerIndex, namesForRoster, appendLogEntries]);
@@ -618,6 +663,7 @@ export default function PlayApp() {
                   onPickHex={(hexId) => send({ type: "MOVE_ROBBER", hexId })}
                 />
               </BoardCanvas>
+              <MapGameToast toast={mapToast} />
               <MapTradeOfferOverlay game={game} viewerIndex={playerIndex} playerNames={namesForRoster} send={send} />
             </div>
           }
