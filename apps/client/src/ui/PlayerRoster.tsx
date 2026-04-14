@@ -1,6 +1,6 @@
 import type { GameState } from "@catan/engine";
-import { totalCards, totalVp, visibleVp } from "@catan/engine";
-import { Hand, Trophy, UserRound } from "lucide-react";
+import { longestRoadLength, totalCards, totalVp, visibleVp } from "@catan/engine";
+import { Gavel, Hammer, Hand, Shield, Trophy, UserRound } from "lucide-react";
 
 const PLAYER_ACCENT = ["#e53935", "#1e88e5", "#fdd835", "#43a047"];
 
@@ -23,6 +23,9 @@ export function PlayerRoster({ game, viewerIndex, playerNames, excludeSelf, orie
         const isSelf = p === viewerIndex;
         const isTurn = game.activePlayer === p;
         const hand = totalCards(game.resources[p]);
+        const devCount = game.devHands[p]?.length ?? 0;
+        const roadLen = longestRoadLength(game.graph, p, game.roads, game.settlements, game.cities);
+        const knights = game.playedKnights[p] ?? 0;
         const vpShown = isSelf ? totalVp(game, p) : visibleVp(game, p);
         const accent = PLAYER_ACCENT[p % PLAYER_ACCENT.length]!;
         return (
@@ -48,6 +51,18 @@ export function PlayerRoster({ game, viewerIndex, playerNames, excludeSelf, orie
                   <span className="player-roster-stat" title="Resource cards held">
                     <Hand size={14} aria-hidden />
                     {hand}
+                  </span>
+                  <span className="player-roster-stat" title="Development cards held (hidden until played)">
+                    <Hammer size={14} aria-hidden />
+                    {devCount}
+                  </span>
+                  <span className="player-roster-stat" title="Longest road length">
+                    <Gavel size={14} aria-hidden />
+                    {roadLen}
+                  </span>
+                  <span className="player-roster-stat" title="Knights played (largest army progress)">
+                    <Shield size={14} aria-hidden />
+                    {knights}
                   </span>
                 </div>
               </div>

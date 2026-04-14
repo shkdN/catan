@@ -459,5 +459,32 @@ export function deriveGameLogEvents(
     }
   }
 
+  /* --- Trade offer created --- */
+  if (!prev.tradeOffer && next.tradeOffer) {
+    const { from, to } = next.tradeOffer
+    if (to === viewerIndex) {
+      push([
+        {
+          kind: 'text',
+          text: `${name(names, from)} offered you a trade.`,
+        },
+      ])
+    } else if (from === viewerIndex) {
+      push([
+        {
+          kind: 'text',
+          text: `You offered a trade to ${name(names, to)}.`,
+        },
+      ])
+    } else {
+      push([
+        {
+          kind: 'text',
+          text: `${name(names, from)} offered a trade to ${name(names, to)}.`,
+        },
+      ])
+    }
+  }
+
   return out
 }

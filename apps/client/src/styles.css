@@ -598,7 +598,8 @@ code {
 
 .player-roster-stats {
   display: flex;
-  gap: 0.75rem;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.65rem;
   font-size: 0.82rem;
   color: var(--text-muted);
 }
