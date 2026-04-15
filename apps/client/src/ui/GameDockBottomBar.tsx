@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   canPay,
   COST_CITY,
@@ -9,9 +9,12 @@ import {
   legalSettlementVertices,
   totalCards,
 } from "@catan/engine";
+import { RESOURCES } from "@catan/shared";
+import type { DevCardKind, Resource } from "@catan/shared";
 import type { GameDockSharedProps } from "../gameDockProps";
 import { BuildCostTooltip } from "./BuildCostTooltip";
 import { ResourceStrip } from "./ResourceStrip";
+import { SPRITES } from "./spriteAssets";
 
 type Props = GameDockSharedProps;
 
@@ -22,7 +25,12 @@ export function GameDockBottomBar({
   send,
   actionMode,
   setActionMode,
+  monoPick,
+  setMonoPick,
+  yop,
+  setYop,
 }: Props) {
+  const [openDevKind, setOpenDevKind] = useState<DevCardKind | null>(null);
   const myRes = game.resources[playerIndex]!;
   const affordRoad = canPay(myRes, COST_ROAD);
   const affordSettlement = canPay(myRes, COST_SETTLEMENT);
@@ -62,6 +70,32 @@ export function GameDockBottomBar({
   const preRoll = game.phase === "PRE_ROLL";
   const main = game.phase === "MAIN";
   const rb = game.phase === "ROAD_BUILDING";
+  const canUseDev = active && game.phase === "MAIN";
+  const devHand = game.devHands[playerIndex] ?? [];
+
+  const groupedDev = useMemo(() => {
+    const entries = devHand.map((card, handIndex) => ({ card, handIndex }));
+    const byKind = new Map<DevCardKind, { kind: DevCardKind; entries: typeof entries }>();
+    for (const e of entries) {
+      const cur = byKind.get(e.card.kind);
+      if (cur) cur.entries.push(e);
+      else byKind.set(e.card.kind, { kind: e.card.kind, entries: [e] });
+    }
+    const list = Array.from(byKind.values());
+    list.sort((a, b) => a.kind.localeCompare(b.kind));
+    return list.map((g) => {
+      const playable = g.entries.find(
+        (e) => canUseDev && !game.devPlayedThisTurn && e.card.boughtOnTurn !== game.turnNumber,
+      );
+      return {
+        kind: g.kind,
+        count: g.entries.length,
+        playableHandIndex: playable ? playable.handIndex : null,
+        playableBoughtOnTurn: playable ? playable.card.boughtOnTurn : null,
+        allBoughtThisTurn: g.entries.every((e) => e.card.boughtOnTurn === game.turnNumber),
+      };
+    });
+  }, [devHand, canUseDev, game.devPlayedThisTurn, game.turnNumber]);
 
   const phaseBlock = useMemo(() => {
     if (mustBeActive) return "Not your turn.";
@@ -127,7 +161,180 @@ export function GameDockBottomBar({
   return (
     <div className="bottom-bar">
       <div className="bottom-bar-hand">
-        <ResourceStrip counts={myRes} total={totalCards(myRes)} layout="bar" />
+        <div className="bottom-bar-hand-row">
+          <ResourceStrip counts={myRes} total={totalCards(myRes)} layout="bar" />
+          <div className="bottom-bar-dev-strip" aria-label="Development cards">
+            <span className="bottom-bar-dev-label">Dev</span>
+            {devHand.length === 0 ? (
+              <span className="bottom-bar-dev-empty card-muted">—</span>
+            ) : (
+              <div className="bottom-bar-dev-cards">
+                {groupedDev.map((g) => {
+                  const blocked = g.playableHandIndex === null || g.kind === "vp";
+                  const isOpen = openDevKind === g.kind;
+                  const kindLabel =
+                    g.kind === "knight"
+                      ? "Knight"
+                      : g.kind === "road_building"
+                        ? "Road Building"
+                        : g.kind === "monopoly"
+                          ? "Monopoly"
+                          : g.kind === "year_of_plenty"
+                            ? "Year of Plenty"
+                            : g.kind === "vp"
+                              ? "Victory Point"
+                              : g.kind;
+
+                  return (
+                    <div key={g.kind} className={`bottom-bar-dev-pop${blocked ? " is-locked" : ""}`}>
+                      <button
+                        type="button"
+                        className="bottom-bar-dev-card"
+                        aria-disabled={blocked}
+                        title={
+                          g.kind === "vp"
+                            ? "Victory points are counted automatically."
+                            : blocked
+                              ? "No playable card of this type right now."
+                              : kindLabel
+                        }
+                        onClick={() => {
+                          if (blocked) return;
+                          setOpenDevKind((prev) => (prev === g.kind ? null : g.kind));
+                        }}
+                      >
+                        <img className="bottom-bar-dev-icon" src={SPRITES.developmentCard} alt="" aria-hidden />
+                        <span className="bottom-bar-dev-kind">
+                          {kindLabel}
+                          {g.count > 1 ? ` x${g.count}` : ""}
+                        </span>
+                      </button>
+                      {isOpen && (
+                        <div className="bottom-bar-dev-panel" role="dialog" aria-label={`${kindLabel} actions`}>
+                        {g.kind === "vp" ? (
+                          <p className="card-muted bottom-bar-dev-blocked" style={{ margin: 0 }}>
+                            Victory points are counted automatically.
+                          </p>
+                        ) : blocked ? (
+                          <p className="card-muted bottom-bar-dev-blocked">
+                            {mustBeActive
+                              ? "Not your turn."
+                              : game.phase !== "MAIN"
+                                ? "Playable only during the main phase."
+                                : game.devPlayedThisTurn
+                                  ? "You already played a development card this turn."
+                                  : g.allBoughtThisTurn
+                                  ? "You can’t play a development card on the same turn you bought it."
+                                  : "No playable card of this type right now."}
+                          </p>
+                        ) : g.kind === "knight" ? (
+                          <button
+                            type="button"
+                            className="btn-primary"
+                            onClick={() => {
+                              send({ type: "PLAY_KNIGHT", handIndex: g.playableHandIndex! });
+                              setOpenDevKind(null);
+                            }}
+                          >
+                            Play Knight
+                          </button>
+                        ) : g.kind === "road_building" ? (
+                          <button
+                            type="button"
+                            className="btn-primary"
+                            onClick={() => {
+                              send({ type: "PLAY_ROAD_BUILDING", handIndex: g.playableHandIndex! });
+                              setOpenDevKind(null);
+                            }}
+                          >
+                            Play Road Building
+                          </button>
+                        ) : g.kind === "monopoly" ? (
+                          <div className="bottom-bar-dev-actions">
+                            <label className="field">
+                              <span>Resource</span>
+                              <select
+                                value={monoPick}
+                                onChange={(e) => setMonoPick(e.target.value as Resource)}
+                              >
+                                {RESOURCES.map((r) => (
+                                  <option key={r} value={r}>
+                                    {r}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <button
+                              type="button"
+                              className="btn-primary"
+                              onClick={() => {
+                                send({ type: "PLAY_MONOPOLY", handIndex: g.playableHandIndex!, resource: monoPick });
+                                setOpenDevKind(null);
+                              }}
+                            >
+                              Play Monopoly
+                            </button>
+                          </div>
+                        ) : g.kind === "year_of_plenty" ? (
+                          <div className="bottom-bar-dev-actions">
+                            <label className="field">
+                              <span>Pick 1</span>
+                              <select
+                                value={yop[0]}
+                                onChange={(e) => setYop([e.target.value as Resource, yop[1]])}
+                              >
+                                {RESOURCES.map((r) => (
+                                  <option key={r} value={r}>
+                                    {r}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <label className="field">
+                              <span>Pick 2</span>
+                              <select
+                                value={yop[1]}
+                                onChange={(e) => setYop([yop[0], e.target.value as Resource])}
+                              >
+                                {RESOURCES.map((r) => (
+                                  <option key={`b-${r}`} value={r}>
+                                    {r}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <button
+                              type="button"
+                              className="btn-primary"
+                              onClick={() => {
+                                send({ type: "PLAY_YEAR_OF_PLENTY", handIndex: g.playableHandIndex!, picks: yop });
+                                setOpenDevKind(null);
+                              }}
+                            >
+                              Play Year of Plenty
+                            </button>
+                          </div>
+                        ) : (
+                          <p className="card-muted bottom-bar-dev-blocked" style={{ margin: 0 }}>
+                            No actions available.
+                          </p>
+                        )}
+                        <button
+                          type="button"
+                          className="btn-ghost bottom-bar-dev-close"
+                          onClick={() => setOpenDevKind(null)}
+                        >
+                          Close
+                        </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
       </div>
       {showBuildBar && (
         <div className="bottom-bar-actions">

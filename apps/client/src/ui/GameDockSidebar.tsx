@@ -16,10 +16,6 @@ export function GameDockSidebar({
   playerIndex,
   active,
   send,
-  monoPick,
-  setMonoPick,
-  yop,
-  setYop,
   tradeTo,
   setTradeTo,
   tradeGive,
@@ -63,95 +59,8 @@ export function GameDockSidebar({
   return (
     <div className="dock-sidebar-inner">
       <div className="dock-grid dock-grid-sidebar">
-        <section className="dock-card">
-          <h3>Development</h3>
-          <p className="card-muted" style={{ margin: "0 0 8px", fontSize: "0.78rem" }}>
-            Buy new cards from the <strong>Dev card</strong> button in the bar below.
-          </p>
-          <ul className="dev-list">
-            {game.devHands[playerIndex].map((c, i) => {
-              const blocked =
-                !canUseTradeDev || c.boughtOnTurn === game.turnNumber || game.devPlayedThisTurn;
-              return (
-                <li key={c.id}>
-                  <span className="dev-kind">{c.kind}</span>
-                  {c.kind === "knight" && (
-                    <button type="button" disabled={blocked} onClick={() => send({ type: "PLAY_KNIGHT", handIndex: i })}>
-                      Play
-                    </button>
-                  )}
-                  {c.kind === "road_building" && (
-                    <button
-                      type="button"
-                      disabled={blocked}
-                      onClick={() => send({ type: "PLAY_ROAD_BUILDING", handIndex: i })}
-                    >
-                      Play
-                    </button>
-                  )}
-                  {c.kind === "monopoly" && (
-                    <>
-                      <select
-                        value={monoPick}
-                        disabled={blocked}
-                        onChange={(e) => setMonoPick(e.target.value as Resource)}
-                      >
-                        {RESOURCES.map((r) => (
-                          <option key={r} value={r}>
-                            {r}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        disabled={blocked}
-                        onClick={() => send({ type: "PLAY_MONOPOLY", handIndex: i, resource: monoPick })}
-                      >
-                        Play
-                      </button>
-                    </>
-                  )}
-                  {c.kind === "year_of_plenty" && (
-                    <>
-                      <select
-                        value={yop[0]}
-                        disabled={blocked}
-                        onChange={(e) => setYop([e.target.value as Resource, yop[1]])}
-                      >
-                        {RESOURCES.map((r) => (
-                          <option key={r} value={r}>
-                            {r}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        value={yop[1]}
-                        disabled={blocked}
-                        onChange={(e) => setYop([yop[0], e.target.value as Resource])}
-                      >
-                        {RESOURCES.map((r) => (
-                          <option key={`b-${r}`} value={r}>
-                            {r}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        disabled={blocked}
-                        onClick={() => send({ type: "PLAY_YEAR_OF_PLENTY", handIndex: i, picks: yop })}
-                      >
-                        Play
-                      </button>
-                    </>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        <details className="chat-stub dock-trade-details">
-          <summary>Trade</summary>
+        <section className="chat-stub dock-trade-details" aria-label="Trade">
+          <div className="dock-trade-title">Trade</div>
           <div className="dock-trade-details-body">
             {!canUseTradeDev && (
               <p className="card-muted" style={{ margin: "0 0 8px", fontSize: "0.78rem" }}>
@@ -388,7 +297,7 @@ export function GameDockSidebar({
               </div>
             )}
           </div>
-        </details>
+        </section>
       </div>
     </div>
   );
