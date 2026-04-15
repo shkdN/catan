@@ -11,23 +11,53 @@ type Props = {
 }
 
 export function ResourceStrip({ counts, total, layout = 'panel' }: Props) {
+  function ResourceStack({ r, n }: { r: Resource; n: number }) {
+    const visible = Math.max(1, Math.min(n, 6))
+    return (
+      <div
+        className={`resource-stack resource-stack--${r}${
+          layout === 'bar' ? ' resource-stack--bar' : ''
+        }`}
+        style={{ ['--stack' as any]: visible } as any}
+        title={r}
+      >
+        {Array.from({ length: visible }, (_, i) => (
+          <span
+            key={i}
+            className="resource-stack-card"
+            style={{ ['--i' as any]: i } as any}
+            aria-hidden
+          />
+        ))}
+        <span className="resource-stack-top" aria-hidden>
+          <ResourceGlyph
+            resource={r}
+            size={layout === 'bar' ? 22 : 20}
+            strokeWidth={2}
+          />
+          <span className="resource-stack-badge">{n}</span>
+        </span>
+      </div>
+    )
+  }
+
   const strip = (
     <div
       className={`resource-strip${layout === 'bar' ? ' resource-strip--bar' : ''}`}
     >
-      {RESOURCES.map((r) => {
-        return (
-          <div key={r} className="resource-chip" title={r}>
-            <ResourceGlyph
-              resource={r}
-              size={layout === 'bar' ? 22 : 20}
-              strokeWidth={2}
-            />
-            {layout === 'panel' ? <span className="name">{r}</span> : null}
-            <span className="count">{counts[r] ?? 0}</span>
-          </div>
-        )
-      })}
+      {layout === 'bar'
+        ? RESOURCES.filter((r) => (counts[r] ?? 0) > 0).map((r) => (
+            <ResourceStack key={r} r={r} n={counts[r] ?? 0} />
+          ))
+        : RESOURCES.map((r) => {
+            const n = counts[r] ?? 0
+            return (
+              <div key={r} className="resource-chip" title={r}>
+                <ResourceStack r={r} n={n} />
+                <span className="name">{r}</span>
+              </div>
+            )
+          })}
     </div>
   )
 
@@ -39,8 +69,8 @@ export function ResourceStrip({ counts, total, layout = 'panel' }: Props) {
           <img
             className="resource-strip-bar-total-icon"
             src={SPRITES.totalCards}
-            width={16}
-            height={16}
+            width={18}
+            height={18}
             alt=""
             aria-hidden
           />

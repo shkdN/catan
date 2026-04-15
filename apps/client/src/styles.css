@@ -722,10 +722,88 @@ label.field span {
   color: var(--text-muted);
 }
 
-.resource-chip .count {
-  font-weight: 700;
-  font-size: 1.05rem;
-  margin-left: auto;
+/* Resource card stacks (bottom bar / hand panel) */
+.resource-stack {
+  --cardW: 2.4rem;
+  --cardH: 3.05rem;
+  --offset: 0.5rem;
+  --stack: 1;
+  position: relative;
+  width: calc(var(--cardW) + (max(1, var(--stack)) - 1) * var(--offset));
+  height: var(--cardH);
+  flex-shrink: 0;
+  isolation: isolate;
+}
+
+.resource-stack--bar {
+  --cardW: 2.05rem;
+  --cardH: 2.6rem;
+  --offset: 0.42rem;
+}
+
+.resource-stack-card {
+  --i: 0;
+  position: absolute;
+  top: 0;
+  left: calc(var(--i) * var(--offset));
+  width: var(--cardW);
+  height: var(--cardH);
+  border-radius: 7px;
+  border: 1px solid rgba(20, 30, 45, 0.26);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  background: var(--stackBg);
+  z-index: calc(10 + var(--i));
+}
+
+.resource-stack-top {
+  position: absolute;
+  top: 0;
+  left: calc((max(1, var(--stack)) - 1) * var(--offset));
+  width: var(--cardW);
+  height: var(--cardH);
+  border-radius: 7px;
+  border: 1px solid rgba(20, 30, 45, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  background: var(--stackBg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 99;
+}
+
+.resource-stack-badge {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.2rem;
+  border-radius: 999px;
+  background: #1976d2;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  line-height: 1;
+}
+
+.resource-stack--wood {
+  --stackBg: linear-gradient(180deg, #c8e6c9 0%, #81c784 100%);
+}
+.resource-stack--brick {
+  --stackBg: linear-gradient(180deg, #ffccbc 0%, #ff8a65 100%);
+}
+.resource-stack--sheep {
+  --stackBg: linear-gradient(180deg, #e8f5e9 0%, #aed581 100%);
+}
+.resource-stack--wheat {
+  --stackBg: linear-gradient(180deg, #fff9c4 0%, #ffd54f 100%);
+}
+.resource-stack--ore {
+  --stackBg: linear-gradient(180deg, #cfd8dc 0%, #90a4ae 100%);
 }
 
 .divider {
@@ -2976,17 +3054,18 @@ code {
 .resource-strip--bar {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.45rem;
 }
 
-.resource-strip--bar .resource-chip {
-  min-width: 0;
-  flex: 1 1 52px;
-  padding: 0.28rem 0.35rem;
-}
+/* (bar mode) remove chip containers; show only stacks */
 
 .resource-strip-bar-total {
   font-weight: 800;
-  font-size: 0.95rem;
+  font-size: 1.15rem;
   color: #1565c0;
   flex-shrink: 0;
   display: inline-flex;
