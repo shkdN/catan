@@ -189,36 +189,44 @@ export function deriveGameLogEvents(
         push([{ kind: 'text', text: 'A 7 was rolled — the robber will move.' }])
       }
     } else {
+      const viewerDelta = resDelta(
+        prev.resources[viewerIndex]!,
+        next.resources[viewerIndex]!,
+      )
+      const viewerGained = RESOURCES.filter((r) => (viewerDelta[r] ?? 0) > 0)
+      const viewerParts: LogPart[] = [
+        { kind: 'text', text: `${sum} was rolled — ` },
+      ]
+      if (viewerGained.length === 0) {
+        viewerParts.push({ kind: 'text', text: 'you got no resources.' })
+      } else {
+        viewerParts.push({ kind: 'text', text: 'you got ' })
+        viewerGained.forEach((r, i) => {
+          const n = viewerDelta[r]!
+          if (i > 0)
+            viewerParts.push({
+              kind: 'text',
+              text: i === viewerGained.length - 1 ? ' and ' : ', ',
+            })
+          viewerParts.push({ kind: 'res', resource: r, count: n })
+        })
+        viewerParts.push({ kind: 'text', text: '.' })
+      }
+      push(viewerParts, viewerGained.length > 0 ? 'you-gain' : 'info', true)
+
       for (let p = 0; p < next.playerCount; p++) {
+        if (p === viewerIndex) continue
         const d = resDelta(prev.resources[p]!, next.resources[p]!)
         const gained = RESOURCES.filter((r) => (d[r] ?? 0) > 0)
         if (gained.length === 0) continue
-        if (p === viewerIndex) {
-          const parts: LogPart[] = [
-            { kind: 'text', text: name(names, p) },
-            { kind: 'text', text: ' received ' },
-          ]
-          gained.forEach((r, i) => {
-            const n = d[r]!
-            if (i > 0)
-              parts.push({
-                kind: 'text',
-                text: i === gained.length - 1 ? ' and ' : ', ',
-              })
-            parts.push({ kind: 'res', resource: r, count: n })
-          })
-          parts.push({ kind: 'text', text: '.' })
-          push(parts, 'you-gain')
-        } else {
-          const n = gained.reduce((s, r) => s + (d[r] ?? 0), 0)
-          push([
-            { kind: 'text', text: name(names, p) },
-            {
-              kind: 'text',
-              text: ` received ${n} resource card${n === 1 ? '' : 's'}.`,
-            },
-          ])
-        }
+        const n = gained.reduce((s, r) => s + (d[r] ?? 0), 0)
+        push([
+          { kind: 'text', text: name(names, p) },
+          {
+            kind: 'text',
+            text: ` received ${n} resource card${n === 1 ? '' : 's'}.`,
+          },
+        ])
       }
     }
   }

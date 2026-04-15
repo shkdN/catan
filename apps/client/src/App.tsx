@@ -529,10 +529,14 @@ export default function PlayApp() {
     if (prev.version < game.version) {
       const newEntries = deriveGameLogEvents(prev, game, namesForRoster, playerIndex);
       appendLogEntries(newEntries);
-      const stealToasts = newEntries.filter((e) => e.mapToast);
-      if (stealToasts.length > 0) {
-        const line = stealToasts[stealToasts.length - 1]!;
-        showMapToastRef.current(logEntryToPlainText(line), "steal");
+      const mapToastEntries = newEntries.filter((e) => e.mapToast);
+      if (mapToastEntries.length > 0) {
+        const line = mapToastEntries[mapToastEntries.length - 1]!;
+        const kind =
+          line.tone === "you-lose" || (line.tone === "you-gain" && /stole/i.test(logEntryToPlainText(line)))
+            ? "steal"
+            : "info";
+        showMapToastRef.current(logEntryToPlainText(line), kind);
       }
 
       // Toast only when a trade actually completes (cards switch hands).
@@ -579,10 +583,10 @@ export default function PlayApp() {
               const other = youAreFrom ? partnerName : fromName;
               const gave = youAreFrom ? fmtBundle(fromGave) : fmtBundle(fromGot);
               const got = youAreFrom ? fmtBundle(fromGot) : fmtBundle(fromGave);
-              showMapToastRef.current(`Trade complete with ${other}: gave ${gave} → got ${got}.`, "info");
+              showMapToastRef.current(`You traded ${gave} for ${got} with ${other}.`, "info");
             } else {
               showMapToastRef.current(
-                `${fromName} traded with ${partnerName}: gave ${fmtBundle(fromGave)} → got ${fmtBundle(fromGot)}.`,
+                `${fromName} traded ${fmtBundle(fromGave)} for ${fmtBundle(fromGot)} with ${partnerName}.`,
                 "info",
               );
             }
@@ -591,8 +595,19 @@ export default function PlayApp() {
       }
 
       // Toast when a maritime (bank) trade completes (bank + exactly one player change).
-      // Derived from state diff so everyone sees the same amounts.
-      {
+      // Derived from state diff so everyone sees the same amounts. Guarded so that
+      // dice-roll distributions, builds, dev cards, monopoly, and year-of-plenty
+      // don't masquerade as bank trades.
+      const diceJustRolled = prev.dice === null && game.dice !== null;
+      const buildingsChanged =
+        prev.settlements.size !== game.settlements.size ||
+        prev.cities.size !== game.cities.size ||
+        prev.roads.size !== game.roads.size;
+      const devHandsChanged = Array.from({ length: game.playerCount }, (_, i) => i).some(
+        (i) => (prev.devHands[i]?.length ?? 0) !== (game.devHands[i]?.length ?? 0),
+      );
+      const inMain = prev.phase === "MAIN" && game.phase === "MAIN";
+      if (inMain && !diceJustRolled && !buildingsChanged && !devHandsChanged) {
         const resKeys = ["wood", "brick", "sheep", "wheat", "ore"] as const;
         const fmtBundle = (items: { r: (typeof resKeys)[number]; n: number }[]) => {
           if (items.length === 0) return "nothing";
@@ -624,7 +639,7 @@ export default function PlayApp() {
             if (opposesBank && (pGave.length > 0 || pGot.length > 0)) {
               const who = p === playerIndex ? "You" : (namesForRoster[p] ?? `Player ${p}`);
               showMapToastRef.current(
-                `${who} traded with the bank: gave ${fmtBundle(pGave)} → got ${fmtBundle(pGot)}.`,
+                `${who} traded ${fmtBundle(pGave)} for ${fmtBundle(pGot)} with the bank.`,
                 "info",
               );
             }
