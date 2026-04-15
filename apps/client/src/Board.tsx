@@ -163,7 +163,7 @@ export default function Board({
     minY = Math.min(minY, c.y - HEX_SIZE)
     maxY = Math.max(maxY, c.y + HEX_SIZE)
   }
-  const pad = Math.round(HEX_SIZE * 1.1)
+  const pad = Math.round(HEX_SIZE * 1.6)
   const coastalDocks = collectCoastalDocks(graph, HEX_SIZE, centers)
   const tradeDocks = coastalDocks.filter((d) => d.harbor)
   const dockMargin = Math.round(HEX_SIZE * 1.35)
@@ -277,15 +277,79 @@ export default function Board({
 
           {Array.from({ length: graph.hexCount }, (_, h) => (
             <clipPath key={`hex-clip-${h}`} id={`boardHexClip${h}`}>
-              <polygon points={hexPolygon(h, HEX_SIZE + HEX_SKIN)} />
+              <polygon points={hexPolygon(h, HEX_SIZE - 4)} />
             </clipPath>
           ))}
+
+          <filter
+            id="beachBlurOuter"
+            x="-20%"
+            y="-20%"
+            width="140%"
+            height="140%"
+          >
+            <feGaussianBlur stdDeviation="10" />
+          </filter>
+          <filter
+            id="beachBlurMid"
+            x="-20%"
+            y="-20%"
+            width="140%"
+            height="140%"
+          >
+            <feGaussianBlur stdDeviation="5" />
+          </filter>
+          <filter
+            id="beachBlurInner"
+            x="-20%"
+            y="-20%"
+            width="140%"
+            height="140%"
+          >
+            <feGaussianBlur stdDeviation="4" />
+          </filter>
         </defs>
+
+        {/* Beach halo — three concentric rings behind each hex. Only the
+            portions that aren't covered by neighboring hex tiles remain
+            visible, producing a dirt→sand→shallow-water fringe along the
+            coast. */}
+        <g aria-label="Beach" pointerEvents="none">
+          <g filter="url(#beachBlurOuter)">
+            {Array.from({ length: graph.hexCount }, (_, h) => (
+              <polygon
+                key={`beach-outer-${h}`}
+                points={hexPolygon(h, HEX_SIZE + 44)}
+                fill="#9ed7ea"
+                opacity={0.7}
+              />
+            ))}
+          </g>
+          <g filter="url(#beachBlurMid)">
+            {Array.from({ length: graph.hexCount }, (_, h) => (
+              <polygon
+                key={`beach-mid-${h}`}
+                points={hexPolygon(h, HEX_SIZE + 28)}
+                fill="#efdca2"
+                opacity={0.95}
+              />
+            ))}
+          </g>
+          <g filter="url(#beachBlurInner)">
+            {Array.from({ length: graph.hexCount }, (_, h) => (
+              <polygon
+                key={`beach-inner-${h}`}
+                points={hexPolygon(h, HEX_SIZE + 4)}
+                fill="#b08a4a"
+              />
+            ))}
+          </g>
+        </g>
 
         {Array.from({ length: graph.hexCount }, (_, h) => {
           const hi = highlightHexes.has(h)
           const t = terrain[h] ?? 'desert'
-          const skinR = HEX_SIZE + HEX_SKIN
+          const skinR = HEX_SIZE - 4
           const c = centers[h]!
           const img = hexTileImageRect(c.x, c.y, skinR)
           return (
