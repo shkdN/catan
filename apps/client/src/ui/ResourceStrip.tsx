@@ -64,18 +64,22 @@ export function ResourceStrip({ counts, total, layout = 'panel' }: Props) {
   if (layout === 'bar') {
     return (
       <div className="resource-strip-bar-wrap">
-        {strip}
-        <span className="resource-strip-bar-total" title="Total cards">
-          <img
-            className="resource-strip-bar-total-icon"
-            src={SPRITES.totalCards}
-            width={18}
-            height={18}
-            alt=""
-            aria-hidden
-          />
-          {total}
-        </span>
+        <div className="resource-strip resource-strip--bar">
+          {RESOURCES.filter((r) => (counts[r] ?? 0) > 0).map((r) => (
+            <ResourceStack key={r} r={r} n={counts[r] ?? 0} />
+          ))}
+          <span className="resource-strip-bar-total" title="Total cards">
+            <img
+              className="resource-strip-bar-total-icon"
+              src={SPRITES.totalCards}
+              width={20}
+              height={20}
+              alt=""
+              aria-hidden
+            />
+            {total}
+          </span>
+        </div>
       </div>
     )
   }

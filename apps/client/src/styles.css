@@ -736,9 +736,9 @@ label.field span {
 }
 
 .resource-stack--bar {
-  --cardW: 2.05rem;
-  --cardH: 2.6rem;
-  --offset: 0.42rem;
+  --cardW: 2.75rem;
+  --cardH: 3.4rem;
+  --offset: 0.56rem;
 }
 
 .resource-stack-card {
@@ -2540,9 +2540,9 @@ code {
 }
 
 .map-discard-stack {
-  --cardW: 2.65rem;
-  --cardH: 3.35rem;
-  --offset: 0.55rem;
+  --cardW: 3.35rem;
+  --cardH: 4.15rem;
+  --offset: 0.7rem;
   --stack: 1;
   position: relative;
   width: calc(var(--cardW) + (max(1, var(--stack)) - 1) * var(--offset));
@@ -2862,8 +2862,8 @@ code {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.65rem 1rem;
-  padding: 0.45rem 0.55rem;
+  gap: 0.85rem 1.15rem;
+  padding: 0.6rem 0.7rem;
   background: linear-gradient(180deg, #ffffff 0%, #f5f9fc 100%);
   border: 1px solid #b0bec5;
   border-radius: var(--radius-lg);
@@ -2879,14 +2879,14 @@ code {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.45rem 0.65rem;
+  gap: 0.55rem 0.8rem;
   flex: 2 1 280px;
 }
 
 .bottom-bar-build {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: 0.45rem;
 }
 
 .bottom-bar-build-btn.is-locked {
@@ -3048,7 +3048,7 @@ code {
 .resource-strip-bar-wrap {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.6rem;
 }
 
 .resource-strip--bar {
@@ -3058,19 +3058,23 @@ code {
   flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-start;
-  gap: 0.45rem;
+  gap: 0.6rem;
 }
 
 /* (bar mode) remove chip containers; show only stacks */
 
 .resource-strip-bar-total {
   font-weight: 800;
-  font-size: 1.15rem;
+  font-size: 1.25rem;
   color: #1565c0;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+  padding: 0.25rem 0.45rem;
+  border-radius: 10px;
+  background: rgba(227, 242, 253, 0.9);
+  border: 1px solid rgba(25, 118, 210, 0.22);
 }
 
 .resource-strip-bar-total-icon {
