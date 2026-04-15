@@ -16,9 +16,6 @@ export function GameDockSidebar({
   playerIndex,
   active,
   send,
-  discardNeed,
-  discardDraft,
-  setDiscardDraft,
   monoPick,
   setMonoPick,
   yop,
@@ -65,46 +62,6 @@ export function GameDockSidebar({
 
   return (
     <div className="dock-sidebar-inner">
-      {discardNeed !== undefined && (
-        <section className="dock-card dock-card-alert">
-          <h3>Discard {discardNeed}</h3>
-          <div className="discard-rows" style={{ marginBottom: 8 }}>
-            {RESOURCES.map((r) => (
-              <label key={r} className="field" style={{ display: "flex", marginBottom: 6, width: "100%" }}>
-                <span>{r}</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={game.resources[playerIndex][r]}
-                  value={discardDraft[r] ?? 0}
-                  onChange={(e) =>
-                    setDiscardDraft((d) => ({ ...d, [r]: Math.max(0, Number(e.target.value) || 0) }))
-                  }
-                />
-              </label>
-            ))}
-          </div>
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() =>
-              send({
-                type: "DISCARD",
-                cards: {
-                  wood: discardDraft.wood,
-                  brick: discardDraft.brick,
-                  sheep: discardDraft.sheep,
-                  wheat: discardDraft.wheat,
-                  ore: discardDraft.ore,
-                },
-              })
-            }
-          >
-            Submit discard
-          </button>
-        </section>
-      )}
-
       <div className="dock-grid dock-grid-sidebar">
         <section className="dock-card">
           <h3>Development</h3>

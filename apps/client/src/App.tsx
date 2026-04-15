@@ -25,6 +25,7 @@ import { GameDockSidebar } from "./ui/GameDockSidebar";
 import { GameEventLog } from "./ui/GameEventLog";
 import { AppToast } from "./ui/AppToast";
 import { MapGameToast } from "./ui/MapGameToast";
+import { MapDiscardOverlay } from "./ui/MapDiscardOverlay";
 import { MapStealChoiceOverlay } from "./ui/MapStealChoiceOverlay";
 import { MapTradeOfferOverlay } from "./ui/MapTradeOfferOverlay";
 import { GameView } from "./ui/GameView";
@@ -82,7 +83,6 @@ export default function PlayApp() {
   /** Room code we have emitted JOIN_ROOM for but not yet received JOINED (avoids flashing join gate after home join). */
   const [pendingJoinTo, setPendingJoinTo] = useState<string | null>(null);
   const [actionMode, setActionMode] = useState<"road" | "settlement" | "city" | null>(null);
-  const [discardDraft, setDiscardDraft] = useState<Record<string, number>>({});
   const [monoPick, setMonoPick] = useState<Resource>("wood");
   const [tradeTo, setTradeTo] = useState<number>(-1);
   const [tradeGive, setTradeGive] = useState(emptyResourceBag);
@@ -674,9 +674,6 @@ export default function PlayApp() {
       send,
       actionMode,
       setActionMode,
-      discardNeed,
-      discardDraft,
-      setDiscardDraft,
       monoPick,
       setMonoPick,
       yop,
@@ -695,8 +692,6 @@ export default function PlayApp() {
     active,
     send,
     actionMode,
-    discardNeed,
-    discardDraft,
     monoPick,
     yop,
     tradeTo,
@@ -919,6 +914,7 @@ export default function PlayApp() {
               </BoardCanvas>
               <MapGameToast toast={mapToast} />
               <MapTradeOfferOverlay game={game} viewerIndex={playerIndex} playerNames={namesForRoster} send={send} />
+              <MapDiscardOverlay game={game} playerIndex={playerIndex} discardNeed={discardNeed} send={send} />
               <MapStealChoiceOverlay
                 game={game}
                 active={Boolean(active)}

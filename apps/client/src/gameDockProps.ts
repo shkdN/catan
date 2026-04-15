@@ -9,9 +9,6 @@ export type GameDockSharedProps = {
   send: (c: GameCommand) => void;
   actionMode: "road" | "settlement" | "city" | null;
   setActionMode: (m: "road" | "settlement" | "city" | null) => void;
-  discardNeed: number | undefined;
-  discardDraft: Record<string, number>;
-  setDiscardDraft: Dispatch<SetStateAction<Record<string, number>>>;
   monoPick: Resource;
   setMonoPick: (r: Resource) => void;
   yop: [Resource, Resource];
