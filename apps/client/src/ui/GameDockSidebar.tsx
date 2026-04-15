@@ -274,12 +274,14 @@ export function GameDockSidebar({
                         }
                         title={!canUseTradeDev ? "Only during your turn in the main phase" : "Confirm maritime trade"}
                         onClick={() => {
+                          const giveTotal = selectedMaritime.giveAmount * maritimeQty;
+                          const takeTotal = maritimeQty;
                           send({
                             type: "MARITIME_TRADE",
                             give: selectedMaritime.give,
-                            giveAmount: selectedMaritime.giveAmount * maritimeQty,
+                            giveAmount: giveTotal,
                             take: selectedMaritime.take,
-                            takeAmount: maritimeQty,
+                            takeAmount: takeTotal,
                           });
                           setSelectedMaritime(null);
                           setMaritimeQty(1);

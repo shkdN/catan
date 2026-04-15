@@ -2283,6 +2283,15 @@ code {
   min-width: 0;
   overflow: hidden;
   touch-action: none;
+  -webkit-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+}
+
+.board-canvas-outer * {
+  -webkit-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
 }
 
 .board-canvas-toolbar {

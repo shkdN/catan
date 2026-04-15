@@ -539,13 +539,18 @@ export default function PlayApp() {
       if (prev.tradeOffer && !game.tradeOffer) {
         const from = prev.tradeOffer.from;
         const isDirect = prev.tradeOffer.kind === "direct";
+        const resKeys = ["wood", "brick", "sheep", "wheat", "ore"] as const;
+        const fmtBundle = (items: { r: (typeof resKeys)[number]; n: number }[]) => {
+          if (items.length === 0) return "nothing";
+          return items.map((x) => `${x.n} ${x.r}`).join(", ");
+        };
         const partner = (() => {
           if (isDirect) return prev.tradeOffer.to ?? null;
           for (let i = 0; i < prev.playerCount; i++) {
             if (i === from) continue;
             const before = prev.resources[i]!;
             const after = game.resources[i]!;
-            const changed = ["wood", "brick", "sheep", "wheat", "ore"].some((r) => (before as any)[r] !== (after as any)[r]);
+            const changed = resKeys.some((r) => (before as any)[r] !== (after as any)[r]);
             if (changed) return i;
           }
           return null;
@@ -559,14 +564,69 @@ export default function PlayApp() {
           const beforeP = prev.resources[partner]!;
           const afterP = game.resources[partner]!;
           const anySwitch =
-            ["wood", "brick", "sheep", "wheat", "ore"].some((r) => (beforeFrom as any)[r] !== (afterFrom as any)[r]) &&
-            ["wood", "brick", "sheep", "wheat", "ore"].some((r) => (beforeP as any)[r] !== (afterP as any)[r]);
+            resKeys.some((r) => (beforeFrom as any)[r] !== (afterFrom as any)[r]) &&
+            resKeys.some((r) => (beforeP as any)[r] !== (afterP as any)[r]);
           if (anySwitch) {
+            const fromDelta = resKeys.map((r) => ({ r, d: (afterFrom as any)[r] - (beforeFrom as any)[r] })) as {
+              r: (typeof resKeys)[number];
+              d: number;
+            }[];
+            const fromGave = fromDelta.filter((x) => x.d < 0).map((x) => ({ r: x.r, n: -x.d }));
+            const fromGot = fromDelta.filter((x) => x.d > 0).map((x) => ({ r: x.r, n: x.d }));
+
             if (viewerInvolved) {
-              const other = playerIndex === from ? partnerName : fromName;
-              showMapToastRef.current(`You traded with ${other}.`, "info");
+              const youAreFrom = playerIndex === from;
+              const other = youAreFrom ? partnerName : fromName;
+              const gave = youAreFrom ? fmtBundle(fromGave) : fmtBundle(fromGot);
+              const got = youAreFrom ? fmtBundle(fromGot) : fmtBundle(fromGave);
+              showMapToastRef.current(`Trade complete with ${other}: gave ${gave} → got ${got}.`, "info");
             } else {
-              showMapToastRef.current(`${fromName} traded with ${partnerName}.`, "info");
+              showMapToastRef.current(
+                `${fromName} traded with ${partnerName}: gave ${fmtBundle(fromGave)} → got ${fmtBundle(fromGot)}.`,
+                "info",
+              );
+            }
+          }
+        }
+      }
+
+      // Toast when a maritime (bank) trade completes (bank + exactly one player change).
+      // Derived from state diff so everyone sees the same amounts.
+      {
+        const resKeys = ["wood", "brick", "sheep", "wheat", "ore"] as const;
+        const fmtBundle = (items: { r: (typeof resKeys)[number]; n: number }[]) => {
+          if (items.length === 0) return "nothing";
+          return items.map((x) => `${x.n} ${x.r}`).join(", ");
+        };
+        const bankDelta = resKeys.map((r) => ({ r, d: (game.bank as any)[r] - (prev.bank as any)[r] })) as {
+          r: (typeof resKeys)[number];
+          d: number;
+        }[];
+        const bankChanged = bankDelta.some((x) => x.d !== 0);
+        if (bankChanged) {
+          const changedPlayers = Array.from({ length: game.playerCount }, (_, p) => p).filter((p) =>
+            resKeys.some((r) => (game.resources[p] as any)[r] !== (prev.resources[p] as any)[r]),
+          );
+          if (changedPlayers.length === 1) {
+            const p = changedPlayers[0]!;
+            const pDelta = resKeys.map((r) => ({ r, d: (game.resources[p] as any)[r] - (prev.resources[p] as any)[r] })) as {
+              r: (typeof resKeys)[number];
+              d: number;
+            }[];
+            const pGave = pDelta.filter((x) => x.d < 0).map((x) => ({ r: x.r, n: -x.d }));
+            const pGot = pDelta.filter((x) => x.d > 0).map((x) => ({ r: x.r, n: x.d }));
+            // Sanity: player delta should oppose bank delta for at least one resource.
+            const opposesBank = resKeys.some((r) => {
+              const bd = bankDelta.find((x) => x.r === r)?.d ?? 0;
+              const pd = pDelta.find((x) => x.r === r)?.d ?? 0;
+              return bd !== 0 && pd !== 0 && Math.sign(bd) === -Math.sign(pd);
+            });
+            if (opposesBank && (pGave.length > 0 || pGot.length > 0)) {
+              const who = p === playerIndex ? "You" : (namesForRoster[p] ?? `Player ${p}`);
+              showMapToastRef.current(
+                `${who} traded with the bank: gave ${fmtBundle(pGave)} → got ${fmtBundle(pGot)}.`,
+                "info",
+              );
             }
           }
         }
