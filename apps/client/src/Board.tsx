@@ -308,6 +308,44 @@ export default function Board({
           >
             <feGaussianBlur stdDeviation="4" />
           </filter>
+          <pattern
+            id="waterWaves"
+            patternUnits="userSpaceOnUse"
+            width={140}
+            height={70}
+            x={0}
+            y={0}
+          >
+            <path
+              d="M 0 18 Q 35 8 70 18 T 140 18"
+              stroke="#ffffff"
+              strokeOpacity={0.28}
+              strokeWidth={1.8}
+              fill="none"
+            />
+            <path
+              d="M 0 38 Q 35 28 70 38 T 140 38"
+              stroke="#ffffff"
+              strokeOpacity={0.18}
+              strokeWidth={1.4}
+              fill="none"
+            />
+            <path
+              d="M 0 56 Q 35 46 70 56 T 140 56"
+              stroke="#ffffff"
+              strokeOpacity={0.22}
+              strokeWidth={1.5}
+              fill="none"
+            />
+            <animateTransform
+              attributeName="patternTransform"
+              type="translate"
+              from="0 0"
+              to="140 0"
+              dur="9s"
+              repeatCount="indefinite"
+            />
+          </pattern>
           <filter
             id="tileEdgeFade"
             x="-20%"
@@ -318,6 +356,19 @@ export default function Board({
             <feGaussianBlur stdDeviation="3.5" />
           </filter>
         </defs>
+
+        {/* Animated water — a large transparent rect filled with the
+            drifting wave pattern. Extends far beyond the viewBox so it
+            covers the letterboxed area inside the SVG element, and since
+            it lives inside the SVG it pans with the island. */}
+        <rect
+          x={vx0 - 4000}
+          y={vy0 - 4000}
+          width={vx1 - vx0 + 8000}
+          height={vy1 - vy0 + 8000}
+          fill="url(#waterWaves)"
+          pointerEvents="none"
+        />
 
         {/* Beach halo — three concentric rings behind each hex. Only the
             portions that aren't covered by neighboring hex tiles remain
