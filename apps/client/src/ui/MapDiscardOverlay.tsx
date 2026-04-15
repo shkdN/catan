@@ -62,104 +62,126 @@ export function MapDiscardOverlay({ game, playerIndex, discardNeed, send }: Prop
 
   const canConfirm = selectedTotal === discardNeed;
 
-  return (
-    <div className="map-discard-overlay" role="dialog" aria-modal="true" aria-labelledby="map-discard-title">
-      <div
-        className="map-discard-scrim"
-        aria-hidden
-        onPointerDown={(e) => e.stopPropagation()}
-        onWheel={(e) => e.stopPropagation()}
-      />
-      <div
-        className="map-discard-modal"
-        onPointerDown={(e) => e.stopPropagation()}
-        onWheel={(e) => e.stopPropagation()}
+  function StackButton({
+    resource,
+    count,
+    onClick,
+    disabled,
+    title,
+    variant,
+  }: {
+    resource: Resource;
+    count: number;
+    onClick: () => void;
+    disabled?: boolean;
+    title: string;
+    variant: "hand" | "discard";
+  }) {
+    const visible = Math.max(1, Math.min(count, 6));
+    return (
+      <button
+        type="button"
+        className={`map-discard-stack map-discard-stack--${resource} ${
+          variant === "hand" ? "map-discard-stack--hand" : ""
+        }`}
+        style={{ ["--stack" as any]: visible } as any}
+        data-count={count}
+        onClick={onClick}
+        disabled={disabled}
+        title={title}
       >
+        {Array.from({ length: visible }, (_, i) => (
+          <span
+            // order matters for stacking; later = top
+            key={i}
+            className="map-discard-stack-card"
+            style={{ ["--i" as any]: i } as any}
+            aria-hidden
+          />
+        ))}
+        <span className="map-discard-stack-top" aria-hidden>
+          <ResourceGlyph resource={resource} size={20} strokeWidth={2} />
+          <span className="map-discard-badge">{count}</span>
+        </span>
+      </button>
+    );
+  }
+
+  return (
+    <div className="map-discard-overlay" role="dialog" aria-modal="false" aria-labelledby="map-discard-title">
+      <div className="map-discard-panel" onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
         <header className="map-discard-header">
           <span className="map-discard-header-icon" aria-hidden>
-            <CircleArrowDown size={28} strokeWidth={2} />
+            <CircleArrowDown size={18} strokeWidth={2.2} />
           </span>
-          <div className="map-discard-header-text">
-            <h2 id="map-discard-title" className="map-discard-title">
-              Discard cards{" "}
-              <span className={canConfirm ? "map-discard-count map-discard-count--ready" : "map-discard-count"}>
-                ({selectedTotal}/{discardNeed})
-              </span>
-            </h2>
-            <p className="map-discard-sub">
-              A 7 was rolled. You have more than 7 resource cards — discard half (rounded down). You must discard{" "}
-              <strong>{discardNeed}</strong> {discardNeed === 1 ? "card" : "cards"}.
-            </p>
-          </div>
+          <h2 id="map-discard-title" className="map-discard-title">
+            Discard cards{" "}
+            <span className={canConfirm ? "map-discard-count map-discard-count--ready" : "map-discard-count"}>
+              ({selectedTotal}/{discardNeed})
+            </span>
+          </h2>
+          <button
+            type="button"
+            className="map-discard-confirm"
+            disabled={!canConfirm}
+            title={canConfirm ? "Confirm discard" : `Select ${discardNeed - selectedTotal} more`}
+            onClick={() =>
+              send({
+                type: "DISCARD",
+                cards: {
+                  wood: draft.wood,
+                  brick: draft.brick,
+                  sheep: draft.sheep,
+                  wheat: draft.wheat,
+                  ore: draft.ore,
+                },
+              })
+            }
+          >
+            <Check size={18} strokeWidth={2.8} />
+          </button>
         </header>
 
-        <section className="map-discard-zone" aria-label="Cards selected to discard">
-          <div className="map-discard-zone-inner">
-            {RESOURCES.filter((r) => (draft[r] ?? 0) > 0).length === 0 ? (
-              <p className="map-discard-zone-hint">Tap your hand below to choose cards to discard.</p>
-            ) : (
-              <div className="map-discard-picked">
-                {RESOURCES.map((r) => {
-                  const n = draft[r] ?? 0;
-                  if (n <= 0) return null;
-                  return (
-                    <button
-                      key={r}
-                      type="button"
-                      className={`map-discard-tile map-discard-tile--${r}`}
-                      onClick={() => removeOne(r)}
-                      title={`Remove one ${r} from discard`}
-                    >
-                      <ResourceGlyph resource={r} size={34} strokeWidth={2} />
-                      <span className="map-discard-badge">{n}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            <button
-              type="button"
-              className="map-discard-confirm"
-              disabled={!canConfirm}
-              title={canConfirm ? "Confirm discard" : `Select ${discardNeed - selectedTotal} more`}
-              onClick={() =>
-                send({
-                  type: "DISCARD",
-                  cards: {
-                    wood: draft.wood,
-                    brick: draft.brick,
-                    sheep: draft.sheep,
-                    wheat: draft.wheat,
-                    ore: draft.ore,
-                  },
-                })
-              }
-            >
-              <Check size={22} strokeWidth={2.5} />
-            </button>
-          </div>
+        <p className="map-discard-sub">
+          7 was rolled! You have more than 7 cards. You need to discard <strong>{discardNeed}</strong>.
+        </p>
+
+        <section className="map-discard-row" aria-label="Cards selected to discard">
+          {RESOURCES.map((r) => {
+            const n = draft[r] ?? 0;
+            if (n <= 0) return null;
+            return (
+              <StackButton
+                key={r}
+                resource={r}
+                count={n}
+                variant="discard"
+                onClick={() => removeOne(r)}
+                title={`Remove one ${r} from discard`}
+              />
+            )
+          })}
+          {RESOURCES.every((r) => (draft[r] ?? 0) === 0) ? (
+            <span className="map-discard-row-hint">Tap cards below to choose discards.</span>
+          ) : null}
         </section>
 
-        <section className="map-discard-hand" aria-label="Your hand">
-          <div className="map-discard-hand-row">
-            {RESOURCES.map((r) => {
-              const n = remaining[r] ?? 0;
-              if (n <= 0) return null;
-              return (
-                <button
-                  key={r}
-                  type="button"
-                  className={`map-discard-tile map-discard-tile--${r} map-discard-tile--hand`}
-                  onClick={() => addOne(r)}
-                  disabled={!canAdd}
-                  title={canAdd ? `Discard ${r}` : "Enough cards selected"}
-                >
-                  <ResourceGlyph resource={r} size={34} strokeWidth={2} />
-                  <span className="map-discard-badge">{n}</span>
-                </button>
-              );
-            })}
-          </div>
+        <section className="map-discard-row map-discard-row--hand" aria-label="Your hand">
+          {RESOURCES.map((r) => {
+            const n = remaining[r] ?? 0;
+            if (n <= 0) return null;
+            return (
+              <StackButton
+                key={r}
+                resource={r}
+                count={n}
+                variant="hand"
+                onClick={() => addOne(r)}
+                disabled={!canAdd}
+                title={canAdd ? `Discard ${r}` : "Enough cards selected"}
+              />
+            )
+          })}
         </section>
       </div>
     </div>

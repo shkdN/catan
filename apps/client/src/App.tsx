@@ -24,7 +24,7 @@ import { GameDockBottomBar } from "./ui/GameDockBottomBar";
 import { GameDockSidebar } from "./ui/GameDockSidebar";
 import { GameEventLog } from "./ui/GameEventLog";
 import { AppToast } from "./ui/AppToast";
-import { MapGameToast } from "./ui/MapGameToast";
+import { MapGameToast, type MapToast } from "./ui/MapGameToast";
 import { MapDiscardOverlay } from "./ui/MapDiscardOverlay";
 import { MapStealChoiceOverlay } from "./ui/MapStealChoiceOverlay";
 import { MapTradeOfferOverlay } from "./ui/MapTradeOfferOverlay";
@@ -89,31 +89,30 @@ export default function PlayApp() {
   const [tradeWant, setTradeWant] = useState(emptyResourceBag);
   const [yop, setYop] = useState<[Resource, Resource]>(["wheat", "wheat"]);
   const [gameLog, setGameLog] = useState<LogEntry[]>([]);
-  const [mapToast, setMapToast] = useState<{ text: string; tone: "steal" | "error" | "info" } | null>(null);
-  const mapToastTimeoutRef = useRef<number | null>(null);
+  const [mapToasts, setMapToasts] = useState<MapToast[]>([]);
+  const mapToastTimersRef = useRef<Map<string, number>>(new Map());
   const prevGameRef = useRef<GameState | null>(null);
   const gameRef = useRef<GameState | null>(null);
   gameRef.current = game;
   const prevBuildCountsRef = useRef<{ v: number; roads: number; settlements: number; cities: number } | null>(null);
 
   const dismissMapToast = useCallback(() => {
-    if (mapToastTimeoutRef.current != null) {
-      window.clearTimeout(mapToastTimeoutRef.current);
-      mapToastTimeoutRef.current = null;
-    }
-    setMapToast(null);
+    mapToastTimersRef.current.forEach((t) => window.clearTimeout(t));
+    mapToastTimersRef.current.clear();
+    setMapToasts([]);
   }, []);
 
   const showMapToast = useCallback((text: string, tone: "steal" | "error" | "info") => {
-    if (mapToastTimeoutRef.current != null) {
-      window.clearTimeout(mapToastTimeoutRef.current);
-      mapToastTimeoutRef.current = null;
-    }
-    setMapToast({ text, tone });
-    mapToastTimeoutRef.current = window.setTimeout(() => {
-      setMapToast(null);
-      mapToastTimeoutRef.current = null;
+    const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const toast: MapToast = { id, text, tone };
+    setMapToasts((prev) => [...prev, toast].slice(-3));
+    const timer = window.setTimeout(() => {
+      setMapToasts((prev) => prev.filter((t) => t.id !== id));
+      const h = mapToastTimersRef.current.get(id);
+      if (h != null) window.clearTimeout(h);
+      mapToastTimersRef.current.delete(id);
     }, 4500);
+    mapToastTimersRef.current.set(id, timer);
   }, []);
 
   const showMapToastRef = useRef(showMapToast);
@@ -409,10 +408,8 @@ export default function PlayApp() {
 
   useEffect(() => {
     return () => {
-      if (mapToastTimeoutRef.current != null) {
-        window.clearTimeout(mapToastTimeoutRef.current);
-        mapToastTimeoutRef.current = null;
-      }
+      mapToastTimersRef.current.forEach((t) => window.clearTimeout(t));
+      mapToastTimersRef.current.clear();
       if (lobbyToastTimeoutRef.current != null) {
         window.clearTimeout(lobbyToastTimeoutRef.current);
         lobbyToastTimeoutRef.current = null;
@@ -912,7 +909,7 @@ export default function PlayApp() {
                   onPickHex={(hexId) => send({ type: "MOVE_ROBBER", hexId })}
                 />
               </BoardCanvas>
-              <MapGameToast toast={mapToast} />
+              <MapGameToast toasts={mapToasts} />
               <MapTradeOfferOverlay game={game} viewerIndex={playerIndex} playerNames={namesForRoster} send={send} />
               <MapDiscardOverlay game={game} playerIndex={playerIndex} discardNeed={discardNeed} send={send} />
               <MapStealChoiceOverlay

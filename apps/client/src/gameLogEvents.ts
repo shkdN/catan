@@ -196,6 +196,18 @@ export function deriveGameLogEvents(
             text: 'A 7 was rolled — players holding more than 7 cards must discard half (rounded down).',
           },
         ])
+        if (!next.discardRequired.has(viewerIndex)) {
+          push(
+            [
+              {
+                kind: 'text',
+                text: 'Waiting for players to discard their cards…',
+              },
+            ],
+            'info',
+            true,
+          )
+        }
       } else {
         push([{ kind: 'text', text: 'A 7 was rolled — the robber will move.' }])
       }

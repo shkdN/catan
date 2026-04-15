@@ -1,17 +1,20 @@
-type MapToast = { text: string; tone: "steal" | "error" | "info" };
+export type MapToast = { id: string; text: string; tone: "steal" | "error" | "info" };
 
 type Props = {
-  toast: MapToast | null
+  toasts: MapToast[]
 }
 
-export function MapGameToast({ toast }: Props) {
-  if (!toast) return null
-  const role = toast.tone === "error" ? "alert" : "status";
+export function MapGameToast({ toasts }: Props) {
+  if (!toasts || toasts.length === 0) return null
+  const anyError = toasts.some((t) => t.tone === "error");
+  const role = anyError ? "alert" : "status";
   return (
     <div className="map-game-toast-wrap" role={role}>
-      <div className={`map-game-toast map-game-toast--${toast.tone}`}>
-        {toast.text}
-      </div>
+      {toasts.map((t) => (
+        <div key={t.id} className={`map-game-toast map-game-toast--${t.tone}`}>
+          {t.text}
+        </div>
+      ))}
     </div>
   )
 }
