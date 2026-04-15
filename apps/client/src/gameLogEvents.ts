@@ -455,17 +455,35 @@ export function deriveGameLogEvents(
   /* --- Trade offer cleared --- */
   if (prev.tradeOffer && !next.tradeOffer) {
     const from = prev.tradeOffer.from
-    const to = prev.tradeOffer.to
+    const kind = prev.tradeOffer.kind
+    const to = kind === 'direct' ? prev.tradeOffer.to : undefined
     const gaveFrom = resDelta(prev.resources[from]!, next.resources[from]!)
-    const gaveTo = resDelta(prev.resources[to]!, next.resources[to]!)
+    const partner =
+      kind === 'direct'
+        ? (to as number)
+        : (() => {
+            for (let i = 0; i < prev.playerCount; i++) {
+              if (i === from) continue
+              const d = resDelta(prev.resources[i]!, next.resources[i]!)
+              if (RESOURCES.some((r) => (d[r] ?? 0) !== 0)) return i
+            }
+            return null
+          })()
+    const gavePartner =
+      partner === null
+        ? ({ wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 } as const)
+        : resDelta(prev.resources[partner]!, next.resources[partner]!)
     const traded =
-      RESOURCES.some((r) => (gaveFrom[r] ?? 0) > 0 || (gaveTo[r] ?? 0) > 0) &&
-      RESOURCES.some((r) => (gaveFrom[r] ?? 0) < 0 || (gaveTo[r] ?? 0) < 0)
+      RESOURCES.some((r) => (gaveFrom[r] ?? 0) > 0 || (gavePartner[r] ?? 0) > 0) &&
+      RESOURCES.some((r) => (gaveFrom[r] ?? 0) < 0 || (gavePartner[r] ?? 0) < 0)
     if (traded) {
       push([
         {
           kind: 'text',
-          text: `${name(names, from)} and ${name(names, to)} completed a trade.`,
+          text:
+            partner === null
+              ? `${name(names, from)} completed a trade.`
+              : `${name(names, from)} and ${name(names, partner)} completed a trade.`,
         },
       ])
     } else {
@@ -475,8 +493,16 @@ export function deriveGameLogEvents(
 
   /* --- Trade offer created --- */
   if (!prev.tradeOffer && next.tradeOffer) {
-    const { from, to } = next.tradeOffer
-    if (to === viewerIndex) {
+    const { from, kind } = next.tradeOffer
+    const to = kind === 'direct' ? next.tradeOffer.to : undefined
+    if (kind === 'broadcast') {
+      push([
+        {
+          kind: 'text',
+          text: from === viewerIndex ? 'You broadcast a trade offer.' : `${name(names, from)} broadcast a trade offer.`,
+        },
+      ])
+    } else if (to === viewerIndex) {
       push([
         {
           kind: 'text',
@@ -487,14 +513,14 @@ export function deriveGameLogEvents(
       push([
         {
           kind: 'text',
-          text: `You offered a trade to ${name(names, to)}.`,
+          text: `You offered a trade to ${name(names, to as number)}.`,
         },
       ])
     } else {
       push([
         {
           kind: 'text',
-          text: `${name(names, from)} offered a trade to ${name(names, to)}.`,
+          text: `${name(names, from)} offered a trade to ${name(names, to as number)}.`,
         },
       ])
     }

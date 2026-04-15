@@ -606,6 +606,7 @@ export function applyCommand(
         return { ok: false, error: 'Partner lacks' }
     }
     s.tradeOffer = {
+      kind: 'direct',
       from: playerIndex,
       to: cmd.to,
       give: cmd.give,
@@ -614,33 +615,115 @@ export function applyCommand(
     return { ok: true, value: { state: s } }
   }
 
+  if (cmd.type === 'OFFER_BROADCAST_TRADE') {
+    if (s.phase !== 'MAIN') return { ok: false, error: 'Wrong phase' }
+    const m = mustBeActive()
+    if (!m.ok) return m
+    const giveSum = RESOURCES.reduce((acc, r) => acc + (cmd.give[r] ?? 0), 0)
+    const wantSum = RESOURCES.reduce((acc, r) => acc + (cmd.want[r] ?? 0), 0)
+    if (giveSum < 1 || wantSum < 1)
+      return {
+        ok: false,
+        error: 'Trade must offer and request at least one card',
+      }
+    if (!canPay(s.resources[playerIndex], cmd.give as Record<Resource, number>))
+      return { ok: false, error: 'Cannot offer' }
+    s.tradeOffer = {
+      kind: 'broadcast',
+      from: playerIndex,
+      give: cmd.give,
+      want: cmd.want,
+      accepted: [],
+      rejected: [],
+    }
+    return { ok: true, value: { state: s } }
+  }
+
   if (cmd.type === 'ACCEPT_TRADE') {
     if (s.phase !== 'MAIN') return { ok: false, error: 'Wrong phase' }
     const o = s.tradeOffer
-    if (!o || o.to !== playerIndex) return { ok: false, error: 'No trade' }
+    if (!o) return { ok: false, error: 'No trade' }
+    if (o.kind === 'direct') {
+      if (o.to !== playerIndex) return { ok: false, error: 'No trade' }
+      if (!canPay(s.resources[o.from], o.give as Record<Resource, number>))
+        return { ok: false, error: 'Stale' }
+      if (!canPay(s.resources[o.to], o.want as Record<Resource, number>))
+        return { ok: false, error: 'Stale' }
+      for (const r of ['wood', 'brick', 'sheep', 'wheat', 'ore'] as Resource[]) {
+        s.resources[o.from][r] -= o.give[r] ?? 0
+        s.resources[o.from][r] += o.want[r] ?? 0
+        s.resources[o.to][r] += o.give[r] ?? 0
+        s.resources[o.to][r] -= o.want[r] ?? 0
+      }
+      s.tradeOffer = null
+      checkWinner(s, o.from)
+      return { ok: true, value: { state: s } }
+    }
+
+    // Broadcast: any non-offerer can accept; it does not execute until offerer selects a partner.
+    if (playerIndex === o.from) return { ok: false, error: 'Not partner' }
     if (!canPay(s.resources[o.from], o.give as Record<Resource, number>))
       return { ok: false, error: 'Stale' }
-    if (!canPay(s.resources[o.to], o.want as Record<Resource, number>))
+    if (!canPay(s.resources[playerIndex], o.want as Record<Resource, number>))
       return { ok: false, error: 'Stale' }
-    for (const r of ['wood', 'brick', 'sheep', 'wheat', 'ore'] as Resource[]) {
-      s.resources[o.from][r] -= o.give[r] ?? 0
-      s.resources[o.from][r] += o.want[r] ?? 0
-      s.resources[o.to][r] += o.give[r] ?? 0
-      s.resources[o.to][r] -= o.want[r] ?? 0
-    }
-    s.tradeOffer = null
-    checkWinner(s, o.from)
+    const accepted = (o.accepted ??= [])
+    const rejected = (o.rejected ??= [])
+    if (!accepted.includes(playerIndex)) accepted.push(playerIndex)
+    const rejIdx = rejected.indexOf(playerIndex)
+    if (rejIdx >= 0) rejected.splice(rejIdx, 1)
     return { ok: true, value: { state: s } }
   }
 
   if (cmd.type === 'REJECT_TRADE' || cmd.type === 'CANCEL_TRADE') {
     const o = s.tradeOffer
     if (!o) return { ok: false, error: 'No trade' }
-    if (cmd.type === 'REJECT_TRADE' && playerIndex !== o.to)
+    if (cmd.type === 'REJECT_TRADE' && o.kind === 'direct' && playerIndex !== o.to)
+      return { ok: false, error: 'Not partner' }
+    if (cmd.type === 'REJECT_TRADE' && o.kind === 'broadcast' && playerIndex === o.from)
       return { ok: false, error: 'Not partner' }
     if (cmd.type === 'CANCEL_TRADE' && playerIndex !== o.from)
       return { ok: false, error: 'Not offerer' }
+    if (cmd.type === 'CANCEL_TRADE') {
+      s.tradeOffer = null
+      return { ok: true, value: { state: s } }
+    }
+
+    // REJECT_TRADE
+    if (o.kind === 'direct') {
+      s.tradeOffer = null
+      return { ok: true, value: { state: s } }
+    }
+    const accepted = (o.accepted ??= [])
+    const rejected = (o.rejected ??= [])
+    const accIdx = accepted.indexOf(playerIndex)
+    if (accIdx >= 0) accepted.splice(accIdx, 1)
+    if (!rejected.includes(playerIndex)) rejected.push(playerIndex)
+    return { ok: true, value: { state: s } }
+  }
+
+  if (cmd.type === 'COMPLETE_TRADE_WITH') {
+    if (s.phase !== 'MAIN') return { ok: false, error: 'Wrong phase' }
+    const m = mustBeActive()
+    if (!m.ok) return m
+    const o = s.tradeOffer
+    if (!o || o.kind !== 'broadcast') return { ok: false, error: 'No trade' }
+    if (playerIndex !== o.from) return { ok: false, error: 'Not offerer' }
+    const partner = cmd.partner
+    if (partner < 0 || partner >= s.playerCount || partner === o.from)
+      return { ok: false, error: 'Bad trade target' }
+    if (!(o.accepted ?? []).includes(partner)) return { ok: false, error: 'No trade' }
+    if (!canPay(s.resources[o.from], o.give as Record<Resource, number>))
+      return { ok: false, error: 'Stale' }
+    if (!canPay(s.resources[partner], o.want as Record<Resource, number>))
+      return { ok: false, error: 'Stale' }
+    for (const r of ['wood', 'brick', 'sheep', 'wheat', 'ore'] as Resource[]) {
+      s.resources[o.from][r] -= o.give[r] ?? 0
+      s.resources[o.from][r] += o.want[r] ?? 0
+      s.resources[partner][r] += o.give[r] ?? 0
+      s.resources[partner][r] -= o.want[r] ?? 0
+    }
     s.tradeOffer = null
+    checkWinner(s, o.from)
     return { ok: true, value: { state: s } }
   }
 

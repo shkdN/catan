@@ -31,9 +31,11 @@ export type GameCommand =
   | { type: "PLAY_ROAD_BUILDING"; handIndex: number }
   | { type: "MARITIME_TRADE"; give: Resource; giveAmount: number; take: Resource; takeAmount: number }
   | { type: "OFFER_TRADE"; to: number; give: Partial<Record<Resource, number>>; want: Partial<Record<Resource, number>> }
+  | { type: "OFFER_BROADCAST_TRADE"; give: Partial<Record<Resource, number>>; want: Partial<Record<Resource, number>> }
   | { type: "ACCEPT_TRADE" }
   | { type: "REJECT_TRADE" }
-  | { type: "CANCEL_TRADE" };
+  | { type: "CANCEL_TRADE" }
+  | { type: "COMPLETE_TRADE_WITH"; partner: number };
 
 export type WireErrorCode =
   | "NOT_YOUR_TURN"

@@ -82,7 +82,7 @@ export default function PlayApp() {
   const [actionMode, setActionMode] = useState<"road" | "settlement" | "city" | null>(null);
   const [discardDraft, setDiscardDraft] = useState<Record<string, number>>({});
   const [monoPick, setMonoPick] = useState<Resource>("wood");
-  const [tradeTo, setTradeTo] = useState(1);
+  const [tradeTo, setTradeTo] = useState<number>(-1);
   const [tradeGive, setTradeGive] = useState(emptyResourceBag);
   const [tradeWant, setTradeWant] = useState(emptyResourceBag);
   const [yop, setYop] = useState<[Resource, Resource]>(["wheat", "wheat"]);
@@ -266,7 +266,7 @@ export default function PlayApp() {
   useEffect(() => {
     if (playerIndex === null || !game) return;
     const others = Array.from({ length: game.playerCount }, (_, p) => p).filter((p) => p !== playerIndex);
-    if (others.length > 0 && !others.includes(tradeTo)) setTradeTo(others[0]!);
+    if (tradeTo !== -1 && others.length > 0 && !others.includes(tradeTo)) setTradeTo(others[0]!);
   }, [game, playerIndex, tradeTo]);
 
   useEffect(() => {
@@ -533,6 +533,43 @@ export default function PlayApp() {
       if (stealToasts.length > 0) {
         const line = stealToasts[stealToasts.length - 1]!;
         showMapToastRef.current(logEntryToPlainText(line), "steal");
+      }
+
+      // Toast only when a trade actually completes (cards switch hands).
+      if (prev.tradeOffer && !game.tradeOffer) {
+        const from = prev.tradeOffer.from;
+        const isDirect = prev.tradeOffer.kind === "direct";
+        const partner = (() => {
+          if (isDirect) return prev.tradeOffer.to ?? null;
+          for (let i = 0; i < prev.playerCount; i++) {
+            if (i === from) continue;
+            const before = prev.resources[i]!;
+            const after = game.resources[i]!;
+            const changed = ["wood", "brick", "sheep", "wheat", "ore"].some((r) => (before as any)[r] !== (after as any)[r]);
+            if (changed) return i;
+          }
+          return null;
+        })();
+        if (partner !== null) {
+          const viewerInvolved = from === playerIndex || partner === playerIndex;
+          const fromName = namesForRoster[from] ?? `Player ${from}`;
+          const partnerName = namesForRoster[partner] ?? `Player ${partner}`;
+          const beforeFrom = prev.resources[from]!;
+          const afterFrom = game.resources[from]!;
+          const beforeP = prev.resources[partner]!;
+          const afterP = game.resources[partner]!;
+          const anySwitch =
+            ["wood", "brick", "sheep", "wheat", "ore"].some((r) => (beforeFrom as any)[r] !== (afterFrom as any)[r]) &&
+            ["wood", "brick", "sheep", "wheat", "ore"].some((r) => (beforeP as any)[r] !== (afterP as any)[r]);
+          if (anySwitch) {
+            if (viewerInvolved) {
+              const other = playerIndex === from ? partnerName : fromName;
+              showMapToastRef.current(`You traded with ${other}.`, "info");
+            } else {
+              showMapToastRef.current(`${fromName} traded with ${partnerName}.`, "info");
+            }
+          }
+        }
       }
     }
     prevGameRef.current = game;

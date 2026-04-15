@@ -10,10 +10,15 @@ export type DevHandCard = {
 };
 
 export type TradeOffer = {
+  kind: "direct" | "broadcast";
   from: number;
-  to: number;
+  /** Only set for direct trades. */
+  to?: number;
   give: Partial<Record<Resource, number>>;
   want: Partial<Record<Resource, number>>;
+  /** Broadcast only: players who have accepted/rejected so far. */
+  accepted?: number[];
+  rejected?: number[];
 };
 
 export type GamePhase =

@@ -308,6 +308,15 @@ export default function Board({
           >
             <feGaussianBlur stdDeviation="4" />
           </filter>
+          <filter
+            id="tileEdgeFade"
+            x="-20%"
+            y="-20%"
+            width="140%"
+            height="140%"
+          >
+            <feGaussianBlur stdDeviation="3.5" />
+          </filter>
         </defs>
 
         {/* Beach halo — three concentric rings behind each hex. Only the
@@ -362,6 +371,19 @@ export default function Board({
                   width={img.width}
                   height={img.height}
                   preserveAspectRatio="xMidYMid slice"
+                  pointerEvents="none"
+                />
+                {/* Soft dirt-colored fringe stamped along the tile's inner
+                    perimeter, so the tile edge blends into the dirt ring
+                    underneath instead of ending on a hard polygon line. */}
+                <polygon
+                  points={hexPolygon(h, HEX_SIZE - 4)}
+                  fill="none"
+                  stroke="#8a6536"
+                  strokeWidth={7}
+                  strokeLinejoin="round"
+                  filter="url(#tileEdgeFade)"
+                  opacity={0.45}
                   pointerEvents="none"
                 />
               </g>

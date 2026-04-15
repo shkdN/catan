@@ -2038,6 +2038,66 @@ code {
   font-size: 0.72rem;
 }
 
+.map-trade-btn--compact {
+  padding: 0.32rem 0.48rem;
+  font-size: 0.74rem;
+}
+
+.map-trade-responses {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0.15rem 0 0.35rem;
+  max-width: 12.5rem;
+}
+
+.map-trade-response-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 0.5rem;
+  align-items: center;
+  padding: 0.25rem 0.35rem;
+  border-radius: 10px;
+  border: 1px solid rgba(8, 24, 48, 0.1);
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.map-trade-response-name {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #102a43;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-trade-response-status {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  justify-self: end;
+  color: var(--text-muted);
+}
+
+.map-trade-response-status--accepted {
+  color: #1b5e20;
+}
+
+.map-trade-response-status--rejected {
+  color: #b71c1c;
+}
+
+.map-trade-response-status--pending {
+  color: #455a64;
+}
+
+.map-trade-response-row .map-trade-btn {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
 @media (max-width: 520px) {
   .map-trade-card {
     flex-direction: column;

@@ -7,6 +7,7 @@ import { bagTotal, emptyResourceBag, toPartialOffer } from "../tradeDraft";
 import type { GameDockSharedProps } from "../gameDockProps";
 import { ResourcePile } from "./ResourcePile";
 import { ResourceStepper } from "./ResourceStepper";
+import { Select } from "./Select";
 
 type Props = GameDockSharedProps;
 
@@ -43,7 +44,8 @@ export function GameDockSidebar({
   }, [harbor]);
 
   const myRes = game.resources[playerIndex]!;
-  const partnerTotal = totalCards(game.resources[tradeTo] ?? emptyResourceBag());
+  const broadcastTrade = tradeTo === -1;
+  const partnerTotal = broadcastTrade ? 0 : totalCards(game.resources[tradeTo] ?? emptyResourceBag());
   const maxGive = useMemo(() => ({ ...myRes }), [myRes]);
   /** Opponents' hands are hidden; server still validates trades. */
   const maxWant = useMemo(
@@ -230,11 +232,8 @@ export function GameDockSidebar({
             <div className="trade-domestic">
               <label className="field">
                 <span>Partner</span>
-                <select
-                  value={tradeTo}
-                  disabled={!canUseTradeDev}
-                  onChange={(e) => setTradeTo(Number(e.target.value))}
-                >
+                <Select value={tradeTo} disabled={!canUseTradeDev} onChange={(e) => setTradeTo(Number(e.target.value))}>
+                  <option value={-1}>Everyone (broadcast)</option>
                   {Array.from({ length: game.playerCount }, (_, p) => p)
                     .filter((p) => p !== playerIndex)
                     .map((p) => (
@@ -242,10 +241,16 @@ export function GameDockSidebar({
                         {playerNames[p] ?? `Player ${p}`}
                       </option>
                     ))}
-                </select>
+                </Select>
               </label>
               <p className="partner-hand-hint card-muted">
-                They hold <strong>{partnerTotal}</strong> resource cards (exact mix hidden).
+              {broadcastTrade ? (
+                <>Offer will be shown to everyone.</>
+              ) : (
+                <>
+                  They hold <strong>{partnerTotal}</strong> resource cards (exact mix hidden).
+                </>
+              )}
               </p>
               <div className="trade-preview-bar">
                 <div className="trade-preview-side">
@@ -293,17 +298,25 @@ export function GameDockSidebar({
                       : "Send this offer to the selected player"
                 }
                 onClick={() => {
-                  send({
-                    type: "OFFER_TRADE",
-                    to: tradeTo,
-                    give: toPartialOffer(tradeGive),
-                    want: toPartialOffer(tradeWant),
-                  });
+                  if (tradeTo === -1) {
+                    send({
+                      type: "OFFER_BROADCAST_TRADE",
+                      give: toPartialOffer(tradeGive),
+                      want: toPartialOffer(tradeWant),
+                    });
+                  } else {
+                    send({
+                      type: "OFFER_TRADE",
+                      to: tradeTo,
+                      give: toPartialOffer(tradeGive),
+                      want: toPartialOffer(tradeWant),
+                    });
+                  }
                   setTradeGive(emptyResourceBag());
                   setTradeWant(emptyResourceBag());
                 }}
               >
-                Propose trade
+                {broadcastTrade ? "Broadcast trade" : "Propose trade"}
               </button>
             </div>
           </div>

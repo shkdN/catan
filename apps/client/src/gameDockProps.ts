@@ -16,6 +16,7 @@ export type GameDockSharedProps = {
   setMonoPick: (r: Resource) => void;
   yop: [Resource, Resource];
   setYop: Dispatch<SetStateAction<[Resource, Resource]>>;
+  /** -1 means "Everyone" (broadcast trade). */
   tradeTo: number;
   setTradeTo: (n: number) => void;
   tradeGive: Record<Resource, number>;

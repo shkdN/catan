@@ -2,6 +2,7 @@ import { useCallback, useId, useMemo, useState } from "react";
 import type { PublicRoomSummary } from "@catan/shared";
 import { ToggleSwitch } from "./ToggleSwitch";
 import { generateRandomName } from "../randomName";
+import { Select } from "./Select";
 
 function LobbyPlayerRoster({
   lobbyPlayerNames,
@@ -122,11 +123,11 @@ function HostLobbyControls({
         <div className="lobby-start-row">
           <label className="field">
             <span>Players</span>
-            <select value={startCount} onChange={(e) => setStartCount(Number(e.target.value) as 2 | 3 | 4)}>
+            <Select value={startCount} onChange={(e) => setStartCount(Number(e.target.value) as 2 | 3 | 4)}>
               <option value={2}>2 players</option>
               <option value={3}>3 players</option>
               <option value={4}>4 players</option>
-            </select>
+            </Select>
           </label>
           <div className="switch-field switch-field--inline lobby-start-switch">
             <ToggleSwitch
