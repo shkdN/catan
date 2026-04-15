@@ -24,6 +24,8 @@ type Room = {
   isPublic: boolean;
   /** Host lobby setting; caps joins and must match START_GAME playerCount. */
   expectedPlayerCount: 2 | 3 | 4;
+  /** Host lobby setting; must match START_GAME victoryPointsToWin (sanitized). */
+  victoryPointsToWin: number;
 };
 
 const rooms = new Map<string, Room>();
@@ -98,6 +100,7 @@ function broadcastRoom(room: Room, io: Server): void {
     playerNames,
     roomPublic: room.isPublic,
     roomExpectedPlayers: room.game ? undefined : room.expectedPlayerCount,
+    roomVictoryPointsToWin: room.game ? undefined : room.victoryPointsToWin,
   };
   for (const p of room.players) {
     for (const sid of p.socketIds) io.to(sid).emit("msg", msg);
@@ -137,6 +140,7 @@ io.on("connection", (socket) => {
         version: 0,
         isPublic: Boolean(raw.isPublic),
         expectedPlayerCount: 4,
+        victoryPointsToWin: 10,
       };
       rooms.set(code, room);
       socketPlayer.set(socket.id, { roomCode: code, secret: hostSecret });
@@ -333,6 +337,37 @@ io.on("connection", (socket) => {
       return;
     }
 
+    if (raw.type === "SET_ROOM_VICTORY_POINTS_TO_WIN") {
+      const sp = socketPlayer.get(socket.id);
+      if (!sp) {
+        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        return;
+      }
+      const room = rooms.get(sp.roomCode);
+      if (!room) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "That room no longer exists.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      if (sp.secret !== room.hostSecret) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        return;
+      }
+      if (room.game) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        return;
+      }
+      const n = raw.victoryPointsToWin;
+      if (typeof n !== "number" || !Number.isFinite(n)) return;
+      const nn = Math.max(3, Math.min(50, Math.round(n)));
+      room.victoryPointsToWin = nn;
+      broadcastRoom(room, io);
+      return;
+    }
+
     if (raw.type === "KICK_PLAYER") {
       const sp = socketPlayer.get(socket.id);
       if (!sp) {
@@ -423,10 +458,23 @@ io.on("connection", (socket) => {
           } satisfies WireServerMessage);
           return;
         }
+        const requestedVp =
+          typeof c.victoryPointsToWin === "number" && Number.isFinite(c.victoryPointsToWin)
+            ? Math.max(3, Math.min(50, Math.round(c.victoryPointsToWin)))
+            : room.victoryPointsToWin;
+        if (requestedVp !== room.victoryPointsToWin) {
+          socket.emit("msg", {
+            type: "ERROR",
+            code: "INVALID_COMMAND",
+            message: `Host has set this match to ${room.victoryPointsToWin} victory points`,
+          } satisfies WireServerMessage);
+          return;
+        }
         room.game = createGameState(
           c.playerCount,
           c.boardSeed ?? Date.now() % 1_000_000_000,
           c.beginnerMap ?? false,
+          room.victoryPointsToWin,
         );
         room.version = 1;
         broadcastRoom(room, io);

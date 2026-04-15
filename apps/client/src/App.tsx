@@ -72,6 +72,7 @@ export default function PlayApp() {
   const [game, setGame] = useState<GameState | null>(null);
   const [version, setVersion] = useState(0);
   const [startCount, setStartCount] = useState<2 | 3 | 4>(4);
+  const [victoryPointsToWin, setVictoryPointsToWin] = useState<number>(10);
   const [beginnerMap, setBeginnerMap] = useState(false);
   const [roomPublic, setRoomPublic] = useState(false);
   const [createAsPublic, setCreateAsPublic] = useState(false);
@@ -221,6 +222,16 @@ export default function PlayApp() {
       setStartCount(v);
       if (socket && roomCode && playerIndex === 0 && !game) {
         socket.emit("msg", { type: "SET_ROOM_EXPECTED_PLAYERS", expectedPlayerCount: v });
+      }
+    },
+    [socket, roomCode, playerIndex, game],
+  );
+
+  const handleVictoryPointsToWinChange = useCallback(
+    (v: number) => {
+      setVictoryPointsToWin(v);
+      if (socket && roomCode && playerIndex === 0 && !game) {
+        socket.emit("msg", { type: "SET_ROOM_VICTORY_POINTS_TO_WIN", victoryPointsToWin: v });
       }
     },
     [socket, roomCode, playerIndex, game],
@@ -378,6 +389,9 @@ export default function PlayApp() {
         if (typeof m.roomPublic === "boolean") setRoomPublic(m.roomPublic);
         if (m.roomExpectedPlayers === 2 || m.roomExpectedPlayers === 3 || m.roomExpectedPlayers === 4) {
           setStartCount(m.roomExpectedPlayers);
+        }
+        if (typeof m.roomVictoryPointsToWin === "number" && Number.isFinite(m.roomVictoryPointsToWin)) {
+          setVictoryPointsToWin(m.roomVictoryPointsToWin);
         }
         if (m.state) setGame(gameStateFromJson(m.state as SerializedGameState));
         else setGame(null);
@@ -793,10 +807,18 @@ export default function PlayApp() {
               onLeave={leaveRoom}
               startCount={startCount}
               setStartCount={handleStartCountChange}
+              victoryPointsToWin={victoryPointsToWin}
+              setVictoryPointsToWin={handleVictoryPointsToWinChange}
               beginnerMap={beginnerMap}
               setBeginnerMap={setBeginnerMap}
               onStartGame={() =>
-                send({ type: "START_GAME", playerCount: startCount, beginnerMap, boardSeed: Date.now() })
+                send({
+                  type: "START_GAME",
+                  playerCount: startCount,
+                  beginnerMap,
+                  boardSeed: Date.now(),
+                  victoryPointsToWin,
+                })
               }
               lobbyPlayerNames={playerNames}
               viewerPlayerIndex={playerIndex}
@@ -830,10 +852,18 @@ export default function PlayApp() {
               onLeave={leaveRoom}
               startCount={startCount}
               setStartCount={handleStartCountChange}
+              victoryPointsToWin={victoryPointsToWin}
+              setVictoryPointsToWin={handleVictoryPointsToWinChange}
               beginnerMap={beginnerMap}
               setBeginnerMap={setBeginnerMap}
               onStartGame={() =>
-                send({ type: "START_GAME", playerCount: startCount, beginnerMap, boardSeed: Date.now() })
+                send({
+                  type: "START_GAME",
+                  playerCount: startCount,
+                  beginnerMap,
+                  boardSeed: Date.now(),
+                  victoryPointsToWin,
+                })
               }
               roomCardOnly
               lobbyPlayerNames={playerNames}

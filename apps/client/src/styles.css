@@ -353,6 +353,11 @@ a {
   align-items: flex-end;
 }
 
+.lobby-vp-input {
+  width: 5.5rem;
+  min-width: 0;
+}
+
 .lobby-start-switch {
   flex: 1 1 10rem;
   min-width: 0;

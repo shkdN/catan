@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, type ChangeEvent } from "react";
 import type { PublicRoomSummary } from "@catan/shared";
 import { ToggleSwitch } from "./ToggleSwitch";
 import { generateRandomName } from "../randomName";
@@ -87,10 +87,19 @@ type HostControlsProps = {
   onSetRoomPublic: (isPublic: boolean) => void;
   startCount: 2 | 3 | 4;
   setStartCount: (v: 2 | 3 | 4) => void;
+  victoryPointsToWin: number;
+  setVictoryPointsToWin: (v: number) => void;
   beginnerMap: boolean;
   setBeginnerMap: (v: boolean) => void;
   onStartGame: () => void;
 };
+
+const VP_MIN = 3;
+const VP_MAX = 50;
+
+function clampVictoryPoints(n: number): number {
+  return Math.max(VP_MIN, Math.min(VP_MAX, Math.round(n)));
+}
 
 function HostLobbyControls({
   idPrefix,
@@ -98,10 +107,37 @@ function HostLobbyControls({
   onSetRoomPublic,
   startCount,
   setStartCount,
+  victoryPointsToWin,
+  setVictoryPointsToWin,
   beginnerMap,
   setBeginnerMap,
   onStartGame,
 }: HostControlsProps) {
+  const [vpDraft, setVpDraft] = useState(() => String(victoryPointsToWin));
+
+  useEffect(() => {
+    setVpDraft(String(victoryPointsToWin));
+  }, [victoryPointsToWin]);
+
+  const commitVpFromDraft = useCallback(() => {
+    const parsed = parseInt(vpDraft.trim(), 10);
+    const c = Number.isFinite(parsed) ? clampVictoryPoints(parsed) : victoryPointsToWin;
+    setVpDraft(String(c));
+    setVictoryPointsToWin(c);
+  }, [vpDraft, victoryPointsToWin, setVictoryPointsToWin]);
+
+  const onVpInputChange = useCallback(
+    (e: ChangeEvent<HTMLInputElement>) => {
+      const v = e.target.value;
+      setVpDraft(v);
+      const parsed = parseInt(v, 10);
+      if (!Number.isFinite(parsed)) return;
+      const c = clampVictoryPoints(parsed);
+      if (v === String(c)) setVictoryPointsToWin(c);
+    },
+    [setVictoryPointsToWin],
+  );
+
   return (
     <div className="lobby-host-settings">
       <div className="lobby-host-section">
@@ -128,6 +164,22 @@ function HostLobbyControls({
               <option value={3}>3 players</option>
               <option value={4}>4 players</option>
             </Select>
+          </label>
+          <label className="field">
+            <span>Victory points to win</span>
+            <input
+              id={`${idPrefix}-vp-to-win`}
+              type="number"
+              inputMode="numeric"
+              min={VP_MIN}
+              max={VP_MAX}
+              step={1}
+              className="lobby-vp-input"
+              value={vpDraft}
+              onChange={onVpInputChange}
+              onBlur={commitVpFromDraft}
+              aria-label="Victory points required to win"
+            />
           </label>
           <div className="switch-field switch-field--inline lobby-start-switch">
             <ToggleSwitch
@@ -167,6 +219,8 @@ type Props = {
   onLeave: () => void;
   startCount: 2 | 3 | 4;
   setStartCount: (v: 2 | 3 | 4) => void;
+  victoryPointsToWin: number;
+  setVictoryPointsToWin: (v: number) => void;
   beginnerMap: boolean;
   setBeginnerMap: (v: boolean) => void;
   onStartGame: () => void;
@@ -185,6 +239,8 @@ function InRoomLobbyCard({
   onLeave,
   startCount,
   setStartCount,
+  victoryPointsToWin,
+  setVictoryPointsToWin,
   beginnerMap,
   setBeginnerMap,
   onStartGame,
@@ -200,6 +256,8 @@ function InRoomLobbyCard({
   | "onLeave"
   | "startCount"
   | "setStartCount"
+  | "victoryPointsToWin"
+  | "setVictoryPointsToWin"
   | "beginnerMap"
   | "setBeginnerMap"
   | "onStartGame"
@@ -232,6 +290,8 @@ function InRoomLobbyCard({
             onSetRoomPublic={onSetRoomPublic}
             startCount={startCount}
             setStartCount={setStartCount}
+            victoryPointsToWin={victoryPointsToWin}
+            setVictoryPointsToWin={setVictoryPointsToWin}
             beginnerMap={beginnerMap}
             setBeginnerMap={setBeginnerMap}
             onStartGame={onStartGame}
@@ -260,6 +320,8 @@ function LobbyHomePanel({
   onLeave,
   startCount,
   setStartCount,
+  victoryPointsToWin,
+  setVictoryPointsToWin,
   beginnerMap,
   setBeginnerMap,
   onStartGame,
@@ -349,6 +411,8 @@ function LobbyHomePanel({
               onSetRoomPublic={onSetRoomPublic}
               startCount={startCount}
               setStartCount={setStartCount}
+              victoryPointsToWin={victoryPointsToWin}
+              setVictoryPointsToWin={setVictoryPointsToWin}
               beginnerMap={beginnerMap}
               setBeginnerMap={setBeginnerMap}
               onStartGame={onStartGame}
@@ -410,6 +474,8 @@ export function LobbyView({ roomCardOnly = false, ...rest }: Props) {
         onLeave={rest.onLeave}
         startCount={rest.startCount}
         setStartCount={rest.setStartCount}
+        victoryPointsToWin={rest.victoryPointsToWin}
+        setVictoryPointsToWin={rest.setVictoryPointsToWin}
         beginnerMap={rest.beginnerMap}
         setBeginnerMap={rest.setBeginnerMap}
         onStartGame={rest.onStartGame}

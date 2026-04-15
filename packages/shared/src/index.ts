@@ -12,7 +12,14 @@ export type DevCardKind =
 export const RESOURCES: Resource[] = ["wood", "brick", "sheep", "wheat", "ore"];
 
 export type GameCommand =
-  | { type: "START_GAME"; playerCount: 2 | 3 | 4; boardSeed?: number; beginnerMap?: boolean }
+  | {
+      type: "START_GAME";
+      playerCount: 2 | 3 | 4;
+      boardSeed?: number;
+      beginnerMap?: boolean;
+      /** Host lobby setting; defaults to 10 when omitted. */
+      victoryPointsToWin?: number;
+    }
   | { type: "PLACE_SETUP_SETTLEMENT"; vertexId: number }
   | { type: "PLACE_SETUP_ROAD"; edgeId: number }
   | { type: "PLAY_DEV_BEFORE_ROLL"; handIndex: number }
@@ -65,6 +72,8 @@ export type WireServerMessage =
       roomPublic?: boolean;
       /** Lobby only: host’s “Players” setting for START_GAME (2–4). */
       roomExpectedPlayers?: 2 | 3 | 4;
+      /** Lobby only: host’s “Victory points to win” setting for START_GAME. */
+      roomVictoryPointsToWin?: number;
     }
   | { type: "JOINED"; roomCode: string; playerSecret: string; playerIndex: number }
   | {
@@ -88,5 +97,6 @@ export type WireClientMessage =
   | { type: "LIST_PUBLIC_ROOMS" }
   | { type: "SET_ROOM_PUBLIC"; isPublic: boolean }
   | { type: "SET_ROOM_EXPECTED_PLAYERS"; expectedPlayerCount: 2 | 3 | 4 }
+  | { type: "SET_ROOM_VICTORY_POINTS_TO_WIN"; victoryPointsToWin: number }
   | { type: "KICK_PLAYER"; playerIndex: number }
   | { type: "COMMAND"; command: GameCommand };

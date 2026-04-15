@@ -39,6 +39,8 @@ export type GameState = {
   version: number;
   graph: BoardGraph;
   playerCount: 2 | 3 | 4;
+  /** Victory points required to end the game. */
+  victoryPointsToWin: number;
   /** RNG stream for steals etc. */
   rngState: number;
   turnNumber: number;

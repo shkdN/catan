@@ -50,7 +50,7 @@ function recomputeAwards(s: GameState): void {
 
 function checkWinner(s: GameState, player: number): void {
   if (s.phase === 'ENDED') return
-  if (totalVp(s, player) >= 10) {
+  if (totalVp(s, player) >= s.victoryPointsToWin) {
     s.winner = player
     s.phase = 'ENDED'
   }

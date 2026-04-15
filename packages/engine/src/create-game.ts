@@ -20,6 +20,7 @@ export function createGameState(
   playerCount: 2 | 3 | 4,
   seed: number,
   beginnerMap: boolean,
+  victoryPointsToWin: number = 10,
 ): GameState {
   const rng = createRng(seed);
   const harborResourceRng = createRng((seed ^ 0x85ebca6b) >>> 0);
@@ -44,6 +45,7 @@ export function createGameState(
     version: 1,
     graph,
     playerCount,
+    victoryPointsToWin,
     rngState: (seed ^ 0x9e3779b9) >>> 0,
     turnNumber: 1,
     activePlayer: 0,
