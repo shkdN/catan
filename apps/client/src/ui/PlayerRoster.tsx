@@ -42,6 +42,8 @@ export function PlayerRoster({
         const name = playerNames[p] ?? `Player ${p}`
         const isSelf = p === viewerIndex
         const isTurn = game.activePlayer === p
+        const hasLongestRoad = game.longestRoadPlayer === p
+        const hasLargestArmy = game.largestArmyPlayer === p
         const hand = totalCards(game.resources[p])
         const devCount = game.devHands[p]?.length ?? 0
         const roadLen = longestRoadLength(
@@ -83,7 +85,35 @@ export function PlayerRoster({
               <div className="player-roster-main">
                 <div className="player-roster-top">
                   <span className="player-roster-name">{name}</span>
-                  {isSelf && <span className="player-roster-you">You</span>}
+                  <span className="player-roster-top-right">
+                    {(hasLongestRoad || hasLargestArmy) && (
+                      <span className="player-roster-awards">
+                        {hasLongestRoad && (
+                          <img
+                            className="player-roster-award"
+                            src={SPRITES.road}
+                            width={22}
+                            height={22}
+                            alt=""
+                            aria-hidden
+                            title="Longest Road"
+                          />
+                        )}
+                        {hasLargestArmy && (
+                          <img
+                            className="player-roster-award"
+                            src={SPRITES.knight}
+                            width={22}
+                            height={22}
+                            alt=""
+                            aria-hidden
+                            title="Largest Army"
+                          />
+                        )}
+                      </span>
+                    )}
+                    {isSelf && <span className="player-roster-you">You</span>}
+                  </span>
                 </div>
                 <div className="player-roster-stats">
                   <span

@@ -565,5 +565,66 @@ export function deriveGameLogEvents(
     }
   }
 
+  /* --- Awards (Longest Road / Largest Army) --- */
+  const awardTone = (prevHolder: number | null, nextHolder: number | null): LogEntry['tone'] => {
+    if (nextHolder === viewerIndex) return 'you-gain'
+    if (prevHolder === viewerIndex) return 'you-lose'
+    return 'info'
+  }
+
+  if (prev.longestRoadPlayer !== next.longestRoadPlayer) {
+    const from = prev.longestRoadPlayer
+    const to = next.longestRoadPlayer
+    if (to === null) {
+      push(
+        [{ kind: 'text', text: 'Longest Road is now unclaimed.' }],
+        awardTone(from, to),
+        true,
+      )
+    } else if (from === null) {
+      push(
+        [{ kind: 'text', text: `${name(names, to)} claimed Longest Road.` }],
+        awardTone(from, to),
+        true,
+      )
+    } else {
+      push(
+        [
+          { kind: 'text', text: `${name(names, to)} took Longest Road from ` },
+          { kind: 'text', text: `${name(names, from)}.` },
+        ],
+        awardTone(from, to),
+        true,
+      )
+    }
+  }
+
+  if (prev.largestArmyPlayer !== next.largestArmyPlayer) {
+    const from = prev.largestArmyPlayer
+    const to = next.largestArmyPlayer
+    if (to === null) {
+      push(
+        [{ kind: 'text', text: 'Largest Army is now unclaimed.' }],
+        awardTone(from, to),
+        true,
+      )
+    } else if (from === null) {
+      push(
+        [{ kind: 'text', text: `${name(names, to)} claimed Largest Army.` }],
+        awardTone(from, to),
+        true,
+      )
+    } else {
+      push(
+        [
+          { kind: 'text', text: `${name(names, to)} took Largest Army from ` },
+          { kind: 'text', text: `${name(names, from)}.` },
+        ],
+        awardTone(from, to),
+        true,
+      )
+    }
+  }
+
   return out
 }
