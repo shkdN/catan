@@ -1,37 +1,59 @@
-import type { GameState } from "@catan/engine";
-import { longestRoadLength, totalCards, totalVp, visibleVp } from "@catan/engine";
-import { Gavel, Hammer, Hand, Shield, Trophy, User, Users } from "lucide-react";
+import type { GameState } from '@catan/engine'
+import {
+  longestRoadLength,
+  totalCards,
+  totalVp,
+  visibleVp,
+} from '@catan/engine'
+import { Hand, Trophy, User, Users } from 'lucide-react'
+import { SPRITES } from './spriteAssets'
 
-const PLAYER_ACCENT = ["#e53935", "#1e88e5", "#fdd835", "#43a047"];
+const PLAYER_ACCENT = ['#e53935', '#1e88e5', '#fdd835', '#43a047']
 
 type Props = {
-  game: GameState;
-  viewerIndex: number;
-  playerNames: string[];
+  game: GameState
+  viewerIndex: number
+  playerNames: string[]
   /** Hide your own card (e.g. right sidebar opponents only). */
-  excludeSelf?: boolean;
-  orientation?: "row" | "column";
-};
+  excludeSelf?: boolean
+  orientation?: 'row' | 'column'
+}
 
-export function PlayerRoster({ game, viewerIndex, playerNames, excludeSelf, orientation = "row" }: Props) {
-  const players = Array.from({ length: game.playerCount }, (_, p) => p).filter((p) => !(excludeSelf && p === viewerIndex));
+export function PlayerRoster({
+  game,
+  viewerIndex,
+  playerNames,
+  excludeSelf,
+  orientation = 'row',
+}: Props) {
+  const players = Array.from({ length: game.playerCount }, (_, p) => p).filter(
+    (p) => !(excludeSelf && p === viewerIndex),
+  )
 
   return (
-    <div className={`player-roster${orientation === "column" ? " player-roster--column" : ""}`}>
+    <div
+      className={`player-roster${orientation === 'column' ? ' player-roster--column' : ''}`}
+    >
       {players.map((p) => {
-        const name = playerNames[p] ?? `Player ${p}`;
-        const isSelf = p === viewerIndex;
-        const isTurn = game.activePlayer === p;
-        const hand = totalCards(game.resources[p]);
-        const devCount = game.devHands[p]?.length ?? 0;
-        const roadLen = longestRoadLength(game.graph, p, game.roads, game.settlements, game.cities);
-        const knights = game.playedKnights[p] ?? 0;
-        const vpShown = isSelf ? totalVp(game, p) : visibleVp(game, p);
-        const accent = PLAYER_ACCENT[p % PLAYER_ACCENT.length]!;
+        const name = playerNames[p] ?? `Player ${p}`
+        const isSelf = p === viewerIndex
+        const isTurn = game.activePlayer === p
+        const hand = totalCards(game.resources[p])
+        const devCount = game.devHands[p]?.length ?? 0
+        const roadLen = longestRoadLength(
+          game.graph,
+          p,
+          game.roads,
+          game.settlements,
+          game.cities,
+        )
+        const knights = game.playedKnights[p] ?? 0
+        const vpShown = isSelf ? totalVp(game, p) : visibleVp(game, p)
+        const accent = PLAYER_ACCENT[p % PLAYER_ACCENT.length]!
         return (
           <div
             key={p}
-            className={`player-roster-card${isTurn ? " is-turn" : ""}${isSelf ? " is-self" : ""}`}
+            className={`player-roster-card${isTurn ? ' is-turn' : ''}${isSelf ? ' is-self' : ''}`}
             style={{ borderLeftColor: accent }}
           >
             <div className="player-roster-row">
@@ -39,10 +61,17 @@ export function PlayerRoster({ game, viewerIndex, playerNames, excludeSelf, orie
                 className="player-roster-avatar"
                 style={{ borderColor: accent }}
                 aria-hidden
-                title={isSelf ? "You" : "Player"}
+                title={isSelf ? 'You' : 'Player'}
               >
-                {isSelf ? <User size={22} strokeWidth={2.2} /> : <Users size={22} strokeWidth={2.2} />}
-                <span className="player-roster-vp-badge" title={isSelf ? "Your victory points" : "Victory points"}>
+                {isSelf ? (
+                  <User size={22} strokeWidth={2.2} />
+                ) : (
+                  <Users size={22} strokeWidth={2.2} />
+                )}
+                <span
+                  className="player-roster-vp-badge"
+                  title={isSelf ? 'Your victory points' : 'Victory points'}
+                >
                   <Trophy size={13} aria-hidden />
                   {vpShown}
                 </span>
@@ -53,28 +82,40 @@ export function PlayerRoster({ game, viewerIndex, playerNames, excludeSelf, orie
                   {isSelf && <span className="player-roster-you">You</span>}
                 </div>
                 <div className="player-roster-stats">
-                  <span className="player-roster-stat" title="Resource cards held">
+                  <span
+                    className="player-roster-stat"
+                    title="Resource cards held"
+                  >
                     <Hand size={14} aria-hidden />
                     {hand}
                   </span>
-                  <span className="player-roster-stat" title="Development cards held (hidden until played)">
-                    <Hammer size={14} aria-hidden />
+                  <span
+                    className="player-roster-stat"
+                    title="Development cards held (hidden until played)"
+                  >
+                    <img src={SPRITES.developmentCard} width={14} height={14} alt="" aria-hidden />
                     {devCount}
                   </span>
-                  <span className="player-roster-stat" title="Longest road length">
-                    <Gavel size={14} aria-hidden />
+                  <span
+                    className="player-roster-stat"
+                    title="Longest road length"
+                  >
+                    <img src={SPRITES.road} width={14} height={14} alt="" aria-hidden />
                     {roadLen}
                   </span>
-                  <span className="player-roster-stat" title="Knights played (largest army progress)">
-                    <Shield size={14} aria-hidden />
+                  <span
+                    className="player-roster-stat"
+                    title="Knights played (largest army progress)"
+                  >
+                    <img src={SPRITES.knight} width={14} height={14} alt="" aria-hidden />
                     {knights}
                   </span>
                 </div>
               </div>
             </div>
           </div>
-        );
+        )
       })}
     </div>
-  );
+  )
 }

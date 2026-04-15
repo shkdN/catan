@@ -3,8 +3,7 @@ import type { Resource } from '@catan/shared'
 import { TERRAIN_TILE_SPRITES } from './tileAssets'
 import type { BoardGraph, GameState, HarborKind } from '@catan/engine'
 import { edgeMidpoint, hexCenterPixel, vertexPixel } from '@catan/engine'
-import type { LucideIcon } from 'lucide-react'
-import { Cloud, Mountain, ToyBrick, Trees, Wheat } from 'lucide-react'
+import { ResourceGlyph } from './ui/ResourceGlyph'
 
 type CoastalDock = {
   eid: number
@@ -95,16 +94,7 @@ const PLAYER_FILL = ['#ef5350', '#42a5f5', '#ffee58', '#66bb6a']
 const PLAYER_STROKE = ['#b71c1c', '#0d47a1', '#f57f17', '#1b5e20']
 const PLAYER_ROOF = ['#e57373', '#64b5f6', '#fff176', '#81c784']
 
-const dockResourceLucide: Record<Resource, LucideIcon> = {
-  wood: Trees,
-  brick: ToyBrick,
-  sheep: Cloud,
-  wheat: Wheat,
-  ore: Mountain,
-}
-
 function DockResourceIcon({ resource }: { resource: Resource }) {
-  const Icon = dockResourceLucide[resource]
   return (
     <foreignObject x={-28} y={-12} width={24} height={24} pointerEvents="none">
       {createElement(
@@ -113,7 +103,7 @@ function DockResourceIcon({ resource }: { resource: Resource }) {
           xmlns: 'http://www.w3.org/1999/xhtml',
           className: 'board-dock-res-fo-inner',
         },
-        <Icon size={22} strokeWidth={2.2} aria-hidden />,
+        <ResourceGlyph resource={resource} size={22} strokeWidth={2.2} />,
       )}
     </foreignObject>
   )
@@ -178,9 +168,6 @@ export default function Board({
     vy1 = Math.max(vy1, d.by + dockMargin, d.v0y, d.v1y)
   }
   const vb = `${vx0} ${vy0} ${vx1 - vx0} ${vy1 - vy0}`
-
-  /** Tiny outward bias so neighboring hex fills overlap and hide SVG antialias seams. */
-  const HEX_SKIN = 0.55
 
   function hexPolygon(h: number, radius = HEX_SIZE): string {
     const c = centers[h]!
@@ -507,10 +494,7 @@ export default function Board({
                 : `Two-for-one ${hk.resource} port`
             const res = hk.type === 'specific' ? hk.resource : null
             return (
-              <g
-                key={`dock-${d.eid}`}
-                transform={`translate(${d.bx},${d.by})`}
-              >
+              <g key={`dock-${d.eid}`} transform={`translate(${d.bx},${d.by})`}>
                 <title>{a11y}</title>
                 {isGeneric ? (
                   <>

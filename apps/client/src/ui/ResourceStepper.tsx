@@ -1,32 +1,29 @@
-import type { Resource } from "@catan/shared";
-import { RESOURCES } from "@catan/shared";
-import { Cloud, Minus, Mountain, Plus, ToyBrick, Trees, Wheat } from "lucide-react";
-
-const Icon = {
-  wood: Trees,
-  brick: ToyBrick,
-  sheep: Cloud,
-  wheat: Wheat,
-  ore: Mountain,
-} as const;
+import type { Resource } from '@catan/shared'
+import { RESOURCES } from '@catan/shared'
+import { Minus, Plus } from 'lucide-react'
+import { ResourceGlyph } from './ResourceGlyph'
 
 type Props = {
-  values: Record<Resource, number>;
-  max: Record<Resource, number>;
-  onChange: (r: Resource, next: number) => void;
-  disabled?: boolean;
-};
+  values: Record<Resource, number>
+  max: Record<Resource, number>
+  onChange: (r: Resource, next: number) => void
+  disabled?: boolean
+}
 
 export function ResourceStepper({ values, max, onChange, disabled }: Props) {
   return (
     <div className="resource-stepper">
       {RESOURCES.map((r) => {
-        const v = values[r] ?? 0;
-        const m = max[r] ?? 0;
-        const Ic = Icon[r];
+        const v = values[r] ?? 0
+        const m = max[r] ?? 0
         return (
           <div key={r} className="resource-stepper-row">
-            <Ic size={18} strokeWidth={2} className="resource-stepper-icon" aria-hidden />
+            <ResourceGlyph
+              resource={r}
+              size={18}
+              strokeWidth={2}
+              className="resource-stepper-icon"
+            />
             <span className="resource-stepper-label">{r}</span>
             <button
               type="button"
@@ -48,8 +45,8 @@ export function ResourceStepper({ values, max, onChange, disabled }: Props) {
               <Plus size={16} />
             </button>
           </div>
-        );
+        )
       })}
     </div>
-  );
+  )
 }
