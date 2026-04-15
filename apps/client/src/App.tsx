@@ -30,6 +30,7 @@ import { MapTradeOfferOverlay } from "./ui/MapTradeOfferOverlay";
 import { GameView } from "./ui/GameView";
 import { LobbyView } from "./ui/LobbyView";
 import { PhaseBanner } from "./ui/PhaseBanner";
+import { WinCelebrationModal } from "./ui/WinCelebrationModal";
 import { PlayerRoster } from "./ui/PlayerRoster";
 import { RoomJoinView } from "./ui/RoomJoinView";
 import { generateRandomName } from "./randomName";
@@ -949,6 +950,16 @@ export default function PlayApp() {
           bottomBar={dockProps ? <GameDockBottomBar {...dockProps} /> : null}
         />
       )}
+      {game && playerIndex !== null && game.phase === "ENDED" && game.winner !== null ? (
+        <WinCelebrationModal
+          game={game}
+          playerNames={namesForRoster}
+          viewerIndex={playerIndex}
+          isHost={isHost}
+          onAnotherGame={() => socket?.emit("msg", { type: "RETURN_TO_LOBBY" })}
+          onLeave={leaveRoom}
+        />
+      ) : null}
     </AppShell>
     <AppToast toast={lobbyToast} />
     </>

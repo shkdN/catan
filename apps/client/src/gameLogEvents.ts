@@ -1,6 +1,6 @@
 import type { Resource } from '@catan/shared'
 import { RESOURCES } from '@catan/shared'
-import type { GameState } from '@catan/engine'
+import { totalVp, type GameState } from '@catan/engine'
 
 export type LogPart =
   | { kind: 'text'; text: string }
@@ -103,7 +103,18 @@ export function deriveGameLogEvents(
   }
 
   if (next.winner !== null && prev.winner === null) {
-    push([{ kind: 'text', text: `${name(names, next.winner)} wins the game!` }])
+    const w = next.winner
+    const vp = totalVp(next, w)
+    const goal = next.victoryPointsToWin
+    push(
+      [
+        {
+          kind: 'text',
+          text: `${name(names, w)} wins the game with ${vp} victory points (${goal} to win).`,
+        },
+      ],
+      'info',
+    )
   }
 
   if (

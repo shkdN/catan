@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { GameState } from "@catan/engine";
+import { totalVp, type GameState } from "@catan/engine";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 type Props = {
@@ -52,12 +52,20 @@ export function PhaseBanner({
   const activeName = playerNames[game.activePlayer] ?? `Player ${game.activePlayer}`;
   const youAreActive = viewerIndex === game.activePlayer;
   const phaseLabel = phaseShortLabel(game.phase === "PRE_ROLL" ? "PRE_ROLL" : game.phase);
-  const midText =
-    game.phase === "PRE_ROLL" && youAreActive && viewerIsActive
-      ? "Your turn — roll the dice on the map."
-      : youAreActive
-        ? "Your turn"
-        : `Turn: ${activeName}`;
+  const midText = (() => {
+    if (game.phase === "ENDED" && game.winner !== null) {
+      const w = game.winner;
+      const winnerLabel = playerNames[w] ?? `Player ${w}`;
+      const vp = totalVp(game, w);
+      const goal = game.victoryPointsToWin;
+      if (viewerIndex === w) return `You won with ${vp} victory points (${goal} to win).`;
+      return `${winnerLabel} won with ${vp} victory points (${goal} to win).`;
+    }
+    if (game.phase === "PRE_ROLL" && youAreActive && viewerIsActive)
+      return "Your turn — roll the dice on the map.";
+    if (youAreActive) return "Your turn";
+    return `Turn: ${activeName}`;
+  })();
 
   return (
     <>

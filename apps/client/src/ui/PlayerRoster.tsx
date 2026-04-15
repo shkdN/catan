@@ -10,6 +10,10 @@ import { SPRITES } from './spriteAssets'
 
 const PLAYER_ACCENT = ['#e53935', '#1e88e5', '#fdd835', '#43a047']
 
+const AVATAR_ICON = 30
+const STAT_ICON = 22
+const VP_TROPHY = 16
+
 type Props = {
   game: GameState
   viewerIndex: number
@@ -64,15 +68,15 @@ export function PlayerRoster({
                 title={isSelf ? 'You' : 'Player'}
               >
                 {isSelf ? (
-                  <User size={22} strokeWidth={2.2} />
+                  <User size={AVATAR_ICON} strokeWidth={2.2} />
                 ) : (
-                  <Users size={22} strokeWidth={2.2} />
+                  <Users size={AVATAR_ICON} strokeWidth={2.2} />
                 )}
                 <span
                   className="player-roster-vp-badge"
                   title={isSelf ? 'Your victory points' : 'Victory points'}
                 >
-                  <Trophy size={13} aria-hidden />
+                  <Trophy size={VP_TROPHY} aria-hidden />
                   {vpShown}
                 </span>
               </div>
@@ -86,28 +90,49 @@ export function PlayerRoster({
                     className="player-roster-stat"
                     title="Resource cards held"
                   >
-                    <Hand size={14} aria-hidden />
+                    <Hand size={STAT_ICON} strokeWidth={2.1} aria-hidden />
                     {hand}
                   </span>
                   <span
                     className="player-roster-stat"
                     title="Development cards held (hidden until played)"
                   >
-                    <img src={SPRITES.developmentCard} width={14} height={14} alt="" aria-hidden />
+                    <img
+                      className="player-roster-stat-icon"
+                      src={SPRITES.developmentCard}
+                      width={STAT_ICON}
+                      height={STAT_ICON}
+                      alt=""
+                      aria-hidden
+                    />
                     {devCount}
                   </span>
                   <span
                     className="player-roster-stat"
                     title="Longest road length"
                   >
-                    <img src={SPRITES.road} width={14} height={14} alt="" aria-hidden />
+                    <img
+                      className="player-roster-stat-icon"
+                      src={SPRITES.road}
+                      width={STAT_ICON}
+                      height={STAT_ICON}
+                      alt=""
+                      aria-hidden
+                    />
                     {roadLen}
                   </span>
                   <span
                     className="player-roster-stat"
                     title="Knights played (largest army progress)"
                   >
-                    <img src={SPRITES.knight} width={14} height={14} alt="" aria-hidden />
+                    <img
+                      className="player-roster-stat-icon"
+                      src={SPRITES.knight}
+                      width={STAT_ICON}
+                      height={STAT_ICON}
+                      alt=""
+                      aria-hidden
+                    />
                     {knights}
                   </span>
                 </div>

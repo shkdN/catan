@@ -368,6 +368,43 @@ io.on("connection", (socket) => {
       return;
     }
 
+    if (raw.type === "RETURN_TO_LOBBY") {
+      const sp = socketPlayer.get(socket.id);
+      if (!sp) {
+        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        return;
+      }
+      const room = rooms.get(sp.roomCode);
+      if (!room) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "That room no longer exists.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      if (sp.secret !== room.hostSecret) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        return;
+      }
+      if (!room.game) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "No game in progress" } satisfies WireServerMessage);
+        return;
+      }
+      if (room.game.phase !== "ENDED") {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Return to lobby is only available after the game has ended.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      room.game = null;
+      room.version += 1;
+      broadcastRoom(room, io);
+      return;
+    }
+
     if (raw.type === "KICK_PLAYER") {
       const sp = socketPlayer.get(socket.id);
       if (!sp) {

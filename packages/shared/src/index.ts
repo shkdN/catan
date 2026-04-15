@@ -98,5 +98,7 @@ export type WireClientMessage =
   | { type: "SET_ROOM_PUBLIC"; isPublic: boolean }
   | { type: "SET_ROOM_EXPECTED_PLAYERS"; expectedPlayerCount: 2 | 3 | 4 }
   | { type: "SET_ROOM_VICTORY_POINTS_TO_WIN"; victoryPointsToWin: number }
+  /** Host only: clear finished game and return everyone to the lobby (waiting room). */
+  | { type: "RETURN_TO_LOBBY" }
   | { type: "KICK_PLAYER"; playerIndex: number }
   | { type: "COMMAND"; command: GameCommand };
