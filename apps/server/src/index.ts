@@ -4,10 +4,14 @@ import cors from "cors";
 import express from "express";
 import { createServer } from "http";
 import { randomBytes } from "crypto";
+import path from "path";
 import { Server } from "socket.io";
 
 const PORT = Number(process.env.PORT) || 3001;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
+const staticRootEnv = process.env.STATIC_ROOT?.trim();
+/** When serving the built SPA, reflect the browser Origin so any host/port mapping works. */
+const corsOrigin: string | boolean = staticRootEnv ? true : CLIENT_ORIGIN;
 
 type Player = {
   secret: string;
@@ -116,12 +120,22 @@ function findPlayerIndex(room: Room, secret: string): number {
 }
 
 const app = express();
-app.use(cors({ origin: CLIENT_ORIGIN }));
+app.use(cors({ origin: corsOrigin }));
 app.use(express.json());
+
+app.get("/health", (_req, res) => res.json({ ok: true }));
+
+if (staticRootEnv) {
+  const resolved = path.resolve(staticRootEnv);
+  app.use(express.static(resolved));
+  app.get("*", (_req, res) => {
+    res.sendFile(path.join(resolved, "index.html"));
+  });
+}
 
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
-  cors: { origin: CLIENT_ORIGIN, methods: ["GET", "POST"] },
+  cors: { origin: corsOrigin, methods: ["GET", "POST"] },
 });
 
 io.on("connection", (socket) => {
@@ -563,8 +577,6 @@ io.on("connection", (socket) => {
     socketPlayer.delete(socket.id);
   });
 });
-
-app.get("/health", (_req, res) => res.json({ ok: true }));
 
 httpServer.listen(PORT, () => {
   console.log(`Catan server http://localhost:${PORT}`);

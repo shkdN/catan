@@ -36,7 +36,13 @@ import { PlayerRoster } from "./ui/PlayerRoster";
 import { RoomJoinView } from "./ui/RoomJoinView";
 import { generateRandomName } from "./randomName";
 
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || "http://localhost:3001";
+const envSocket = import.meta.env.VITE_SOCKET_URL;
+const SOCKET_URL =
+  typeof envSocket === "string" && envSocket.trim() !== ""
+    ? envSocket.trim()
+    : import.meta.env.DEV
+      ? "http://localhost:3001"
+      : undefined;
 
 const PLAYER_NAME_STORAGE_KEY = "islandMatchPlayerName";
 
@@ -285,7 +291,7 @@ export default function PlayApp() {
   }, [tradeTo]);
 
   useEffect(() => {
-    const s = io(SOCKET_URL, { transports: ["websocket", "polling"] });
+    const s = io(SOCKET_URL ?? window.location.origin, { transports: ["websocket", "polling"] });
     socketRef.current = s;
     setSocket(s);
 

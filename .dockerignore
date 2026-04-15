@@ -1,0 +1,13 @@
+node_modules
+**/node_modules
+.git
+.gitignore
+**/.DS_Store
+**/dist
+.turbo
+.cursor
+*.log
+apps/client/dist
+apps/server/dist
+packages/engine/dist
+packages/shared/dist
