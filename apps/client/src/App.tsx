@@ -620,14 +620,10 @@ export default function PlayApp() {
     socket.emit("msg", { type: "CHECK_ROOM", roomCode: code });
   }, [socket, showJoinGate, urlRoomCode]);
 
-  // Hide the top header bar on home and in the lobby waiting room.
-  // Keep it for the in-match view and the invite/join page.
-  const shellShowHeader = !!game || (!roomCode && location.pathname !== "/");
-
   if (!socket) {
     return (
       <>
-        <AppShell showHeader={shellShowHeader}>
+        <AppShell>
           <p className="connecting">Connecting…</p>
         </AppShell>
         <AppToast toast={lobbyToast} />
@@ -635,25 +631,9 @@ export default function PlayApp() {
     );
   }
 
-  const headerSubtitle = roomCode ? (game ? `Match · ${roomCode}` : `Lobby · ${roomCode}`) : "Play online";
-
-  const headerActions =
-    roomCode || game ? (
-      <div className="app-header-actions">
-        <button type="button" className="btn-ghost btn-compact" onClick={leaveRoom}>
-          Leave
-        </button>
-      </div>
-    ) : null;
-
   return (
     <>
-    <AppShell
-      subtitle={headerSubtitle}
-      playMode={!!game}
-      headerActions={headerActions}
-      showHeader={shellShowHeader}
-    >
+    <AppShell playMode={!!game}>
       {!game && (
         <>
           {joiningThisRoom ? (
@@ -755,11 +735,11 @@ export default function PlayApp() {
           phaseBanner={
             <PhaseBanner
               game={game}
-              version={version}
               roomCode={roomCode}
               playerNames={namesForRoster}
               viewerIndex={playerIndex}
               viewerIsActive={Boolean(active)}
+              onLeave={leaveRoom}
             />
           }
           board={

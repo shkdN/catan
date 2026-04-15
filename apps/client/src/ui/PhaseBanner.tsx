@@ -1,12 +1,14 @@
+import { useState } from "react";
 import type { GameState } from "@catan/engine";
+import { ConfirmDialog } from "./ConfirmDialog";
 
 type Props = {
   game: GameState;
-  version: number;
   roomCode: string;
   playerNames: string[];
   viewerIndex: number;
   viewerIsActive: boolean;
+  onLeave?: () => void;
 };
 
 function phaseShortLabel(phase: GameState["phase"]): string {
@@ -38,58 +40,69 @@ function phaseShortLabel(phase: GameState["phase"]): string {
   }
 }
 
-export function PhaseBanner({ game, version, roomCode, playerNames, viewerIndex, viewerIsActive }: Props) {
+export function PhaseBanner({
+  game,
+  roomCode,
+  playerNames,
+  viewerIndex,
+  viewerIsActive,
+  onLeave,
+}: Props) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const activeName = playerNames[game.activePlayer] ?? `Player ${game.activePlayer}`;
+  const youAreActive = viewerIndex === game.activePlayer;
+  const phaseLabel = phaseShortLabel(game.phase === "PRE_ROLL" ? "PRE_ROLL" : game.phase);
+  const midText =
+    game.phase === "PRE_ROLL" && youAreActive && viewerIsActive
+      ? "Your turn — roll the dice on the map."
+      : youAreActive
+        ? "Your turn"
+        : `Turn: ${activeName}`;
 
   return (
-    <div className="phase-banner phase-banner--play phase-banner--slim">
-      <div className="phase-banner-left">
-        <div className="phase-banner-room">
-          <span className="phase-label">Match</span>
-          <code className="phase-room-code">{roomCode}</code>
-          <span className="phase-version" title="State version">
-            v{version}
-          </span>
-        </div>
-      </div>
-
-      <div className="phase-banner-mid">
-        <div className="phase-wait-hint">
-          {game.phase === "PRE_ROLL" ? (
-            viewerIsActive && game.activePlayer === viewerIndex ? (
-              <span>
-                Your turn — <strong>roll the dice</strong> on the map.
-              </span>
-            ) : (
-              <span className="phase-phase-line">
-                <span className="phase-chip">{phaseShortLabel("PRE_ROLL")}</span>
-                <span className="phase-turn-who">
-                  Turn: <strong>{activeName}</strong>
-                  {viewerIndex === game.activePlayer ? " (you)" : ""}
-                </span>
-              </span>
-            )
-          ) : (
-            <span className="phase-phase-line">
-              <span className="phase-chip">{phaseShortLabel(game.phase)}</span>
-              <span className="phase-turn-who">
-                Turn: <strong>{activeName}</strong>
-                {viewerIndex === game.activePlayer ? " (you)" : ""}
-              </span>
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="phase-banner-right">
-        <div className="phase-phase-block">
-          <span className="phase-chip phase-chip--muted">{phaseShortLabel(game.phase)}</span>
-          <div className="phase-active-line">
-            <span className="phase-active-label">Active</span>
-            <strong className="phase-active-name">{activeName}</strong>
+    <>
+      <div className="phase-banner phase-banner--play phase-banner--slim phase-banner--clean">
+        <div className="phase-banner-left">
+          <div className="phase-banner-room">
+            <span className="phase-room-label">Room</span>
+            <code className="phase-room-code">{roomCode}</code>
           </div>
         </div>
+
+        <div className="phase-banner-mid">
+          <div className="phase-clean-mid">
+            <span className="phase-chip">{phaseLabel}</span>
+            <span className="phase-clean-text">{midText}</span>
+          </div>
+        </div>
+
+        <div className="phase-banner-right">
+          {onLeave ? (
+            <button
+              type="button"
+              className="btn-ghost btn-compact phase-leave-btn"
+              onClick={() => setConfirmOpen(true)}
+            >
+              Leave
+            </button>
+          ) : null}
+        </div>
       </div>
-    </div>
+      {onLeave ? (
+        <ConfirmDialog
+          open={confirmOpen}
+          title="Leave match?"
+          description="You can rejoin with the same room code if the match is still running."
+          confirmText="Leave"
+          cancelText="Stay"
+          tone="danger"
+          onCancel={() => setConfirmOpen(false)}
+          onConfirm={() => {
+            setConfirmOpen(false);
+            onLeave();
+          }}
+        />
+      ) : null}
+    </>
   );
 }
