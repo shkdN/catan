@@ -133,13 +133,17 @@ export function deriveGameLogEvents(
   const ns = findNewSettlement(prev, next)
   if (ns) {
     const isSetup = prev.phase.startsWith('SETUP')
-    push([
-      { kind: 'text', text: name(names, ns.p) },
-      {
-        kind: 'text',
-        text: isSetup ? ' placed a settlement.' : ' built a settlement.',
-      },
-    ])
+    push(
+      [
+        { kind: 'text', text: name(names, ns.p) },
+        {
+          kind: 'text',
+          text: isSetup ? ' placed a settlement.' : ' built a settlement.',
+        },
+      ],
+      undefined,
+      !isSetup,
+    )
     if (
       prev.phase === 'SETUP_R2_SETTLEMENT' &&
       next.phase === 'SETUP_R2_ROAD'
@@ -374,14 +378,18 @@ export function deriveGameLogEvents(
   /* --- Build (main) — avoid duplicate with setup logs above --- */
   const nc = findNewCity(prev, next)
   if (nc && (prev.phase === 'MAIN' || prev.phase === 'ROAD_BUILDING')) {
-    push([{ kind: 'text', text: `${name(names, nc.p)} upgraded to a city.` }])
+    push(
+      [{ kind: 'text', text: `${name(names, nc.p)} upgraded to a city.` }],
+      undefined,
+      true,
+    )
   }
   if (
     nr &&
     !prev.phase.startsWith('SETUP') &&
     (prev.phase === 'MAIN' || prev.phase === 'ROAD_BUILDING')
   ) {
-    push([{ kind: 'text', text: `${name(names, nr.p)} built a road.` }])
+    push([{ kind: 'text', text: `${name(names, nr.p)} built a road.` }], undefined, true)
   }
 
   /* --- Dev buy --- */
