@@ -10,7 +10,7 @@ import {
   createRng,
   generateBoard,
 } from "./index.js";
-import { legalRoadEdges, legalSettlementVertices } from "./rules-helpers.js";
+import { legalRoadEdges, legalSettlementVertices, totalVp } from "./rules-helpers.js";
 
 describe("createGameState", () => {
   it("begins setup R1 with robber on desert", () => {
@@ -158,5 +158,91 @@ describe("discard on 7", () => {
     }
     if (s.phase !== "DISCARD") return;
     expect(s.discardRequired.get(0)).toBe(4);
+  });
+});
+
+describe("win after largest army", () => {
+  function advanceSetupToPreRoll(seed: number) {
+    let s = createGameState(2, seed, true);
+    while (s.phase !== "PRE_ROLL") {
+      const ap = s.activePlayer;
+      if (s.phase.includes("SETTLEMENT")) {
+        const v = legalSettlementVertices(s.graph, s.settlements, s.cities, s.roads, ap, false)[0];
+        if (v === undefined) return null;
+        const r = applyCommand(s, ap, { type: "PLACE_SETUP_SETTLEMENT", vertexId: v });
+        if (!r.ok) return null;
+        s = r.value.state;
+      } else if (s.phase.includes("ROAD")) {
+        const lv = s.lastSettlementVertex;
+        if (lv === null) return null;
+        const e = legalRoadEdges(s.graph, ap, s.roads, s.settlements, s.cities, lv)[0];
+        if (e === undefined) return null;
+        const r = applyCommand(s, ap, { type: "PLACE_SETUP_ROAD", edgeId: e });
+        if (!r.ok) return null;
+        s = r.value.state;
+      } else return null;
+    }
+    return s;
+  }
+
+  it("ends when PLAY_KNIGHT awards largest army and total reaches goal", () => {
+    const base = advanceSetupToPreRoll(12);
+    if (base === null) throw new Error("setup");
+    let s = base;
+    s.phase = "MAIN";
+    s.turnNumber = 20;
+    s.dice = [3, 4];
+    s.playedKnights = [2, 0];
+    s.settlements = new Map([
+      [10, 0],
+      [11, 0],
+      [12, 0],
+    ]);
+    s.cities = new Map([
+      [20, 0],
+      [21, 0],
+    ]);
+    s.devHands[0] = [
+      { id: "k1", kind: "knight", boughtOnTurn: 1 },
+      { id: "vp1", kind: "vp", boughtOnTurn: 1 },
+    ];
+    s.devPlayedThisTurn = false;
+    expect(totalVp(s, 0)).toBe(8);
+    const r = applyCommand(s, 0, { type: "PLAY_KNIGHT", handIndex: 0 });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.state.phase).toBe("ENDED");
+    expect(r.value.state.winner).toBe(0);
+    expect(totalVp(r.value.state, 0)).toBeGreaterThanOrEqual(10);
+  });
+
+  it("ends when knight before roll awards largest army and total reaches goal", () => {
+    const base = advanceSetupToPreRoll(12);
+    if (base === null) throw new Error("setup");
+    let s = base;
+    s.phase = "PRE_ROLL";
+    s.turnNumber = 20;
+    s.dice = null;
+    s.playedKnights = [2, 0];
+    s.settlements = new Map([
+      [10, 0],
+      [11, 0],
+      [12, 0],
+    ]);
+    s.cities = new Map([
+      [20, 0],
+      [21, 0],
+    ]);
+    s.devHands[0] = [
+      { id: "k1", kind: "knight", boughtOnTurn: 1 },
+      { id: "vp1", kind: "vp", boughtOnTurn: 1 },
+    ];
+    s.devPlayedThisTurn = false;
+    expect(totalVp(s, 0)).toBe(8);
+    const r = applyCommand(s, 0, { type: "PLAY_DEV_BEFORE_ROLL", handIndex: 0 });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.state.phase).toBe("ENDED");
+    expect(r.value.state.winner).toBe(0);
   });
 });
