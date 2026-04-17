@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Resource } from "@catan/shared";
 import { RESOURCES } from "@catan/shared";
 import { playerHarborPrivileges, totalCards } from "@catan/engine";
@@ -56,6 +56,21 @@ export function GameDockSidebar({
   /** Trade + dev cards from the deck are only usable in MAIN on your turn; panels stay visible otherwise. */
   const canUseTradeDev = active && game.phase === "MAIN";
 
+  const maxMaritimeQty = useMemo(() => {
+    if (!selectedMaritime) return 1;
+    const rate = selectedMaritime.giveAmount;
+    const bankTake = game.bank[selectedMaritime.take] ?? 0;
+    return Math.max(
+      1,
+      Math.min(Math.floor((myRes[selectedMaritime.give] ?? 0) / rate), bankTake),
+    );
+  }, [selectedMaritime, myRes, game.bank]);
+
+  useEffect(() => {
+    if (!selectedMaritime) return;
+    setMaritimeQty((q) => Math.min(maxMaritimeQty, Math.max(1, q)));
+  }, [maxMaritimeQty, selectedMaritime]);
+
   return (
     <div className="dock-sidebar-inner">
       <div className="dock-grid dock-grid-sidebar">
@@ -100,7 +115,9 @@ export function GameDockSidebar({
                       <div className="trade-preview-side">
                         <span className="trade-preview-label">You give</span>
                         <ResourcePile
-                          bundle={{ [selectedMaritime.give]: selectedMaritime.giveAmount * maritimeQty }}
+                          bundle={{
+                            [selectedMaritime.give]: selectedMaritime.giveAmount * maritimeQty,
+                          }}
                         />
                       </div>
                       <span className="trade-preview-mid" aria-hidden>
@@ -116,16 +133,12 @@ export function GameDockSidebar({
                       <input
                         type="number"
                         min={1}
-                        max={Math.max(1, Math.floor((myRes[selectedMaritime.give] ?? 0) / selectedMaritime.giveAmount))}
+                        max={maxMaritimeQty}
                         value={maritimeQty}
                         disabled={!canUseTradeDev}
                         onChange={(e) => {
-                          const max = Math.max(
-                            1,
-                            Math.floor((myRes[selectedMaritime.give] ?? 0) / selectedMaritime.giveAmount),
-                          );
                           const raw = Number(e.target.value) || 1;
-                          setMaritimeQty(Math.min(max, Math.max(1, raw)));
+                          setMaritimeQty(Math.min(maxMaritimeQty, Math.max(1, raw)));
                         }}
                       />
                     </label>
@@ -136,7 +149,9 @@ export function GameDockSidebar({
                         disabled={
                           !canUseTradeDev ||
                           maritimeQty < 1 ||
-                          (myRes[selectedMaritime.give] ?? 0) < selectedMaritime.giveAmount * maritimeQty
+                          (myRes[selectedMaritime.give] ?? 0) <
+                            selectedMaritime.giveAmount * maritimeQty ||
+                          (game.bank[selectedMaritime.take] ?? 0) < maritimeQty
                         }
                         title={!canUseTradeDev ? "Only during your turn in the main phase" : "Confirm maritime trade"}
                         onClick={() => {

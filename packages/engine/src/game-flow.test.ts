@@ -110,6 +110,20 @@ describe("maritime", () => {
     const bank = { wood: 10, brick: 10, sheep: 10, wheat: 10, ore: 10 };
     expect(canMaritime(graph, res, bank, "wood", 4, "brick", 1, new Map(), new Map(), 0)).toBe(true);
   });
+
+  it("allows repeating the same 4:1 rate in one command", () => {
+    const graph = buildStandardBoardGraph();
+    const res = { wood: 8, brick: 0, sheep: 0, wheat: 0, ore: 0 };
+    const bank = { wood: 10, brick: 8, sheep: 10, wheat: 10, ore: 10 };
+    expect(canMaritime(graph, res, bank, "wood", 8, "brick", 2, new Map(), new Map(), 0)).toBe(true);
+  });
+
+  it("rejects non-integer per-take ratio", () => {
+    const graph = buildStandardBoardGraph();
+    const res = { wood: 7, brick: 0, sheep: 0, wheat: 0, ore: 0 };
+    const bank = { wood: 10, brick: 10, sheep: 10, wheat: 10, ore: 10 };
+    expect(canMaritime(graph, res, bank, "wood", 7, "brick", 2, new Map(), new Map(), 0)).toBe(false);
+  });
 });
 
 describe("discard on 7", () => {

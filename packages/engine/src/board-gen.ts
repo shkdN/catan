@@ -176,11 +176,17 @@ export function canMaritime(
   playerIndex: number,
 ): boolean {
   if (give === take) return false;
-  if (takeAmount !== 1 || playerRes[give] < giveAmount || giveAmount <= 0) return false;
-  if (bankRes[take] < takeAmount) return false;
+  if (!Number.isInteger(giveAmount) || !Number.isInteger(takeAmount)) return false;
+  if (giveAmount < 1 || takeAmount < 1) return false;
+  if (playerRes[give] < giveAmount) return false;
+  if ((bankRes[take] ?? 0) < takeAmount) return false;
+
+  const givePerTake = giveAmount / takeAmount;
+  if (!Number.isInteger(givePerTake)) return false;
+
   const { twoForOne, threeForOne } = playerHarborPrivileges(graph, settlements, cities, playerIndex);
-  if (giveAmount === 2 && twoForOne.has(give)) return true;
-  if (giveAmount === 3 && threeForOne) return true;
-  if (giveAmount === 4) return true;
+  if (givePerTake === 2) return twoForOne.has(give);
+  if (givePerTake === 3) return threeForOne;
+  if (givePerTake === 4) return true;
   return false;
 }

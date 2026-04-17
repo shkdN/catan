@@ -6,8 +6,7 @@ import { RESOURCES } from "@catan/shared";
 export type MaritimeOption = { give: Resource; giveAmount: 2 | 3 | 4; take: Resource };
 
 export function listMaritimeOptions(game: GameState, playerIndex: number): MaritimeOption[] {
-  const out: MaritimeOption[] = [];
-  const seen = new Set<string>();
+  const candidates: MaritimeOption[] = [];
   const pr = game.resources[playerIndex];
   for (const give of RESOURCES) {
     for (const giveAmount of [2, 3, 4] as const) {
@@ -28,12 +27,21 @@ export function listMaritimeOptions(game: GameState, playerIndex: number): Marit
           )
         )
           continue;
-        const key = `${give}:${giveAmount}->${take}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        out.push({ give, giveAmount, take });
+        candidates.push({ give, giveAmount, take });
       }
     }
   }
-  return out;
+  const bestByPair = new Map<string, MaritimeOption>();
+  for (const opt of candidates) {
+    const pairKey = `${opt.give}->${opt.take}`;
+    const prev = bestByPair.get(pairKey);
+    if (!prev || opt.giveAmount < prev.giveAmount) bestByPair.set(pairKey, opt);
+  }
+  return Array.from(bestByPair.values()).sort((a, b) => {
+    const gi = RESOURCES.indexOf(a.give) - RESOURCES.indexOf(b.give);
+    if (gi !== 0) return gi;
+    const ti = RESOURCES.indexOf(a.take) - RESOURCES.indexOf(b.take);
+    if (ti !== 0) return ti;
+    return a.giveAmount - b.giveAmount;
+  });
 }
