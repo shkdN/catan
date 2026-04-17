@@ -37,6 +37,7 @@ export function GameDockBottomBar({
   rollTimerPausedLeftMs,
   mainTimerDeadlineMs,
   mainTimerPausedLeftMs,
+  playerNames,
 }: Props) {
   const [openDevKind, setOpenDevKind] = useState<DevCardKind | null>(null);
   const myRes = game.resources[playerIndex]!;
@@ -82,16 +83,31 @@ export function GameDockBottomBar({
   const rollTimerOn = roomRollPhaseSecondsPerTurn != null && roomRollPhaseSecondsPerTurn > 0;
   const mainTimerOn = roomMainPhaseSecondsPerTurn != null && roomMainPhaseSecondsPerTurn > 0;
   const rollSecondsLeft = useTurnCountdown(
-    active && preRoll && rollTimerOn ? rollTimerDeadlineMs : null,
-    active && preRoll && rollTimerOn ? rollTimerPausedLeftMs : null,
+    preRoll && rollTimerOn ? rollTimerDeadlineMs : null,
+    preRoll && rollTimerOn ? rollTimerPausedLeftMs : null,
   );
   const mainSecondsLeft = useTurnCountdown(
-    active && (main || rb || rob) && mainTimerOn ? mainTimerDeadlineMs : null,
-    active && (main || rb || rob) && mainTimerOn ? mainTimerPausedLeftMs : null,
+    (main || rb || rob) && mainTimerOn ? mainTimerDeadlineMs : null,
+    (main || rb || rob) && mainTimerOn ? mainTimerPausedLeftMs : null,
   );
-  const showRobberTimerRow =
-    rob && active && mainTimerOn && mainSecondsLeft !== null;
+  const showRobberTimerRow = rob && mainTimerOn && mainSecondsLeft !== null;
   const showBottomActionsRow = showBuildBar || showRobberTimerRow;
+  const showRollTimerPill = preRoll && rollTimerOn && rollSecondsLeft !== null;
+  const showTurnTimerPill = (main || rb || rob) && mainTimerOn && mainSecondsLeft !== null;
+  const activePlayerDisplayName =
+    playerNames[game.activePlayer] ?? `Player ${game.activePlayer}`;
+  const endTurnAllowed = active && main;
+  const endTurnTitle = endTurnAllowed
+    ? undefined
+    : !active
+      ? "Not your turn"
+      : preRoll
+        ? "Roll the dice first"
+        : rb
+          ? "Finish placing free roads first"
+          : rob
+            ? "Finish the robber step first"
+            : "Only during trade & build";
   const canUseDev = active && game.phase === "MAIN";
   const devHand = game.devHands[playerIndex] ?? [];
 
@@ -434,39 +450,45 @@ export function GameDockBottomBar({
             </BuildCostTooltip>
           </div>
           ) : null}
-          {active &&
-          ((preRoll && rollTimerOn && rollSecondsLeft !== null) ||
-            ((main || rb || rob) && mainTimerOn && mainSecondsLeft !== null) ||
-            main) ? (
+          {showBottomActionsRow ? (
             <div className="bottom-bar-end-group">
-              {active && preRoll && rollTimerOn && rollSecondsLeft !== null ? (
-                <div className="bottom-bar-timer-item">
-                  <span className="bottom-bar-timer-label">Roll</span>
+              {showRollTimerPill ? (
+                <div className={`bottom-bar-timer-item${!active ? " bottom-bar-timer-item--observer" : ""}`}>
+                  <span className="bottom-bar-timer-label">
+                    {!active ? `${activePlayerDisplayName}'s roll` : "Roll"}
+                  </span>
                   <TurnTimerPill
                     seconds={rollSecondsLeft}
                     warnSeconds={Math.min(12, roomRollPhaseSecondsPerTurn ?? 99)}
+                    disabled={!active}
                   />
                 </div>
               ) : null}
-              {active && (main || rb || rob) && mainTimerOn && mainSecondsLeft !== null ? (
-                <div className="bottom-bar-timer-item">
-                  <span className="bottom-bar-timer-label">Turn</span>
+              {showTurnTimerPill ? (
+                <div className={`bottom-bar-timer-item${!active ? " bottom-bar-timer-item--observer" : ""}`}>
+                  <span className="bottom-bar-timer-label">
+                    {!active ? `${activePlayerDisplayName}'s turn` : "Turn"}
+                  </span>
                   <TurnTimerPill
                     seconds={mainSecondsLeft}
                     warnSeconds={Math.min(20, roomMainPhaseSecondsPerTurn ?? 99)}
+                    disabled={!active}
                   />
                 </div>
               ) : null}
-              {main ? (
-                <button type="button" className="btn-primary bottom-bar-end" onClick={() => send({ type: "END_TURN" })}>
-                  End turn
-                </button>
-              ) : null}
+              <button
+                type="button"
+                className="btn-primary bottom-bar-end"
+                disabled={!endTurnAllowed}
+                title={endTurnTitle}
+                onClick={() => {
+                  if (!endTurnAllowed) return;
+                  send({ type: "END_TURN" });
+                }}
+              >
+                End turn
+              </button>
             </div>
-          ) : main && active ? (
-            <button type="button" className="btn-primary bottom-bar-end" onClick={() => send({ type: "END_TURN" })}>
-              End turn
-            </button>
           ) : null}
           {rb && active && (
             <p className="bottom-bar-hint card-muted">

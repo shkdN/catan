@@ -301,6 +301,36 @@ export default function PlayApp() {
     [emitPhaseTimers, roomRollPhaseSecondsPerTurn, roomMainPhaseSecondsPerTurn],
   );
 
+  const tryStartGameFromLobby = useCallback(() => {
+    if (playerNames.length < startCount) {
+      showLobbyToast(
+        `Need ${startCount} players in the room to start (${playerNames.length} joined).`,
+        "error",
+      );
+      return;
+    }
+    send({
+      type: "START_GAME",
+      playerCount: startCount,
+      beginnerMap,
+      boardSeed: Date.now(),
+      victoryPointsToWin,
+      rollPhaseSecondsPerTurn: roomRollPhaseSecondsPerTurn,
+      mainPhaseSecondsPerTurn: roomMainPhaseSecondsPerTurn,
+      discardPhaseSecondsPerTurn: roomDiscardPhaseSecondsPerTurn,
+    });
+  }, [
+    playerNames.length,
+    startCount,
+    showLobbyToast,
+    send,
+    beginnerMap,
+    victoryPointsToWin,
+    roomRollPhaseSecondsPerTurn,
+    roomMainPhaseSecondsPerTurn,
+    roomDiscardPhaseSecondsPerTurn,
+  ]);
+
   const leaveRoom = useCallback(() => {
     dismissLobbyToast();
     skipHomeUrlSyncRef.current = true;
@@ -923,18 +953,7 @@ export default function PlayApp() {
               onRoomRollPhaseSecondsPerTurn={handleRoomRollPhaseSecondsChange}
               onRoomMainPhaseSecondsPerTurn={handleRoomMainPhaseSecondsChange}
               onRoomDiscardPhaseSecondsPerTurn={handleRoomDiscardPhaseSecondsChange}
-              onStartGame={() =>
-                send({
-                  type: "START_GAME",
-                  playerCount: startCount,
-                  beginnerMap,
-                  boardSeed: Date.now(),
-                  victoryPointsToWin,
-                  rollPhaseSecondsPerTurn: roomRollPhaseSecondsPerTurn,
-                  mainPhaseSecondsPerTurn: roomMainPhaseSecondsPerTurn,
-                  discardPhaseSecondsPerTurn: roomDiscardPhaseSecondsPerTurn,
-                })
-              }
+              onStartGame={tryStartGameFromLobby}
               lobbyPlayerNames={playerNames}
               viewerPlayerIndex={playerIndex}
             />
@@ -977,18 +996,7 @@ export default function PlayApp() {
               onRoomRollPhaseSecondsPerTurn={handleRoomRollPhaseSecondsChange}
               onRoomMainPhaseSecondsPerTurn={handleRoomMainPhaseSecondsChange}
               onRoomDiscardPhaseSecondsPerTurn={handleRoomDiscardPhaseSecondsChange}
-              onStartGame={() =>
-                send({
-                  type: "START_GAME",
-                  playerCount: startCount,
-                  beginnerMap,
-                  boardSeed: Date.now(),
-                  victoryPointsToWin,
-                  rollPhaseSecondsPerTurn: roomRollPhaseSecondsPerTurn,
-                  mainPhaseSecondsPerTurn: roomMainPhaseSecondsPerTurn,
-                  discardPhaseSecondsPerTurn: roomDiscardPhaseSecondsPerTurn,
-                })
-              }
+              onStartGame={tryStartGameFromLobby}
               roomCardOnly
               lobbyPlayerNames={playerNames}
               viewerPlayerIndex={playerIndex}
