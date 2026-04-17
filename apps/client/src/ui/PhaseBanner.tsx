@@ -51,7 +51,10 @@ export function PhaseBanner({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const activeName = playerNames[game.activePlayer] ?? `Player ${game.activePlayer}`;
   const youAreActive = viewerIndex === game.activePlayer;
-  const phaseLabel = phaseShortLabel(game.phase === "PRE_ROLL" ? "PRE_ROLL" : game.phase);
+  const phaseLabel =
+    game.phase === "PRE_ROLL" && !youAreActive
+      ? "Wait"
+      : phaseShortLabel(game.phase === "PRE_ROLL" ? "PRE_ROLL" : game.phase);
   const midText = (() => {
     if (game.phase === "ENDED" && game.winner !== null) {
       const w = game.winner;

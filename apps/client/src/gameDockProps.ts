@@ -21,4 +21,10 @@ export type GameDockSharedProps = {
   tradeWant: Record<Resource, number>;
   setTradeWant: Dispatch<SetStateAction<Record<Resource, number>>>;
   playerNames: string[];
+  roomRollPhaseSecondsPerTurn: number | null;
+  roomMainPhaseSecondsPerTurn: number | null;
+  rollTimerDeadlineMs: number | null;
+  rollTimerPausedLeftMs: number | null;
+  mainTimerDeadlineMs: number | null;
+  mainTimerPausedLeftMs: number | null;
 };

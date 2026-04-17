@@ -11,10 +11,12 @@ import {
 } from "@catan/engine";
 import { RESOURCES } from "@catan/shared";
 import type { DevCardKind, Resource } from "@catan/shared";
+import { useTurnCountdown } from "../hooks/useTurnCountdown";
 import type { GameDockSharedProps } from "../gameDockProps";
 import { BuildCostTooltip } from "./BuildCostTooltip";
 import { ResourceStrip } from "./ResourceStrip";
 import { SPRITES } from "./spriteAssets";
+import { TurnTimerPill } from "./TurnTimerPill";
 
 type Props = GameDockSharedProps;
 
@@ -29,6 +31,12 @@ export function GameDockBottomBar({
   setMonoPick,
   yop,
   setYop,
+  roomRollPhaseSecondsPerTurn,
+  roomMainPhaseSecondsPerTurn,
+  rollTimerDeadlineMs,
+  rollTimerPausedLeftMs,
+  mainTimerDeadlineMs,
+  mainTimerPausedLeftMs,
 }: Props) {
   const [openDevKind, setOpenDevKind] = useState<DevCardKind | null>(null);
   const myRes = game.resources[playerIndex]!;
@@ -70,6 +78,16 @@ export function GameDockBottomBar({
   const preRoll = game.phase === "PRE_ROLL";
   const main = game.phase === "MAIN";
   const rb = game.phase === "ROAD_BUILDING";
+  const rollTimerOn = roomRollPhaseSecondsPerTurn != null && roomRollPhaseSecondsPerTurn > 0;
+  const mainTimerOn = roomMainPhaseSecondsPerTurn != null && roomMainPhaseSecondsPerTurn > 0;
+  const rollSecondsLeft = useTurnCountdown(
+    active && preRoll && rollTimerOn ? rollTimerDeadlineMs : null,
+    active && preRoll && rollTimerOn ? rollTimerPausedLeftMs : null,
+  );
+  const mainSecondsLeft = useTurnCountdown(
+    active && (main || rb) && mainTimerOn ? mainTimerDeadlineMs : null,
+    active && (main || rb) && mainTimerOn ? mainTimerPausedLeftMs : null,
+  );
   const canUseDev = active && game.phase === "MAIN";
   const devHand = game.devHands[playerIndex] ?? [];
 
@@ -410,11 +428,40 @@ export function GameDockBottomBar({
               </button>
             </BuildCostTooltip>
           </div>
-          {main && active && (
+          {active &&
+          ((preRoll && rollTimerOn && rollSecondsLeft !== null) ||
+            ((main || rb) && mainTimerOn && mainSecondsLeft !== null) ||
+            main) ? (
+            <div className="bottom-bar-end-group">
+              {active && preRoll && rollTimerOn && rollSecondsLeft !== null ? (
+                <div className="bottom-bar-timer-item">
+                  <span className="bottom-bar-timer-label">Roll</span>
+                  <TurnTimerPill
+                    seconds={rollSecondsLeft}
+                    warnSeconds={Math.min(12, roomRollPhaseSecondsPerTurn ?? 99)}
+                  />
+                </div>
+              ) : null}
+              {active && (main || rb) && mainTimerOn && mainSecondsLeft !== null ? (
+                <div className="bottom-bar-timer-item">
+                  <span className="bottom-bar-timer-label">Turn</span>
+                  <TurnTimerPill
+                    seconds={mainSecondsLeft}
+                    warnSeconds={Math.min(20, roomMainPhaseSecondsPerTurn ?? 99)}
+                  />
+                </div>
+              ) : null}
+              {main ? (
+                <button type="button" className="btn-primary bottom-bar-end" onClick={() => send({ type: "END_TURN" })}>
+                  End turn
+                </button>
+              ) : null}
+            </div>
+          ) : main && active ? (
             <button type="button" className="btn-primary bottom-bar-end" onClick={() => send({ type: "END_TURN" })}>
               End turn
             </button>
-          )}
+          ) : null}
           {rb && active && (
             <p className="bottom-bar-hint card-muted">
               Place {game.roadBuildingRemaining} free road(s).

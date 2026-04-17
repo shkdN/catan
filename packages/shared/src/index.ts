@@ -19,6 +19,10 @@ export type GameCommand =
       beginnerMap?: boolean;
       /** Host lobby setting; defaults to 10 when omitted. */
       victoryPointsToWin?: number;
+      /** Host lobby setting; null = no limit for the roll (PRE_ROLL) step. */
+      rollPhaseSecondsPerTurn?: number | null;
+      /** Host lobby setting; null = no limit for the main phase (build/trade). */
+      mainPhaseSecondsPerTurn?: number | null;
     }
   | { type: "PLACE_SETUP_SETTLEMENT"; vertexId: number }
   | { type: "PLACE_SETUP_ROAD"; edgeId: number }
@@ -74,6 +78,14 @@ export type WireServerMessage =
       roomExpectedPlayers?: 2 | 3 | 4;
       /** Lobby only: host’s “Victory points to win” setting for START_GAME. */
       roomVictoryPointsToWin?: number;
+      /** Lobby and in-game: time limit for rolling (PRE_ROLL), or null for none. */
+      roomRollPhaseSecondsPerTurn?: number | null;
+      /** Lobby and in-game: time limit for the main phase (MAIN), or null for none. */
+      roomMainPhaseSecondsPerTurn?: number | null;
+      rollTimerDeadlineMs?: number | null;
+      rollTimerPausedLeftMs?: number | null;
+      mainTimerDeadlineMs?: number | null;
+      mainTimerPausedLeftMs?: number | null;
     }
   | { type: "JOINED"; roomCode: string; playerSecret: string; playerIndex: number }
   | {
@@ -98,6 +110,11 @@ export type WireClientMessage =
   | { type: "SET_ROOM_PUBLIC"; isPublic: boolean }
   | { type: "SET_ROOM_EXPECTED_PLAYERS"; expectedPlayerCount: 2 | 3 | 4 }
   | { type: "SET_ROOM_VICTORY_POINTS_TO_WIN"; victoryPointsToWin: number }
+  | {
+      type: "SET_ROOM_PHASE_TIMERS";
+      rollPhaseSecondsPerTurn: number | null;
+      mainPhaseSecondsPerTurn: number | null;
+    }
   /** Host only: clear finished game and return everyone to the lobby (waiting room). */
   | { type: "RETURN_TO_LOBBY" }
   | { type: "KICK_PLAYER"; playerIndex: number }

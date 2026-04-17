@@ -103,15 +103,20 @@ export function deriveGameLogEvents(
   }
 
   if (
-    next.activePlayer !== prev.activePlayer &&
     next.phase === 'PRE_ROLL' &&
+    next.dice === null &&
+    prev.phase !== 'PRE_ROLL' &&
     prev.phase !== 'ENDED'
   ) {
-    push([
-      { kind: 'text', text: '— ' },
-      { kind: 'text', text: name(names, next.activePlayer) },
-      { kind: 'text', text: "'s turn —" },
-    ])
+    const p = next.activePlayer
+    if (p === viewerIndex) {
+      push([{ kind: 'text', text: 'Your turn — roll the dice.' }], 'info', true)
+    } else {
+      push([
+        { kind: 'text', text: name(names, p) },
+        { kind: 'text', text: "'s turn." },
+      ])
+    }
   }
 
   /* --- Setup --- */

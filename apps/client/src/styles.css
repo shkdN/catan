@@ -358,6 +358,16 @@ a {
   min-width: 0;
 }
 
+.lobby-turn-time-select {
+  min-width: 9.5rem;
+}
+
+.lobby-turn-time-note {
+  margin: 0.35rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
 .lobby-start-switch {
   flex: 1 1 10rem;
   min-width: 0;
@@ -3306,8 +3316,59 @@ code {
   opacity: 0.45;
 }
 
+.bottom-bar-end-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.75rem;
+  margin-left: 1.1rem;
+}
+
+.bottom-bar-timer-item {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.12rem;
+}
+
+.bottom-bar-timer-label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(16, 42, 67, 0.72);
+}
+
+.bottom-bar-turn-timer {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 0.28rem 0.55rem;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(25, 45, 70, 0.22);
+  color: #102a43;
+  min-width: 3.1rem;
+  text-align: center;
+}
+
+.bottom-bar-turn-timer--urgent {
+  border-color: rgba(180, 60, 40, 0.55);
+  color: #8b2500;
+  background: rgba(255, 230, 210, 0.95);
+}
+
+.bottom-bar-turn-timer--empty {
+  opacity: 0.75;
+}
+
 .bottom-bar-end {
   margin-left: 1.1rem;
+}
+
+.bottom-bar-end-group .bottom-bar-end {
+  margin-left: 0;
 }
 
 .bottom-bar-hint {

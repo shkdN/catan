@@ -1,4 +1,5 @@
 import { createGameState, applyCommand, gameStateToJson } from "@catan/engine";
+import type { GameState } from "@catan/engine";
 import type { GameCommand, PublicRoomSummary, WireClientMessage, WireServerMessage } from "@catan/shared";
 import cors from "cors";
 import express from "express";
@@ -23,13 +24,23 @@ type Room = {
   code: string;
   hostSecret: string;
   players: Player[];
-  game: import("@catan/engine").GameState | null;
+  game: GameState | null;
   version: number;
   isPublic: boolean;
   /** Host lobby setting; caps joins and must match START_GAME playerCount. */
   expectedPlayerCount: 2 | 3 | 4;
   /** Host lobby setting; must match START_GAME victoryPointsToWin (sanitized). */
   victoryPointsToWin: number;
+  rollPhaseSecondsPerTurn: number | null;
+  mainPhaseSecondsPerTurn: number | null;
+  rollTimerDeadlineMs: number | null;
+  rollTimerPausedLeftMs: number | null;
+  rollTimerAnchorKey: string | null;
+  rollTimerHandle: ReturnType<typeof setTimeout> | null;
+  mainTimerDeadlineMs: number | null;
+  mainTimerPausedLeftMs: number | null;
+  mainTimerAnchorKey: string | null;
+  mainTimerHandle: ReturnType<typeof setTimeout> | null;
 };
 
 const rooms = new Map<string, Room>();
@@ -95,8 +106,12 @@ function randomSecret(): string {
 }
 
 function broadcastRoom(room: Room, io: Server): void {
+  syncRollTimer(room, io);
+  syncMainTimer(room, io);
   const raw = room.game ? gameStateToJson(room.game) : null;
   const playerNames = room.players.map((p) => p.name);
+  const rollOn = room.rollPhaseSecondsPerTurn != null && room.rollPhaseSecondsPerTurn > 0;
+  const mainOn = room.mainPhaseSecondsPerTurn != null && room.mainPhaseSecondsPerTurn > 0;
   const msg: WireServerMessage = {
     type: "STATE",
     state: raw,
@@ -105,6 +120,12 @@ function broadcastRoom(room: Room, io: Server): void {
     roomPublic: room.isPublic,
     roomExpectedPlayers: room.game ? undefined : room.expectedPlayerCount,
     roomVictoryPointsToWin: room.game ? undefined : room.victoryPointsToWin,
+    roomRollPhaseSecondsPerTurn: room.rollPhaseSecondsPerTurn,
+    roomMainPhaseSecondsPerTurn: room.mainPhaseSecondsPerTurn,
+    rollTimerDeadlineMs: room.game && rollOn ? room.rollTimerDeadlineMs : undefined,
+    rollTimerPausedLeftMs: room.game && rollOn ? room.rollTimerPausedLeftMs : undefined,
+    mainTimerDeadlineMs: room.game && mainOn ? room.mainTimerDeadlineMs : undefined,
+    mainTimerPausedLeftMs: room.game && mainOn ? room.mainTimerPausedLeftMs : undefined,
   };
   for (const p of room.players) {
     for (const sid of p.socketIds) io.to(sid).emit("msg", msg);
@@ -117,6 +138,192 @@ function emitPlayerPresence(io: Server, roomCode: string, msg: Extract<WireServe
 
 function findPlayerIndex(room: Room, secret: string): number {
   return room.players.findIndex((p) => p.secret === secret);
+}
+
+function gameTurnAnchor(game: GameState): string | null {
+  if (game.phase === "ENDED") return null;
+  if (game.phase.startsWith("SETUP")) return null;
+  return `${game.activePlayer}:${game.turnNumber}`;
+}
+
+function clearRollTimerSchedule(room: Room): void {
+  if (room.rollTimerHandle != null) {
+    clearTimeout(room.rollTimerHandle);
+    room.rollTimerHandle = null;
+  }
+}
+
+function clearMainTimerSchedule(room: Room): void {
+  if (room.mainTimerHandle != null) {
+    clearTimeout(room.mainTimerHandle);
+    room.mainTimerHandle = null;
+  }
+}
+
+function clearRollTimerState(room: Room): void {
+  clearRollTimerSchedule(room);
+  room.rollTimerDeadlineMs = null;
+  room.rollTimerPausedLeftMs = null;
+  room.rollTimerAnchorKey = null;
+}
+
+function clearMainTimerState(room: Room): void {
+  clearMainTimerSchedule(room);
+  room.mainTimerDeadlineMs = null;
+  room.mainTimerPausedLeftMs = null;
+  room.mainTimerAnchorKey = null;
+}
+
+function clearPhaseTimersState(room: Room): void {
+  clearRollTimerState(room);
+  clearMainTimerState(room);
+}
+
+function scheduleRollTimerFire(room: Room, io: Server): void {
+  clearRollTimerSchedule(room);
+  const d = room.rollTimerDeadlineMs;
+  if (d == null || room.rollPhaseSecondsPerTurn == null) return;
+  const ms = Math.min(Math.max(0, d - Date.now()), 2_147_483_647);
+  room.rollTimerHandle = setTimeout(() => {
+    room.rollTimerHandle = null;
+    onRollTimerFire(room, io);
+  }, ms);
+}
+
+function scheduleMainTimerFire(room: Room, io: Server): void {
+  clearMainTimerSchedule(room);
+  const d = room.mainTimerDeadlineMs;
+  if (d == null || room.mainPhaseSecondsPerTurn == null) return;
+  const ms = Math.min(Math.max(0, d - Date.now()), 2_147_483_647);
+  room.mainTimerHandle = setTimeout(() => {
+    room.mainTimerHandle = null;
+    onMainTimerFire(room, io);
+  }, ms);
+}
+
+function onRollTimerFire(room: Room, io: Server): void {
+  if (!room.game || room.rollPhaseSecondsPerTurn == null) return;
+  const g = room.game;
+  if (g.phase !== "PRE_ROLL") return;
+  const ap = g.activePlayer;
+  const r = applyCommand(g, ap, { type: "ROLL_DICE" });
+  if (!r.ok) {
+    clearRollTimerSchedule(room);
+    room.rollTimerDeadlineMs = null;
+    room.rollTimerPausedLeftMs = room.rollPhaseSecondsPerTurn * 1000;
+    broadcastRoom(room, io);
+    return;
+  }
+  room.game = r.value.state;
+  room.version = room.game.version;
+  broadcastRoom(room, io);
+}
+
+function onMainTimerFire(room: Room, io: Server): void {
+  if (!room.game || room.mainPhaseSecondsPerTurn == null) return;
+  const g = room.game;
+  if (g.phase !== "MAIN") return;
+  const ap = g.activePlayer;
+  const r = applyCommand(g, ap, { type: "END_TURN" });
+  if (!r.ok) {
+    clearMainTimerSchedule(room);
+    room.mainTimerDeadlineMs = null;
+    room.mainTimerPausedLeftMs = room.mainPhaseSecondsPerTurn * 1000;
+    broadcastRoom(room, io);
+    return;
+  }
+  room.game = r.value.state;
+  room.version = room.game.version;
+  broadcastRoom(room, io);
+}
+
+function syncRollTimer(room: Room, io: Server): void {
+  clearRollTimerSchedule(room);
+  const sec = room.rollPhaseSecondsPerTurn;
+  if (!room.game || sec == null || sec <= 0) {
+    clearRollTimerState(room);
+    return;
+  }
+  const g = room.game;
+  const anchor = gameTurnAnchor(g);
+  if (anchor == null) {
+    clearRollTimerState(room);
+    return;
+  }
+  if (g.phase !== "PRE_ROLL") {
+    const mightResume =
+      g.dice === null && (g.phase === "ROBBER_MOVE" || g.phase === "ROBBER_STEAL");
+    if (!mightResume) {
+      clearRollTimerState(room);
+      return;
+    }
+    if (room.rollTimerDeadlineMs != null) {
+      room.rollTimerPausedLeftMs = Math.max(0, room.rollTimerDeadlineMs - Date.now());
+      room.rollTimerDeadlineMs = null;
+    }
+    return;
+  }
+  if (room.rollTimerAnchorKey !== anchor) {
+    room.rollTimerAnchorKey = anchor;
+    room.rollTimerPausedLeftMs = null;
+    room.rollTimerDeadlineMs = Date.now() + sec * 1000;
+  } else if (room.rollTimerDeadlineMs == null) {
+    const resumeMs = room.rollTimerPausedLeftMs ?? sec * 1000;
+    room.rollTimerPausedLeftMs = null;
+    room.rollTimerDeadlineMs = Date.now() + resumeMs;
+  } else if (room.rollTimerDeadlineMs <= Date.now()) {
+    onRollTimerFire(room, io);
+    return;
+  }
+  scheduleRollTimerFire(room, io);
+}
+
+function syncMainTimer(room: Room, io: Server): void {
+  clearMainTimerSchedule(room);
+  const sec = room.mainPhaseSecondsPerTurn;
+  if (!room.game || sec == null || sec <= 0) {
+    clearMainTimerState(room);
+    return;
+  }
+  const g = room.game;
+  const anchor = gameTurnAnchor(g);
+  if (anchor == null) {
+    clearMainTimerState(room);
+    return;
+  }
+  if (g.phase === "PRE_ROLL") {
+    clearMainTimerState(room);
+    return;
+  }
+  if (g.phase !== "MAIN") {
+    const pauseMain =
+      g.phase === "DISCARD" ||
+      g.phase === "ROBBER_MOVE" ||
+      g.phase === "ROBBER_STEAL" ||
+      g.phase === "ROAD_BUILDING";
+    if (!pauseMain) {
+      clearMainTimerState(room);
+      return;
+    }
+    if (room.mainTimerDeadlineMs != null) {
+      room.mainTimerPausedLeftMs = Math.max(0, room.mainTimerDeadlineMs - Date.now());
+      room.mainTimerDeadlineMs = null;
+    }
+    return;
+  }
+  if (room.mainTimerAnchorKey !== anchor) {
+    room.mainTimerAnchorKey = anchor;
+    room.mainTimerPausedLeftMs = null;
+    room.mainTimerDeadlineMs = Date.now() + sec * 1000;
+  } else if (room.mainTimerDeadlineMs == null) {
+    const resumeMs = room.mainTimerPausedLeftMs ?? sec * 1000;
+    room.mainTimerPausedLeftMs = null;
+    room.mainTimerDeadlineMs = Date.now() + resumeMs;
+  } else if (room.mainTimerDeadlineMs <= Date.now()) {
+    onMainTimerFire(room, io);
+    return;
+  }
+  scheduleMainTimerFire(room, io);
 }
 
 const app = express();
@@ -155,6 +362,16 @@ io.on("connection", (socket) => {
         isPublic: Boolean(raw.isPublic),
         expectedPlayerCount: 4,
         victoryPointsToWin: 10,
+        rollPhaseSecondsPerTurn: null,
+        mainPhaseSecondsPerTurn: null,
+        rollTimerDeadlineMs: null,
+        rollTimerPausedLeftMs: null,
+        rollTimerAnchorKey: null,
+        rollTimerHandle: null,
+        mainTimerDeadlineMs: null,
+        mainTimerPausedLeftMs: null,
+        mainTimerAnchorKey: null,
+        mainTimerHandle: null,
       };
       rooms.set(code, room);
       socketPlayer.set(socket.id, { roomCode: code, secret: hostSecret });
@@ -382,6 +599,48 @@ io.on("connection", (socket) => {
       return;
     }
 
+    if (raw.type === "SET_ROOM_PHASE_TIMERS") {
+      const sp = socketPlayer.get(socket.id);
+      if (!sp) {
+        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        return;
+      }
+      const room = rooms.get(sp.roomCode);
+      if (!room) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "That room no longer exists.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      if (sp.secret !== room.hostSecret) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        return;
+      }
+      if (room.game) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        return;
+      }
+      const clampPhase = (v: number) => Math.max(10, Math.min(3600, Math.round(v)));
+      const r = raw.rollPhaseSecondsPerTurn;
+      const m = raw.mainPhaseSecondsPerTurn;
+      if (r !== null) {
+        if (typeof r !== "number" || !Number.isFinite(r)) return;
+        room.rollPhaseSecondsPerTurn = clampPhase(r);
+      } else {
+        room.rollPhaseSecondsPerTurn = null;
+      }
+      if (m !== null) {
+        if (typeof m !== "number" || !Number.isFinite(m)) return;
+        room.mainPhaseSecondsPerTurn = clampPhase(m);
+      } else {
+        room.mainPhaseSecondsPerTurn = null;
+      }
+      broadcastRoom(room, io);
+      return;
+    }
+
     if (raw.type === "RETURN_TO_LOBBY") {
       const sp = socketPlayer.get(socket.id);
       if (!sp) {
@@ -413,6 +672,7 @@ io.on("connection", (socket) => {
         } satisfies WireServerMessage);
         return;
       }
+      clearPhaseTimersState(room);
       room.game = null;
       room.version += 1;
       broadcastRoom(room, io);
@@ -521,6 +781,47 @@ io.on("connection", (socket) => {
           } satisfies WireServerMessage);
           return;
         }
+        const reqRoll =
+          c.rollPhaseSecondsPerTurn === undefined
+            ? room.rollPhaseSecondsPerTurn
+            : c.rollPhaseSecondsPerTurn === null
+              ? null
+              : typeof c.rollPhaseSecondsPerTurn === "number" && Number.isFinite(c.rollPhaseSecondsPerTurn)
+                ? Math.round(c.rollPhaseSecondsPerTurn)
+                : room.rollPhaseSecondsPerTurn;
+        const reqMain =
+          c.mainPhaseSecondsPerTurn === undefined
+            ? room.mainPhaseSecondsPerTurn
+            : c.mainPhaseSecondsPerTurn === null
+              ? null
+              : typeof c.mainPhaseSecondsPerTurn === "number" && Number.isFinite(c.mainPhaseSecondsPerTurn)
+                ? Math.round(c.mainPhaseSecondsPerTurn)
+                : room.mainPhaseSecondsPerTurn;
+        if (reqRoll !== room.rollPhaseSecondsPerTurn || reqMain !== room.mainPhaseSecondsPerTurn) {
+          socket.emit("msg", {
+            type: "ERROR",
+            code: "INVALID_COMMAND",
+            message: "Timer settings do not match the host lobby (refresh or rejoin).",
+          } satisfies WireServerMessage);
+          return;
+        }
+        if (reqRoll != null && (reqRoll < 10 || reqRoll > 3600)) {
+          socket.emit("msg", {
+            type: "ERROR",
+            code: "INVALID_COMMAND",
+            message: "Roll timer must be between 10 and 3600 seconds, or off.",
+          } satisfies WireServerMessage);
+          return;
+        }
+        if (reqMain != null && (reqMain < 10 || reqMain > 3600)) {
+          socket.emit("msg", {
+            type: "ERROR",
+            code: "INVALID_COMMAND",
+            message: "Main-phase timer must be between 10 and 3600 seconds, or off.",
+          } satisfies WireServerMessage);
+          return;
+        }
+        clearPhaseTimersState(room);
         room.game = createGameState(
           c.playerCount,
           c.boardSeed ?? Date.now() % 1_000_000_000,
