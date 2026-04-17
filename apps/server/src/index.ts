@@ -1,4 +1,4 @@
-import { createGameState, applyCommand, gameStateToJson } from "@catan/engine";
+import { autoDiscardSelection, createGameState, applyCommand, gameStateToJson } from "@catan/engine";
 import type { GameState } from "@catan/engine";
 import type { GameCommand, PublicRoomSummary, WireClientMessage, WireServerMessage } from "@catan/shared";
 import cors from "cors";
@@ -41,6 +41,11 @@ type Room = {
   mainTimerPausedLeftMs: number | null;
   mainTimerAnchorKey: string | null;
   mainTimerHandle: ReturnType<typeof setTimeout> | null;
+  discardPhaseSecondsPerTurn: number | null;
+  discardTimerDeadlineMs: number | null;
+  discardTimerPausedLeftMs: number | null;
+  discardTimerAnchorKey: string | null;
+  discardTimerHandle: ReturnType<typeof setTimeout> | null;
 };
 
 const rooms = new Map<string, Room>();
@@ -108,10 +113,12 @@ function randomSecret(): string {
 function broadcastRoom(room: Room, io: Server): void {
   syncRollTimer(room, io);
   syncMainTimer(room, io);
+  syncDiscardTimer(room, io);
   const raw = room.game ? gameStateToJson(room.game) : null;
   const playerNames = room.players.map((p) => p.name);
   const rollOn = room.rollPhaseSecondsPerTurn != null && room.rollPhaseSecondsPerTurn > 0;
   const mainOn = room.mainPhaseSecondsPerTurn != null && room.mainPhaseSecondsPerTurn > 0;
+  const discardOn = room.discardPhaseSecondsPerTurn != null && room.discardPhaseSecondsPerTurn > 0;
   const msg: WireServerMessage = {
     type: "STATE",
     state: raw,
@@ -122,10 +129,13 @@ function broadcastRoom(room: Room, io: Server): void {
     roomVictoryPointsToWin: room.game ? undefined : room.victoryPointsToWin,
     roomRollPhaseSecondsPerTurn: room.rollPhaseSecondsPerTurn,
     roomMainPhaseSecondsPerTurn: room.mainPhaseSecondsPerTurn,
+    roomDiscardPhaseSecondsPerTurn: room.discardPhaseSecondsPerTurn,
     rollTimerDeadlineMs: room.game && rollOn ? room.rollTimerDeadlineMs : undefined,
     rollTimerPausedLeftMs: room.game && rollOn ? room.rollTimerPausedLeftMs : undefined,
     mainTimerDeadlineMs: room.game && mainOn ? room.mainTimerDeadlineMs : undefined,
     mainTimerPausedLeftMs: room.game && mainOn ? room.mainTimerPausedLeftMs : undefined,
+    discardTimerDeadlineMs: room.game && discardOn ? room.discardTimerDeadlineMs : undefined,
+    discardTimerPausedLeftMs: room.game && discardOn ? room.discardTimerPausedLeftMs : undefined,
   };
   for (const p of room.players) {
     for (const sid of p.socketIds) io.to(sid).emit("msg", msg);
@@ -174,9 +184,88 @@ function clearMainTimerState(room: Room): void {
   room.mainTimerAnchorKey = null;
 }
 
+function clearDiscardTimerSchedule(room: Room): void {
+  if (room.discardTimerHandle != null) {
+    clearTimeout(room.discardTimerHandle);
+    room.discardTimerHandle = null;
+  }
+}
+
+function clearDiscardTimerState(room: Room): void {
+  clearDiscardTimerSchedule(room);
+  room.discardTimerDeadlineMs = null;
+  room.discardTimerPausedLeftMs = null;
+  room.discardTimerAnchorKey = null;
+}
+
 function clearPhaseTimersState(room: Room): void {
   clearRollTimerState(room);
   clearMainTimerState(room);
+  clearDiscardTimerState(room);
+}
+
+function discardTimerAnchor(game: GameState): string | null {
+  if (game.phase !== "DISCARD") return null;
+  return `${game.activePlayer}:${game.turnNumber}:discard`;
+}
+
+function scheduleDiscardTimerFire(room: Room, io: Server): void {
+  clearDiscardTimerSchedule(room);
+  const d = room.discardTimerDeadlineMs;
+  if (d == null || room.discardPhaseSecondsPerTurn == null) return;
+  const ms = Math.min(Math.max(0, d - Date.now()), 2_147_483_647);
+  room.discardTimerHandle = setTimeout(() => {
+    room.discardTimerHandle = null;
+    onDiscardTimerFire(room, io);
+  }, ms);
+}
+
+function onDiscardTimerFire(room: Room, io: Server): void {
+  if (!room.game || room.discardPhaseSecondsPerTurn == null) return;
+  let g = room.game;
+  if (g.phase !== "DISCARD") return;
+  let guard = 0;
+  while (g.phase === "DISCARD" && g.discardRequired.size > 0 && guard < 16) {
+    guard++;
+    const p = Math.min(...g.discardRequired.keys());
+    const need = g.discardRequired.get(p);
+    if (need === undefined) break;
+    const cards = autoDiscardSelection(g, p, need);
+    const r = applyCommand(g, p, { type: "DISCARD", cards });
+    if (!r.ok) break;
+    g = r.value.state;
+    room.game = g;
+    room.version = g.version;
+  }
+  broadcastRoom(room, io);
+}
+
+function syncDiscardTimer(room: Room, io: Server): void {
+  clearDiscardTimerSchedule(room);
+  const sec = room.discardPhaseSecondsPerTurn;
+  if (!room.game || sec == null || sec <= 0) {
+    clearDiscardTimerState(room);
+    return;
+  }
+  const g = room.game;
+  const anchor = discardTimerAnchor(g);
+  if (anchor == null) {
+    clearDiscardTimerState(room);
+    return;
+  }
+  if (room.discardTimerAnchorKey !== anchor) {
+    room.discardTimerAnchorKey = anchor;
+    room.discardTimerPausedLeftMs = null;
+    room.discardTimerDeadlineMs = Date.now() + sec * 1000;
+  } else if (room.discardTimerDeadlineMs == null) {
+    const resumeMs = room.discardTimerPausedLeftMs ?? sec * 1000;
+    room.discardTimerPausedLeftMs = null;
+    room.discardTimerDeadlineMs = Date.now() + resumeMs;
+  } else if (room.discardTimerDeadlineMs <= Date.now()) {
+    onDiscardTimerFire(room, io);
+    return;
+  }
+  scheduleDiscardTimerFire(room, io);
 }
 
 function scheduleRollTimerFire(room: Room, io: Server): void {
@@ -372,6 +461,11 @@ io.on("connection", (socket) => {
         mainTimerPausedLeftMs: null,
         mainTimerAnchorKey: null,
         mainTimerHandle: null,
+        discardPhaseSecondsPerTurn: null,
+        discardTimerDeadlineMs: null,
+        discardTimerPausedLeftMs: null,
+        discardTimerAnchorKey: null,
+        discardTimerHandle: null,
       };
       rooms.set(code, room);
       socketPlayer.set(socket.id, { roomCode: code, secret: hostSecret });
@@ -625,6 +719,7 @@ io.on("connection", (socket) => {
       const clampPhase = (v: number) => Math.max(10, Math.min(3600, Math.round(v)));
       const r = raw.rollPhaseSecondsPerTurn;
       const m = raw.mainPhaseSecondsPerTurn;
+      const d = raw.discardPhaseSecondsPerTurn;
       if (r !== null) {
         if (typeof r !== "number" || !Number.isFinite(r)) return;
         room.rollPhaseSecondsPerTurn = clampPhase(r);
@@ -636,6 +731,12 @@ io.on("connection", (socket) => {
         room.mainPhaseSecondsPerTurn = clampPhase(m);
       } else {
         room.mainPhaseSecondsPerTurn = null;
+      }
+      if (d !== null) {
+        if (typeof d !== "number" || !Number.isFinite(d)) return;
+        room.discardPhaseSecondsPerTurn = clampPhase(d);
+      } else {
+        room.discardPhaseSecondsPerTurn = null;
       }
       broadcastRoom(room, io);
       return;
@@ -797,7 +898,19 @@ io.on("connection", (socket) => {
               : typeof c.mainPhaseSecondsPerTurn === "number" && Number.isFinite(c.mainPhaseSecondsPerTurn)
                 ? Math.round(c.mainPhaseSecondsPerTurn)
                 : room.mainPhaseSecondsPerTurn;
-        if (reqRoll !== room.rollPhaseSecondsPerTurn || reqMain !== room.mainPhaseSecondsPerTurn) {
+        const reqDiscard =
+          c.discardPhaseSecondsPerTurn === undefined
+            ? room.discardPhaseSecondsPerTurn
+            : c.discardPhaseSecondsPerTurn === null
+              ? null
+              : typeof c.discardPhaseSecondsPerTurn === "number" && Number.isFinite(c.discardPhaseSecondsPerTurn)
+                ? Math.round(c.discardPhaseSecondsPerTurn)
+                : room.discardPhaseSecondsPerTurn;
+        if (
+          reqRoll !== room.rollPhaseSecondsPerTurn ||
+          reqMain !== room.mainPhaseSecondsPerTurn ||
+          reqDiscard !== room.discardPhaseSecondsPerTurn
+        ) {
           socket.emit("msg", {
             type: "ERROR",
             code: "INVALID_COMMAND",
@@ -818,6 +931,14 @@ io.on("connection", (socket) => {
             type: "ERROR",
             code: "INVALID_COMMAND",
             message: "Main-phase timer must be between 10 and 3600 seconds, or off.",
+          } satisfies WireServerMessage);
+          return;
+        }
+        if (reqDiscard != null && (reqDiscard < 10 || reqDiscard > 3600)) {
+          socket.emit("msg", {
+            type: "ERROR",
+            code: "INVALID_COMMAND",
+            message: "Discard timer must be between 10 and 3600 seconds, or off.",
           } satisfies WireServerMessage);
           return;
         }

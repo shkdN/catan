@@ -93,8 +93,10 @@ type HostControlsProps = {
   setBeginnerMap: (v: boolean) => void;
   roomRollPhaseSecondsPerTurn: number | null;
   roomMainPhaseSecondsPerTurn: number | null;
+  roomDiscardPhaseSecondsPerTurn: number | null;
   onRoomRollPhaseSecondsPerTurn: (v: number | null) => void;
   onRoomMainPhaseSecondsPerTurn: (v: number | null) => void;
+  onRoomDiscardPhaseSecondsPerTurn: (v: number | null) => void;
   onStartGame: () => void;
 };
 
@@ -114,10 +116,11 @@ const PHASE_TIMER_OPTS: { value: string; label: string }[] = [
   { value: "300", label: "5 minutes" },
 ];
 
-function lobbyTimerSettingsNote(roll: number | null, main: number | null): string {
+function lobbyTimerSettingsNote(roll: number | null, main: number | null, discard: number | null): string {
   const r = roll == null ? "none" : `${roll} s`;
   const m = main == null ? "none" : `${main} s`;
-  return `Roll timer: ${r}. Main turn timer: ${m}. The host can change these before the match starts.`;
+  const d = discard == null ? "none" : `${discard} s`;
+  return `Roll timer: ${r}. Main turn timer: ${m}. Shared discard timer: ${d}. The host can change these before the match starts.`;
 }
 
 function clampVictoryPoints(n: number): number {
@@ -136,8 +139,10 @@ function HostLobbyControls({
   setBeginnerMap,
   roomRollPhaseSecondsPerTurn,
   roomMainPhaseSecondsPerTurn,
+  roomDiscardPhaseSecondsPerTurn,
   onRoomRollPhaseSecondsPerTurn,
   onRoomMainPhaseSecondsPerTurn,
+  onRoomDiscardPhaseSecondsPerTurn,
   onStartGame,
 }: HostControlsProps) {
   const [vpDraft, setVpDraft] = useState(() => String(victoryPointsToWin));
@@ -246,6 +251,25 @@ function HostLobbyControls({
               ))}
             </Select>
           </label>
+          <label className="field">
+            <span>Discard timer</span>
+            <Select
+              className="lobby-turn-time-select"
+              id={`${idPrefix}-discard-time`}
+              value={roomDiscardPhaseSecondsPerTurn == null ? "" : String(roomDiscardPhaseSecondsPerTurn)}
+              onChange={(e) => {
+                const raw = e.target.value;
+                if (raw === "") onRoomDiscardPhaseSecondsPerTurn(null);
+                else onRoomDiscardPhaseSecondsPerTurn(Number(raw));
+              }}
+            >
+              {PHASE_TIMER_OPTS.map((o) => (
+                <option key={`discard-${o.value || "x"}`} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
+          </label>
           <div className="switch-field switch-field--inline lobby-start-switch">
             <ToggleSwitch
               id={`${idPrefix}-beginner`}
@@ -290,8 +314,10 @@ type Props = {
   setBeginnerMap: (v: boolean) => void;
   roomRollPhaseSecondsPerTurn: number | null;
   roomMainPhaseSecondsPerTurn: number | null;
+  roomDiscardPhaseSecondsPerTurn: number | null;
   onRoomRollPhaseSecondsPerTurn: (v: number | null) => void;
   onRoomMainPhaseSecondsPerTurn: (v: number | null) => void;
+  onRoomDiscardPhaseSecondsPerTurn: (v: number | null) => void;
   onStartGame: () => void;
   onJoinRoomByCode: (code: string) => void;
   roomCardOnly?: boolean;
@@ -315,8 +341,10 @@ function InRoomLobbyCard({
   onStartGame,
   roomRollPhaseSecondsPerTurn,
   roomMainPhaseSecondsPerTurn,
+  roomDiscardPhaseSecondsPerTurn,
   onRoomRollPhaseSecondsPerTurn,
   onRoomMainPhaseSecondsPerTurn,
+  onRoomDiscardPhaseSecondsPerTurn,
   lobbyPlayerNames,
   viewerPlayerIndex,
 }: Pick<
@@ -335,8 +363,10 @@ function InRoomLobbyCard({
   | "setBeginnerMap"
   | "roomRollPhaseSecondsPerTurn"
   | "roomMainPhaseSecondsPerTurn"
+  | "roomDiscardPhaseSecondsPerTurn"
   | "onRoomRollPhaseSecondsPerTurn"
   | "onRoomMainPhaseSecondsPerTurn"
+  | "onRoomDiscardPhaseSecondsPerTurn"
   | "onStartGame"
   | "lobbyPlayerNames"
   | "viewerPlayerIndex"
@@ -362,7 +392,11 @@ function InRoomLobbyCard({
         )}
         {!isHost ? (
           <p className="card-muted lobby-turn-time-note">
-            {lobbyTimerSettingsNote(roomRollPhaseSecondsPerTurn, roomMainPhaseSecondsPerTurn)}
+            {lobbyTimerSettingsNote(
+              roomRollPhaseSecondsPerTurn,
+              roomMainPhaseSecondsPerTurn,
+              roomDiscardPhaseSecondsPerTurn,
+            )}
           </p>
         ) : null}
         {isHost ? (
@@ -378,8 +412,10 @@ function InRoomLobbyCard({
             setBeginnerMap={setBeginnerMap}
             roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
             roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
+            roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
             onRoomRollPhaseSecondsPerTurn={onRoomRollPhaseSecondsPerTurn}
             onRoomMainPhaseSecondsPerTurn={onRoomMainPhaseSecondsPerTurn}
+            onRoomDiscardPhaseSecondsPerTurn={onRoomDiscardPhaseSecondsPerTurn}
             onStartGame={onStartGame}
           />
         ) : null}
@@ -413,8 +449,10 @@ function LobbyHomePanel({
   onStartGame,
   roomRollPhaseSecondsPerTurn,
   roomMainPhaseSecondsPerTurn,
+  roomDiscardPhaseSecondsPerTurn,
   onRoomRollPhaseSecondsPerTurn,
   onRoomMainPhaseSecondsPerTurn,
+  onRoomDiscardPhaseSecondsPerTurn,
   onJoinRoomByCode,
   lobbyPlayerNames,
   viewerPlayerIndex,
@@ -496,7 +534,11 @@ function LobbyHomePanel({
           )}
           {!isHost ? (
             <p className="card-muted lobby-turn-time-note">
-              {lobbyTimerSettingsNote(roomRollPhaseSecondsPerTurn, roomMainPhaseSecondsPerTurn)}
+              {lobbyTimerSettingsNote(
+                roomRollPhaseSecondsPerTurn,
+                roomMainPhaseSecondsPerTurn,
+                roomDiscardPhaseSecondsPerTurn,
+              )}
             </p>
           ) : null}
           {isHost ? (
@@ -512,8 +554,10 @@ function LobbyHomePanel({
               setBeginnerMap={setBeginnerMap}
               roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
               roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
+              roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
               onRoomRollPhaseSecondsPerTurn={onRoomRollPhaseSecondsPerTurn}
               onRoomMainPhaseSecondsPerTurn={onRoomMainPhaseSecondsPerTurn}
+              onRoomDiscardPhaseSecondsPerTurn={onRoomDiscardPhaseSecondsPerTurn}
               onStartGame={onStartGame}
             />
           ) : null}
@@ -579,8 +623,10 @@ export function LobbyView({ roomCardOnly = false, ...rest }: Props) {
         setBeginnerMap={rest.setBeginnerMap}
         roomRollPhaseSecondsPerTurn={rest.roomRollPhaseSecondsPerTurn}
         roomMainPhaseSecondsPerTurn={rest.roomMainPhaseSecondsPerTurn}
+        roomDiscardPhaseSecondsPerTurn={rest.roomDiscardPhaseSecondsPerTurn}
         onRoomRollPhaseSecondsPerTurn={rest.onRoomRollPhaseSecondsPerTurn}
         onRoomMainPhaseSecondsPerTurn={rest.onRoomMainPhaseSecondsPerTurn}
+        onRoomDiscardPhaseSecondsPerTurn={rest.onRoomDiscardPhaseSecondsPerTurn}
         onStartGame={rest.onStartGame}
         lobbyPlayerNames={rest.lobbyPlayerNames}
         viewerPlayerIndex={rest.viewerPlayerIndex}

@@ -1,4 +1,5 @@
 export { applyCommand } from "./apply-command.js";
+export { autoDiscardSelection } from "./auto-discard.js";
 export {
   buildStandardBoardGraph,
   COLONIST_HARBOR_EDGES_CLOCKWISE,

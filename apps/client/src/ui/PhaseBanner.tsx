@@ -69,6 +69,14 @@ export function PhaseBanner({
     if (youAreActive) return "Your turn";
     return `Turn: ${activeName}`;
   })();
+  const discardMid = (() => {
+    if (game.phase !== "DISCARD") return null;
+    const need = game.discardRequired.get(viewerIndex);
+    if (need != null) {
+      return `Discard ${need} card${need === 1 ? "" : "s"} (half your hand, rounded down).`;
+    }
+    return "Waiting for players to finish discarding.";
+  })();
 
   return (
     <>
@@ -83,7 +91,7 @@ export function PhaseBanner({
         <div className="phase-banner-mid">
           <div className="phase-clean-mid">
             <span className="phase-chip">{phaseLabel}</span>
-            <span className="phase-clean-text">{midText}</span>
+            <span className="phase-clean-text">{game.phase === "DISCARD" && discardMid ? discardMid : midText}</span>
           </div>
         </div>
 

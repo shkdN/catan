@@ -3,21 +3,82 @@ import type { GameCommand, Resource } from "@catan/shared";
 import { RESOURCES } from "@catan/shared";
 import type { GameState } from "@catan/engine";
 import { Check, CircleArrowDown } from "lucide-react";
+import { useSharedDiscardCountdown } from "../hooks/useSharedDiscardCountdown";
 import { ResourceGlyph } from "./ResourceGlyph";
+import { TurnTimerPill } from "./TurnTimerPill";
 
 type Props = {
   game: GameState;
   playerIndex: number;
   discardNeed: number | undefined;
   send: (c: GameCommand) => void;
+  roomDiscardPhaseSecondsPerTurn: number | null;
+  discardTimerDeadlineMs: number | null;
+  discardTimerPausedLeftMs: number | null;
 };
 
 function emptyDraft(): Record<Resource, number> {
   return { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 };
 }
 
-export function MapDiscardOverlay({ game, playerIndex, discardNeed, send }: Props) {
+function DiscardStackButton({
+  resource,
+  count,
+  onClick,
+  disabled,
+  title,
+  variant,
+}: {
+  resource: Resource;
+  count: number;
+  onClick: () => void;
+  disabled?: boolean;
+  title: string;
+  variant: "hand" | "discard";
+}) {
+  const visible = Math.max(1, Math.min(count, 6));
+  return (
+    <button
+      type="button"
+      className={`map-discard-stack map-discard-stack--${resource} ${variant === "hand" ? "map-discard-stack--hand" : ""}`}
+      style={{ ["--stack" as any]: visible } as any}
+      data-count={count}
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+    >
+      {Array.from({ length: visible }, (_, i) => (
+        <span
+          key={i}
+          className="map-discard-stack-card"
+          style={{ ["--i" as any]: i } as any}
+          aria-hidden
+        />
+      ))}
+      <span className="map-discard-stack-top" aria-hidden>
+        <ResourceGlyph resource={resource} size={20} strokeWidth={2} />
+        <span className="map-discard-badge">{count}</span>
+      </span>
+    </button>
+  );
+}
+
+export function MapDiscardOverlay({
+  game,
+  playerIndex,
+  discardNeed,
+  send,
+  roomDiscardPhaseSecondsPerTurn,
+  discardTimerDeadlineMs,
+  discardTimerPausedLeftMs,
+}: Props) {
   const [draft, setDraft] = useState<Record<Resource, number>>(emptyDraft);
+  const discardSecondsLeft = useSharedDiscardCountdown(
+    game.phase,
+    roomDiscardPhaseSecondsPerTurn,
+    discardTimerDeadlineMs,
+    discardTimerPausedLeftMs,
+  );
 
   useEffect(() => {
     if (discardNeed === undefined) {
@@ -61,51 +122,8 @@ export function MapDiscardOverlay({ game, playerIndex, discardNeed, send }: Prop
   }
 
   const canConfirm = selectedTotal === discardNeed;
-
-  function StackButton({
-    resource,
-    count,
-    onClick,
-    disabled,
-    title,
-    variant,
-  }: {
-    resource: Resource;
-    count: number;
-    onClick: () => void;
-    disabled?: boolean;
-    title: string;
-    variant: "hand" | "discard";
-  }) {
-    const visible = Math.max(1, Math.min(count, 6));
-    return (
-      <button
-        type="button"
-        className={`map-discard-stack map-discard-stack--${resource} ${
-          variant === "hand" ? "map-discard-stack--hand" : ""
-        }`}
-        style={{ ["--stack" as any]: visible } as any}
-        data-count={count}
-        onClick={onClick}
-        disabled={disabled}
-        title={title}
-      >
-        {Array.from({ length: visible }, (_, i) => (
-          <span
-            // order matters for stacking; later = top
-            key={i}
-            className="map-discard-stack-card"
-            style={{ ["--i" as any]: i } as any}
-            aria-hidden
-          />
-        ))}
-        <span className="map-discard-stack-top" aria-hidden>
-          <ResourceGlyph resource={resource} size={20} strokeWidth={2} />
-          <span className="map-discard-badge">{count}</span>
-        </span>
-      </button>
-    );
-  }
+  const discardTimerCap = roomDiscardPhaseSecondsPerTurn ?? 0;
+  const showSharedTimer = discardTimerCap > 0 && discardSecondsLeft != null;
 
   return (
     <div className="map-discard-overlay" role="dialog" aria-modal="false" aria-labelledby="map-discard-title">
@@ -114,12 +132,23 @@ export function MapDiscardOverlay({ game, playerIndex, discardNeed, send }: Prop
           <span className="map-discard-header-icon" aria-hidden>
             <CircleArrowDown size={18} strokeWidth={2.2} />
           </span>
-          <h2 id="map-discard-title" className="map-discard-title">
-            Discard cards{" "}
-            <span className={canConfirm ? "map-discard-count map-discard-count--ready" : "map-discard-count"}>
-              ({selectedTotal}/{discardNeed})
-            </span>
-          </h2>
+          <div className="map-discard-header-main">
+            <h2 id="map-discard-title" className="map-discard-title">
+              Discard cards{" "}
+              <span className={canConfirm ? "map-discard-count map-discard-count--ready" : "map-discard-count"}>
+                ({selectedTotal}/{discardNeed})
+              </span>
+            </h2>
+            {showSharedTimer ? (
+              <div className="map-discard-timer" aria-label="Time left to discard">
+                <span className="map-discard-timer-label">Time</span>
+                <TurnTimerPill
+                  seconds={discardSecondsLeft}
+                  warnSeconds={Math.min(20, discardTimerCap)}
+                />
+              </div>
+            ) : null}
+          </div>
           <button
             type="button"
             className="map-discard-confirm"
@@ -151,7 +180,7 @@ export function MapDiscardOverlay({ game, playerIndex, discardNeed, send }: Prop
             const n = draft[r] ?? 0;
             if (n <= 0) return null;
             return (
-              <StackButton
+              <DiscardStackButton
                 key={r}
                 resource={r}
                 count={n}
@@ -171,7 +200,7 @@ export function MapDiscardOverlay({ game, playerIndex, discardNeed, send }: Prop
             const n = remaining[r] ?? 0;
             if (n <= 0) return null;
             return (
-              <StackButton
+              <DiscardStackButton
                 key={r}
                 resource={r}
                 count={n}

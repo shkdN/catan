@@ -89,6 +89,9 @@ export default function PlayApp() {
   const [rollTimerPausedLeftMs, setRollTimerPausedLeftMs] = useState<number | null>(null);
   const [mainTimerDeadlineMs, setMainTimerDeadlineMs] = useState<number | null>(null);
   const [mainTimerPausedLeftMs, setMainTimerPausedLeftMs] = useState<number | null>(null);
+  const [roomDiscardPhaseSecondsPerTurn, setRoomDiscardPhaseSecondsPerTurn] = useState<number | null>(null);
+  const [discardTimerDeadlineMs, setDiscardTimerDeadlineMs] = useState<number | null>(null);
+  const [discardTimerPausedLeftMs, setDiscardTimerPausedLeftMs] = useState<number | null>(null);
   const [roomPublic, setRoomPublic] = useState(false);
   const [createAsPublic, setCreateAsPublic] = useState(false);
   const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[]>([]);
@@ -184,6 +187,9 @@ export default function PlayApp() {
     setRollTimerPausedLeftMs(null);
     setMainTimerDeadlineMs(null);
     setMainTimerPausedLeftMs(null);
+    setRoomDiscardPhaseSecondsPerTurn(null);
+    setDiscardTimerDeadlineMs(null);
+    setDiscardTimerPausedLeftMs(null);
     setGameLog([]);
     setActionMode(null);
     setLobbyError(null);
@@ -258,12 +264,13 @@ export default function PlayApp() {
   );
 
   const emitPhaseTimers = useCallback(
-    (roll: number | null, main: number | null) => {
+    (roll: number | null, main: number | null, discard: number | null) => {
       if (socket && roomCode && playerIndex === 0 && !game) {
         socket.emit("msg", {
           type: "SET_ROOM_PHASE_TIMERS",
           rollPhaseSecondsPerTurn: roll,
           mainPhaseSecondsPerTurn: main,
+          discardPhaseSecondsPerTurn: discard,
         });
       }
     },
@@ -273,17 +280,25 @@ export default function PlayApp() {
   const handleRoomRollPhaseSecondsChange = useCallback(
     (roll: number | null) => {
       setRoomRollPhaseSecondsPerTurn(roll);
-      emitPhaseTimers(roll, roomMainPhaseSecondsPerTurn);
+      emitPhaseTimers(roll, roomMainPhaseSecondsPerTurn, roomDiscardPhaseSecondsPerTurn);
     },
-    [emitPhaseTimers, roomMainPhaseSecondsPerTurn],
+    [emitPhaseTimers, roomMainPhaseSecondsPerTurn, roomDiscardPhaseSecondsPerTurn],
   );
 
   const handleRoomMainPhaseSecondsChange = useCallback(
     (main: number | null) => {
       setRoomMainPhaseSecondsPerTurn(main);
-      emitPhaseTimers(roomRollPhaseSecondsPerTurn, main);
+      emitPhaseTimers(roomRollPhaseSecondsPerTurn, main, roomDiscardPhaseSecondsPerTurn);
     },
-    [emitPhaseTimers, roomRollPhaseSecondsPerTurn],
+    [emitPhaseTimers, roomRollPhaseSecondsPerTurn, roomDiscardPhaseSecondsPerTurn],
+  );
+
+  const handleRoomDiscardPhaseSecondsChange = useCallback(
+    (discard: number | null) => {
+      setRoomDiscardPhaseSecondsPerTurn(discard);
+      emitPhaseTimers(roomRollPhaseSecondsPerTurn, roomMainPhaseSecondsPerTurn, discard);
+    },
+    [emitPhaseTimers, roomRollPhaseSecondsPerTurn, roomMainPhaseSecondsPerTurn],
   );
 
   const leaveRoom = useCallback(() => {
@@ -448,6 +463,9 @@ export default function PlayApp() {
         if (m.roomMainPhaseSecondsPerTurn !== undefined) {
           setRoomMainPhaseSecondsPerTurn(m.roomMainPhaseSecondsPerTurn);
         }
+        if (m.roomDiscardPhaseSecondsPerTurn !== undefined) {
+          setRoomDiscardPhaseSecondsPerTurn(m.roomDiscardPhaseSecondsPerTurn);
+        }
         if (m.state) {
           const nextGame = gameStateFromJson(m.state as SerializedGameState);
           setGame(nextGame);
@@ -457,16 +475,23 @@ export default function PlayApp() {
           const mainOn =
             m.roomMainPhaseSecondsPerTurn != null &&
             m.roomMainPhaseSecondsPerTurn > 0;
+          const discardOn =
+            m.roomDiscardPhaseSecondsPerTurn != null &&
+            m.roomDiscardPhaseSecondsPerTurn > 0;
           setRollTimerDeadlineMs(rollOn ? (m.rollTimerDeadlineMs ?? null) : null);
           setRollTimerPausedLeftMs(rollOn ? (m.rollTimerPausedLeftMs ?? null) : null);
           setMainTimerDeadlineMs(mainOn ? (m.mainTimerDeadlineMs ?? null) : null);
           setMainTimerPausedLeftMs(mainOn ? (m.mainTimerPausedLeftMs ?? null) : null);
+          setDiscardTimerDeadlineMs(discardOn ? (m.discardTimerDeadlineMs ?? null) : null);
+          setDiscardTimerPausedLeftMs(discardOn ? (m.discardTimerPausedLeftMs ?? null) : null);
         } else {
           setGame(null);
           setRollTimerDeadlineMs(null);
           setRollTimerPausedLeftMs(null);
           setMainTimerDeadlineMs(null);
           setMainTimerPausedLeftMs(null);
+          setDiscardTimerDeadlineMs(null);
+          setDiscardTimerPausedLeftMs(null);
         }
       }
     });
@@ -894,8 +919,10 @@ export default function PlayApp() {
               setBeginnerMap={setBeginnerMap}
               roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
               roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
+              roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
               onRoomRollPhaseSecondsPerTurn={handleRoomRollPhaseSecondsChange}
               onRoomMainPhaseSecondsPerTurn={handleRoomMainPhaseSecondsChange}
+              onRoomDiscardPhaseSecondsPerTurn={handleRoomDiscardPhaseSecondsChange}
               onStartGame={() =>
                 send({
                   type: "START_GAME",
@@ -905,6 +932,7 @@ export default function PlayApp() {
                   victoryPointsToWin,
                   rollPhaseSecondsPerTurn: roomRollPhaseSecondsPerTurn,
                   mainPhaseSecondsPerTurn: roomMainPhaseSecondsPerTurn,
+                  discardPhaseSecondsPerTurn: roomDiscardPhaseSecondsPerTurn,
                 })
               }
               lobbyPlayerNames={playerNames}
@@ -945,8 +973,10 @@ export default function PlayApp() {
               setBeginnerMap={setBeginnerMap}
               roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
               roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
+              roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
               onRoomRollPhaseSecondsPerTurn={handleRoomRollPhaseSecondsChange}
               onRoomMainPhaseSecondsPerTurn={handleRoomMainPhaseSecondsChange}
+              onRoomDiscardPhaseSecondsPerTurn={handleRoomDiscardPhaseSecondsChange}
               onStartGame={() =>
                 send({
                   type: "START_GAME",
@@ -956,6 +986,7 @@ export default function PlayApp() {
                   victoryPointsToWin,
                   rollPhaseSecondsPerTurn: roomRollPhaseSecondsPerTurn,
                   mainPhaseSecondsPerTurn: roomMainPhaseSecondsPerTurn,
+                  discardPhaseSecondsPerTurn: roomDiscardPhaseSecondsPerTurn,
                 })
               }
               roomCardOnly
@@ -1011,7 +1042,15 @@ export default function PlayApp() {
               </BoardCanvas>
               <MapGameToast toasts={mapToasts} />
               <MapTradeOfferOverlay game={game} viewerIndex={playerIndex} playerNames={namesForRoster} send={send} />
-              <MapDiscardOverlay game={game} playerIndex={playerIndex} discardNeed={discardNeed} send={send} />
+              <MapDiscardOverlay
+                game={game}
+                playerIndex={playerIndex}
+                discardNeed={discardNeed}
+                send={send}
+                roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
+                discardTimerDeadlineMs={discardTimerDeadlineMs}
+                discardTimerPausedLeftMs={discardTimerPausedLeftMs}
+              />
               <MapStealChoiceOverlay
                 game={game}
                 active={Boolean(active)}

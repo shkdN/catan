@@ -42,6 +42,7 @@ export function PlayerRoster({
         const name = playerNames[p] ?? `Player ${p}`
         const isSelf = p === viewerIndex
         const isTurn = game.activePlayer === p
+        const mustDiscard = game.phase === 'DISCARD' && game.discardRequired.has(p)
         const hasLongestRoad = game.longestRoadPlayer === p
         const hasLargestArmy = game.largestArmyPlayer === p
         const hand = totalCards(game.resources[p])
@@ -59,7 +60,7 @@ export function PlayerRoster({
         return (
           <div
             key={p}
-            className={`player-roster-card${isTurn ? ' is-turn' : ''}${isSelf ? ' is-self' : ''}`}
+            className={`player-roster-card${isTurn ? ' is-turn' : ''}${isSelf ? ' is-self' : ''}${mustDiscard ? ' is-must-discard' : ''}`}
             style={{ borderLeftColor: accent }}
           >
             <div className="player-roster-row">

@@ -945,6 +945,20 @@ code {
     var(--shadow-soft);
 }
 
+.player-roster-card.is-must-discard {
+  background: #fff6ed;
+  box-shadow:
+    0 0 0 2px rgba(230, 81, 0, 0.9),
+    var(--shadow-soft);
+}
+
+.player-roster-card.is-must-discard.is-turn {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 4px rgba(230, 81, 0, 0.45),
+    var(--shadow-soft);
+}
+
 .player-roster-card.is-self {
   background: #f9fff9;
 }
@@ -2622,6 +2636,49 @@ code {
   align-items: center;
   gap: 0.4rem;
   margin-bottom: 0.25rem;
+}
+
+.map-discard-header-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+}
+
+.map-discard-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.map-discard-timer-label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: rgba(191, 54, 12, 0.92);
+}
+
+.map-discard-timer .bottom-bar-turn-timer {
+  background: #e3f2fd;
+  border-color: rgba(13, 71, 161, 0.4);
+  color: #0d47a1;
+}
+
+.map-discard-timer .bottom-bar-turn-timer--urgent {
+  background: #ffe0d5;
+  border-color: rgba(180, 60, 40, 0.55);
+  color: #8b2500;
+}
+
+.map-discard-timer .bottom-bar-turn-timer--empty {
+  opacity: 1;
+  color: #5d4037;
+  background: #efebe9;
+  border-color: rgba(93, 64, 55, 0.35);
 }
 
 .map-discard-header-icon {

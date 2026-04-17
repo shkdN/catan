@@ -23,6 +23,8 @@ export type GameCommand =
       rollPhaseSecondsPerTurn?: number | null;
       /** Host lobby setting; null = no limit for the main phase (build/trade). */
       mainPhaseSecondsPerTurn?: number | null;
+      /** Host lobby setting; null = no shared time limit for the discard-after-7 step. */
+      discardPhaseSecondsPerTurn?: number | null;
     }
   | { type: "PLACE_SETUP_SETTLEMENT"; vertexId: number }
   | { type: "PLACE_SETUP_ROAD"; edgeId: number }
@@ -86,6 +88,9 @@ export type WireServerMessage =
       rollTimerPausedLeftMs?: number | null;
       mainTimerDeadlineMs?: number | null;
       mainTimerPausedLeftMs?: number | null;
+      roomDiscardPhaseSecondsPerTurn?: number | null;
+      discardTimerDeadlineMs?: number | null;
+      discardTimerPausedLeftMs?: number | null;
     }
   | { type: "JOINED"; roomCode: string; playerSecret: string; playerIndex: number }
   | {
@@ -114,6 +119,7 @@ export type WireClientMessage =
       type: "SET_ROOM_PHASE_TIMERS";
       rollPhaseSecondsPerTurn: number | null;
       mainPhaseSecondsPerTurn: number | null;
+      discardPhaseSecondsPerTurn: number | null;
     }
   /** Host only: clear finished game and return everyone to the lobby (waiting room). */
   | { type: "RETURN_TO_LOBBY" }
