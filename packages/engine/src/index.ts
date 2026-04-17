@@ -1,5 +1,6 @@
 export { applyCommand } from "./apply-command.js";
 export { autoDiscardSelection } from "./auto-discard.js";
+export { pickAutoRobberHex, pickAutoStealVictim } from "./auto-robber.js";
 export {
   buildStandardBoardGraph,
   COLONIST_HARBOR_EDGES_CLOCKWISE,

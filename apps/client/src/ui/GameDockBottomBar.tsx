@@ -78,6 +78,7 @@ export function GameDockBottomBar({
   const preRoll = game.phase === "PRE_ROLL";
   const main = game.phase === "MAIN";
   const rb = game.phase === "ROAD_BUILDING";
+  const rob = game.phase === "ROBBER_MOVE" || game.phase === "ROBBER_STEAL";
   const rollTimerOn = roomRollPhaseSecondsPerTurn != null && roomRollPhaseSecondsPerTurn > 0;
   const mainTimerOn = roomMainPhaseSecondsPerTurn != null && roomMainPhaseSecondsPerTurn > 0;
   const rollSecondsLeft = useTurnCountdown(
@@ -85,9 +86,12 @@ export function GameDockBottomBar({
     active && preRoll && rollTimerOn ? rollTimerPausedLeftMs : null,
   );
   const mainSecondsLeft = useTurnCountdown(
-    active && (main || rb) && mainTimerOn ? mainTimerDeadlineMs : null,
-    active && (main || rb) && mainTimerOn ? mainTimerPausedLeftMs : null,
+    active && (main || rb || rob) && mainTimerOn ? mainTimerDeadlineMs : null,
+    active && (main || rb || rob) && mainTimerOn ? mainTimerPausedLeftMs : null,
   );
+  const showRobberTimerRow =
+    rob && active && mainTimerOn && mainSecondsLeft !== null;
+  const showBottomActionsRow = showBuildBar || showRobberTimerRow;
   const canUseDev = active && game.phase === "MAIN";
   const devHand = game.devHands[playerIndex] ?? [];
 
@@ -354,8 +358,9 @@ export function GameDockBottomBar({
           </div>
         </div>
       </div>
-      {showBuildBar && (
+      {showBottomActionsRow && (
         <div className="bottom-bar-actions">
+          {showBuildBar ? (
           <div className="bottom-bar-build">
             <BuildCostTooltip cost={COST_ROAD} hand={myRes} label="Road" hint={roadHint}>
               <button
@@ -428,9 +433,10 @@ export function GameDockBottomBar({
               </button>
             </BuildCostTooltip>
           </div>
+          ) : null}
           {active &&
           ((preRoll && rollTimerOn && rollSecondsLeft !== null) ||
-            ((main || rb) && mainTimerOn && mainSecondsLeft !== null) ||
+            ((main || rb || rob) && mainTimerOn && mainSecondsLeft !== null) ||
             main) ? (
             <div className="bottom-bar-end-group">
               {active && preRoll && rollTimerOn && rollSecondsLeft !== null ? (
@@ -442,7 +448,7 @@ export function GameDockBottomBar({
                   />
                 </div>
               ) : null}
-              {active && (main || rb) && mainTimerOn && mainSecondsLeft !== null ? (
+              {active && (main || rb || rob) && mainTimerOn && mainSecondsLeft !== null ? (
                 <div className="bottom-bar-timer-item">
                   <span className="bottom-bar-timer-label">Turn</span>
                   <TurnTimerPill

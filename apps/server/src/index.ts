@@ -1,4 +1,11 @@
-import { autoDiscardSelection, createGameState, applyCommand, gameStateToJson } from "@catan/engine";
+import {
+  autoDiscardSelection,
+  createGameState,
+  applyCommand,
+  gameStateToJson,
+  pickAutoRobberHex,
+  pickAutoStealVictim,
+} from "@catan/engine";
 import type { GameState } from "@catan/engine";
 import type { GameCommand, PublicRoomSummary, WireClientMessage, WireServerMessage } from "@catan/shared";
 import cors from "cors";
@@ -310,20 +317,75 @@ function onRollTimerFire(room: Room, io: Server): void {
 
 function onMainTimerFire(room: Room, io: Server): void {
   if (!room.game || room.mainPhaseSecondsPerTurn == null) return;
-  const g = room.game;
-  if (g.phase !== "MAIN") return;
+  let g = room.game;
   const ap = g.activePlayer;
-  const r = applyCommand(g, ap, { type: "END_TURN" });
-  if (!r.ok) {
-    clearMainTimerSchedule(room);
-    room.mainTimerDeadlineMs = null;
-    room.mainTimerPausedLeftMs = room.mainPhaseSecondsPerTurn * 1000;
-    broadcastRoom(room, io);
+  let guard = 0;
+  while (guard++ < 8) {
+    if (g.phase === "MAIN") {
+      const r = applyCommand(g, ap, { type: "END_TURN" });
+      if (!r.ok) {
+        clearMainTimerSchedule(room);
+        room.mainTimerDeadlineMs = null;
+        room.mainTimerPausedLeftMs = room.mainPhaseSecondsPerTurn * 1000;
+        broadcastRoom(room, io);
+        return;
+      }
+      room.game = r.value.state;
+      room.version = room.game.version;
+      broadcastRoom(room, io);
+      return;
+    }
+    if (g.phase === "ROBBER_MOVE") {
+      const hex = pickAutoRobberHex(g, ap);
+      if (hex == null) {
+        clearMainTimerSchedule(room);
+        room.mainTimerDeadlineMs = null;
+        room.mainTimerPausedLeftMs = room.mainPhaseSecondsPerTurn * 1000;
+        broadcastRoom(room, io);
+        return;
+      }
+      const r = applyCommand(g, ap, { type: "MOVE_ROBBER", hexId: hex });
+      if (!r.ok) {
+        clearMainTimerSchedule(room);
+        room.mainTimerDeadlineMs = null;
+        room.mainTimerPausedLeftMs = room.mainPhaseSecondsPerTurn * 1000;
+        broadcastRoom(room, io);
+        return;
+      }
+      g = r.value.state;
+      room.game = g;
+      room.version = g.version;
+      if (g.phase !== "ROBBER_STEAL") {
+        broadcastRoom(room, io);
+        return;
+      }
+      continue;
+    }
+    if (g.phase === "ROBBER_STEAL") {
+      const victim = pickAutoStealVictim(g, ap);
+      if (victim == null) {
+        clearMainTimerSchedule(room);
+        room.mainTimerDeadlineMs = null;
+        room.mainTimerPausedLeftMs = room.mainPhaseSecondsPerTurn * 1000;
+        broadcastRoom(room, io);
+        return;
+      }
+      const r = applyCommand(g, ap, { type: "CHOOSE_STEAL_TARGET", victimPlayerIndex: victim });
+      if (!r.ok) {
+        clearMainTimerSchedule(room);
+        room.mainTimerDeadlineMs = null;
+        room.mainTimerPausedLeftMs = room.mainPhaseSecondsPerTurn * 1000;
+        broadcastRoom(room, io);
+        return;
+      }
+      g = r.value.state;
+      room.game = g;
+      room.version = g.version;
+      broadcastRoom(room, io);
+      return;
+    }
     return;
   }
-  room.game = r.value.state;
-  room.version = room.game.version;
-  broadcastRoom(room, io);
 }
 
 function syncRollTimer(room: Room, io: Server): void {
@@ -384,12 +446,10 @@ function syncMainTimer(room: Room, io: Server): void {
     clearMainTimerState(room);
     return;
   }
-  if (g.phase !== "MAIN") {
-    const pauseMain =
-      g.phase === "DISCARD" ||
-      g.phase === "ROBBER_MOVE" ||
-      g.phase === "ROBBER_STEAL" ||
-      g.phase === "ROAD_BUILDING";
+  const mainTimerPhases =
+    g.phase === "MAIN" || g.phase === "ROBBER_MOVE" || g.phase === "ROBBER_STEAL";
+  if (!mainTimerPhases) {
+    const pauseMain = g.phase === "DISCARD" || g.phase === "ROAD_BUILDING";
     if (!pauseMain) {
       clearMainTimerState(room);
       return;

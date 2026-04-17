@@ -945,20 +945,6 @@ code {
     var(--shadow-soft);
 }
 
-.player-roster-card.is-must-discard {
-  background: #fff6ed;
-  box-shadow:
-    0 0 0 2px rgba(230, 81, 0, 0.9),
-    var(--shadow-soft);
-}
-
-.player-roster-card.is-must-discard.is-turn {
-  box-shadow:
-    0 0 0 2px var(--accent),
-    0 0 0 4px rgba(230, 81, 0, 0.45),
-    var(--shadow-soft);
-}
-
 .player-roster-card.is-self {
   background: #f9fff9;
 }
