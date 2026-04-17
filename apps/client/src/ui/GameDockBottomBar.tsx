@@ -45,28 +45,37 @@ export function GameDockBottomBar({
   const affordSettlement = canPay(myRes, COST_SETTLEMENT);
   const affordCity = canPay(myRes, COST_CITY);
   const affordDev = canPay(myRes, COST_DEV);
-  const hasSettlementToUpgrade = [...game.settlements.entries()].some(([, pl]) => pl === playerIndex);
+  const hasSettlementToUpgrade = [...game.settlements.entries()].some(
+    ([, pl]) => pl === playerIndex,
+  );
   const roadLimit = game.roadsBuilt[playerIndex] >= 15;
   const settlementsFull = game.settlementsBuilt[playerIndex] >= 5;
   const citiesFull = game.citiesBuilt[playerIndex] >= 4;
 
   const legalRoadCount = useMemo(
     () =>
-      legalRoadEdges(game.graph, playerIndex, game.roads, game.settlements, game.cities, null).length,
+      legalRoadEdges(game.graph, playerIndex, game.roads, game.settlements, game.cities, null)
+        .length,
     [game.graph, playerIndex, game.roads, game.settlements, game.cities],
   );
 
   const legalSettlementCount = useMemo(
     () =>
-      legalSettlementVertices(game.graph, game.settlements, game.cities, game.roads, playerIndex, true).length,
+      legalSettlementVertices(
+        game.graph,
+        game.settlements,
+        game.cities,
+        game.roads,
+        playerIndex,
+        true,
+      ).length,
     [game.graph, game.settlements, game.cities, game.roads, playerIndex],
   );
 
   const noRoadSites = !roadLimit && legalRoadCount === 0;
   const noSettlementSites = legalSettlementCount === 0;
 
-  const roadBtnDisabled =
-    roadLimit || (game.phase === "MAIN" && (!affordRoad || noRoadSites));
+  const roadBtnDisabled = roadLimit || (game.phase === "MAIN" && (!affordRoad || noRoadSites));
   const settleBtnDisabled =
     !affordSettlement || settlementsFull || (game.phase === "MAIN" && noSettlementSites);
   const cityBtnDisabled = !affordCity || citiesFull || !hasSettlementToUpgrade;
@@ -94,8 +103,7 @@ export function GameDockBottomBar({
   const showBottomActionsRow = showBuildBar || showRobberTimerRow;
   const showRollTimerPill = preRoll && rollTimerOn && rollSecondsLeft !== null;
   const showTurnTimerPill = (main || rb || rob) && mainTimerOn && mainSecondsLeft !== null;
-  const activePlayerDisplayName =
-    playerNames[game.activePlayer] ?? `Player ${game.activePlayer}`;
+  const activePlayerDisplayName = playerNames[game.activePlayer] ?? `Player ${game.activePlayer}`;
   const endTurnAllowed = active && main;
   const endTurnTitle = endTurnAllowed
     ? undefined
@@ -174,7 +182,8 @@ export function GameDockBottomBar({
     if (phaseBlock) return phaseBlock;
     if (rb) return "Unavailable while placing free roads from Road Building.";
     if (main) {
-      if (!hasSettlementToUpgrade) return "You need at least one settlement on the board to upgrade.";
+      if (!hasSettlementToUpgrade)
+        return "You need at least one settlement on the board to upgrade.";
       if (citiesFull) return "You already have the maximum number of cities (4).";
       if (!affordCity) return undefined;
       return undefined;
@@ -224,7 +233,10 @@ export function GameDockBottomBar({
                               : g.kind;
 
                   return (
-                    <div key={g.kind} className={`bottom-bar-dev-pop${blocked ? " is-locked" : ""}`}>
+                    <div
+                      key={g.kind}
+                      className={`bottom-bar-dev-pop${blocked ? " is-locked" : ""}`}
+                    >
                       <button
                         type="button"
                         className="bottom-bar-dev-card"
@@ -241,129 +253,149 @@ export function GameDockBottomBar({
                           setOpenDevKind((prev) => (prev === g.kind ? null : g.kind));
                         }}
                       >
-                        <img className="bottom-bar-dev-icon" src={SPRITES.developmentCard} alt="" aria-hidden />
+                        <img
+                          className="bottom-bar-dev-icon"
+                          src={SPRITES.developmentCard}
+                          alt=""
+                          aria-hidden
+                        />
                         <span className="bottom-bar-dev-kind">
                           {kindLabel}
                           {g.count > 1 ? ` x${g.count}` : ""}
                         </span>
                       </button>
                       {isOpen && (
-                        <div className="bottom-bar-dev-panel" role="dialog" aria-label={`${kindLabel} actions`}>
-                        {g.kind === "vp" ? (
-                          <p className="card-muted bottom-bar-dev-blocked" style={{ margin: 0 }}>
-                            Victory points are counted automatically.
-                          </p>
-                        ) : blocked ? (
-                          <p className="card-muted bottom-bar-dev-blocked">
-                            {mustBeActive
-                              ? "Not your turn."
-                              : game.phase !== "MAIN"
-                                ? "Playable only during the main phase."
-                                : game.devPlayedThisTurn
-                                  ? "You already played a development card this turn."
-                                  : g.allBoughtThisTurn
-                                  ? "You can’t play a development card on the same turn you bought it."
-                                  : "No playable card of this type right now."}
-                          </p>
-                        ) : g.kind === "knight" ? (
-                          <button
-                            type="button"
-                            className="btn-primary"
-                            onClick={() => {
-                              send({ type: "PLAY_KNIGHT", handIndex: g.playableHandIndex! });
-                              setOpenDevKind(null);
-                            }}
-                          >
-                            Play Knight
-                          </button>
-                        ) : g.kind === "road_building" ? (
-                          <button
-                            type="button"
-                            className="btn-primary"
-                            onClick={() => {
-                              send({ type: "PLAY_ROAD_BUILDING", handIndex: g.playableHandIndex! });
-                              setOpenDevKind(null);
-                            }}
-                          >
-                            Play Road Building
-                          </button>
-                        ) : g.kind === "monopoly" ? (
-                          <div className="bottom-bar-dev-actions">
-                            <label className="field">
-                              <span>Resource</span>
-                              <select
-                                value={monoPick}
-                                onChange={(e) => setMonoPick(e.target.value as Resource)}
-                              >
-                                {RESOURCES.map((r) => (
-                                  <option key={r} value={r}>
-                                    {r}
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
-                            <button
-                              type="button"
-                              className="btn-primary"
-                              onClick={() => {
-                                send({ type: "PLAY_MONOPOLY", handIndex: g.playableHandIndex!, resource: monoPick });
-                                setOpenDevKind(null);
-                              }}
-                            >
-                              Play Monopoly
-                            </button>
-                          </div>
-                        ) : g.kind === "year_of_plenty" ? (
-                          <div className="bottom-bar-dev-actions">
-                            <label className="field">
-                              <span>Pick 1</span>
-                              <select
-                                value={yop[0]}
-                                onChange={(e) => setYop([e.target.value as Resource, yop[1]])}
-                              >
-                                {RESOURCES.map((r) => (
-                                  <option key={r} value={r}>
-                                    {r}
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
-                            <label className="field">
-                              <span>Pick 2</span>
-                              <select
-                                value={yop[1]}
-                                onChange={(e) => setYop([yop[0], e.target.value as Resource])}
-                              >
-                                {RESOURCES.map((r) => (
-                                  <option key={`b-${r}`} value={r}>
-                                    {r}
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
-                            <button
-                              type="button"
-                              className="btn-primary"
-                              onClick={() => {
-                                send({ type: "PLAY_YEAR_OF_PLENTY", handIndex: g.playableHandIndex!, picks: yop });
-                                setOpenDevKind(null);
-                              }}
-                            >
-                              Play Year of Plenty
-                            </button>
-                          </div>
-                        ) : (
-                          <p className="card-muted bottom-bar-dev-blocked" style={{ margin: 0 }}>
-                            No actions available.
-                          </p>
-                        )}
-                        <button
-                          type="button"
-                          className="btn-ghost bottom-bar-dev-close"
-                          onClick={() => setOpenDevKind(null)}
+                        <div
+                          className="bottom-bar-dev-panel"
+                          role="dialog"
+                          aria-label={`${kindLabel} actions`}
                         >
-                          Close
-                        </button>
+                          {g.kind === "vp" ? (
+                            <p className="card-muted bottom-bar-dev-blocked" style={{ margin: 0 }}>
+                              Victory points are counted automatically.
+                            </p>
+                          ) : blocked ? (
+                            <p className="card-muted bottom-bar-dev-blocked">
+                              {mustBeActive
+                                ? "Not your turn."
+                                : game.phase !== "MAIN"
+                                  ? "Playable only during the main phase."
+                                  : game.devPlayedThisTurn
+                                    ? "You already played a development card this turn."
+                                    : g.allBoughtThisTurn
+                                      ? "You can’t play a development card on the same turn you bought it."
+                                      : "No playable card of this type right now."}
+                            </p>
+                          ) : g.kind === "knight" ? (
+                            <button
+                              type="button"
+                              className="btn-primary"
+                              onClick={() => {
+                                send({ type: "PLAY_KNIGHT", handIndex: g.playableHandIndex! });
+                                setOpenDevKind(null);
+                              }}
+                            >
+                              Play Knight
+                            </button>
+                          ) : g.kind === "road_building" ? (
+                            <button
+                              type="button"
+                              className="btn-primary"
+                              onClick={() => {
+                                send({
+                                  type: "PLAY_ROAD_BUILDING",
+                                  handIndex: g.playableHandIndex!,
+                                });
+                                setOpenDevKind(null);
+                              }}
+                            >
+                              Play Road Building
+                            </button>
+                          ) : g.kind === "monopoly" ? (
+                            <div className="bottom-bar-dev-actions">
+                              <label className="field">
+                                <span>Resource</span>
+                                <select
+                                  value={monoPick}
+                                  onChange={(e) => setMonoPick(e.target.value as Resource)}
+                                >
+                                  {RESOURCES.map((r) => (
+                                    <option key={r} value={r}>
+                                      {r}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                              <button
+                                type="button"
+                                className="btn-primary"
+                                onClick={() => {
+                                  send({
+                                    type: "PLAY_MONOPOLY",
+                                    handIndex: g.playableHandIndex!,
+                                    resource: monoPick,
+                                  });
+                                  setOpenDevKind(null);
+                                }}
+                              >
+                                Play Monopoly
+                              </button>
+                            </div>
+                          ) : g.kind === "year_of_plenty" ? (
+                            <div className="bottom-bar-dev-actions">
+                              <label className="field">
+                                <span>Pick 1</span>
+                                <select
+                                  value={yop[0]}
+                                  onChange={(e) => setYop([e.target.value as Resource, yop[1]])}
+                                >
+                                  {RESOURCES.map((r) => (
+                                    <option key={r} value={r}>
+                                      {r}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                              <label className="field">
+                                <span>Pick 2</span>
+                                <select
+                                  value={yop[1]}
+                                  onChange={(e) => setYop([yop[0], e.target.value as Resource])}
+                                >
+                                  {RESOURCES.map((r) => (
+                                    <option key={`b-${r}`} value={r}>
+                                      {r}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                              <button
+                                type="button"
+                                className="btn-primary"
+                                onClick={() => {
+                                  send({
+                                    type: "PLAY_YEAR_OF_PLENTY",
+                                    handIndex: g.playableHandIndex!,
+                                    picks: yop,
+                                  });
+                                  setOpenDevKind(null);
+                                }}
+                              >
+                                Play Year of Plenty
+                              </button>
+                            </div>
+                          ) : (
+                            <p className="card-muted bottom-bar-dev-blocked" style={{ margin: 0 }}>
+                              No actions available.
+                            </p>
+                          )}
+                          <button
+                            type="button"
+                            className="btn-ghost bottom-bar-dev-close"
+                            onClick={() => setOpenDevKind(null)}
+                          >
+                            Close
+                          </button>
                         </div>
                       )}
                     </div>
@@ -377,83 +409,95 @@ export function GameDockBottomBar({
       {showBottomActionsRow && (
         <div className="bottom-bar-actions">
           {showBuildBar ? (
-          <div className="bottom-bar-build">
-            <BuildCostTooltip cost={COST_ROAD} hand={myRes} label="Road" hint={roadHint}>
-              <button
-                type="button"
-                className={`bottom-bar-build-btn${actionMode === "road" || rb ? " btn-primary" : ""}${
-                  roadLocked ? " is-locked" : ""
-                }`}
-                aria-disabled={roadLocked}
-                tabIndex={roadLocked ? -1 : 0}
-                aria-label="Road"
-                onClick={() => {
-                  if (roadLocked) return;
-                  if (rb) return;
-                  if (actionMode === "road") setActionMode(null);
-                  else setActionMode("road");
-                }}
+            <div className="bottom-bar-build">
+              <BuildCostTooltip cost={COST_ROAD} hand={myRes} label="Road" hint={roadHint}>
+                <button
+                  type="button"
+                  className={`bottom-bar-build-btn${actionMode === "road" || rb ? " btn-primary" : ""}${
+                    roadLocked ? " is-locked" : ""
+                  }`}
+                  aria-disabled={roadLocked}
+                  tabIndex={roadLocked ? -1 : 0}
+                  aria-label="Road"
+                  onClick={() => {
+                    if (roadLocked) return;
+                    if (rb) return;
+                    if (actionMode === "road") setActionMode(null);
+                    else setActionMode("road");
+                  }}
+                >
+                  Road
+                </button>
+              </BuildCostTooltip>
+              <BuildCostTooltip
+                cost={COST_SETTLEMENT}
+                hand={myRes}
+                label="Settlement"
+                hint={settlementHint}
               >
-                Road
-              </button>
-            </BuildCostTooltip>
-            <BuildCostTooltip cost={COST_SETTLEMENT} hand={myRes} label="Settlement" hint={settlementHint}>
-              <button
-                type="button"
-                className={`bottom-bar-build-btn${actionMode === "settlement" ? " btn-primary" : ""}${
-                  settlementLocked ? " is-locked" : ""
-                }`}
-                aria-disabled={settlementLocked}
-                tabIndex={settlementLocked ? -1 : 0}
-                aria-label="Settlement"
-                onClick={() => {
-                  if (settlementLocked) return;
-                  if (actionMode === "settlement") setActionMode(null);
-                  else setActionMode("settlement");
-                }}
+                <button
+                  type="button"
+                  className={`bottom-bar-build-btn${actionMode === "settlement" ? " btn-primary" : ""}${
+                    settlementLocked ? " is-locked" : ""
+                  }`}
+                  aria-disabled={settlementLocked}
+                  tabIndex={settlementLocked ? -1 : 0}
+                  aria-label="Settlement"
+                  onClick={() => {
+                    if (settlementLocked) return;
+                    if (actionMode === "settlement") setActionMode(null);
+                    else setActionMode("settlement");
+                  }}
+                >
+                  Settlement
+                </button>
+              </BuildCostTooltip>
+              <BuildCostTooltip cost={COST_CITY} hand={myRes} label="City" hint={cityHint}>
+                <button
+                  type="button"
+                  className={`bottom-bar-build-btn${actionMode === "city" ? " btn-primary" : ""}${
+                    cityLocked ? " is-locked" : ""
+                  }`}
+                  aria-disabled={cityLocked}
+                  tabIndex={cityLocked ? -1 : 0}
+                  aria-label="City"
+                  onClick={() => {
+                    if (cityLocked) return;
+                    if (actionMode === "city") setActionMode(null);
+                    else setActionMode("city");
+                  }}
+                >
+                  City
+                </button>
+              </BuildCostTooltip>
+              <BuildCostTooltip
+                cost={COST_DEV}
+                hand={myRes}
+                label="Development card"
+                hint={devHint}
               >
-                Settlement
-              </button>
-            </BuildCostTooltip>
-            <BuildCostTooltip cost={COST_CITY} hand={myRes} label="City" hint={cityHint}>
-              <button
-                type="button"
-                className={`bottom-bar-build-btn${actionMode === "city" ? " btn-primary" : ""}${
-                  cityLocked ? " is-locked" : ""
-                }`}
-                aria-disabled={cityLocked}
-                tabIndex={cityLocked ? -1 : 0}
-                aria-label="City"
-                onClick={() => {
-                  if (cityLocked) return;
-                  if (actionMode === "city") setActionMode(null);
-                  else setActionMode("city");
-                }}
-              >
-                City
-              </button>
-            </BuildCostTooltip>
-            <BuildCostTooltip cost={COST_DEV} hand={myRes} label="Development card" hint={devHint}>
-              <button
-                type="button"
-                className={`bottom-bar-build-btn bottom-bar-dev-buy${devLocked ? " is-locked" : ""}`}
-                aria-disabled={devLocked}
-                tabIndex={devLocked ? -1 : 0}
-                aria-label="Development card"
-                onClick={() => {
-                  if (devLocked) return;
-                  send({ type: "BUY_DEV_CARD" });
-                }}
-              >
-                Dev card
-              </button>
-            </BuildCostTooltip>
-          </div>
+                <button
+                  type="button"
+                  className={`bottom-bar-build-btn bottom-bar-dev-buy${devLocked ? " is-locked" : ""}`}
+                  aria-disabled={devLocked}
+                  tabIndex={devLocked ? -1 : 0}
+                  aria-label="Development card"
+                  onClick={() => {
+                    if (devLocked) return;
+                    send({ type: "BUY_DEV_CARD" });
+                  }}
+                >
+                  Dev card
+                </button>
+              </BuildCostTooltip>
+            </div>
           ) : null}
           {showBottomActionsRow ? (
             <div className="bottom-bar-end-group">
               {showRollTimerPill ? (
-                <div className={`bottom-bar-timer-item${!active ? " bottom-bar-timer-item--observer" : ""}`}>
+                <div
+                  className={`bottom-bar-timer-item${!active ? " bottom-bar-timer-item--observer" : ""}`}
+                >
                   <span className="bottom-bar-timer-label">
                     {!active ? `${activePlayerDisplayName}'s roll` : "Roll"}
                   </span>
@@ -465,7 +509,9 @@ export function GameDockBottomBar({
                 </div>
               ) : null}
               {showTurnTimerPill ? (
-                <div className={`bottom-bar-timer-item${!active ? " bottom-bar-timer-item--observer" : ""}`}>
+                <div
+                  className={`bottom-bar-timer-item${!active ? " bottom-bar-timer-item--observer" : ""}`}
+                >
                   <span className="bottom-bar-timer-label">
                     {!active ? `${activePlayerDisplayName}'s turn` : "Turn"}
                   </span>

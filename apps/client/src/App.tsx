@@ -35,6 +35,7 @@ import { PhaseBanner } from "./ui/PhaseBanner";
 import { WinCelebrationModal } from "./ui/WinCelebrationModal";
 import { PlayerRoster } from "./ui/PlayerRoster";
 import { RoomJoinView } from "./ui/RoomJoinView";
+import { ThemeToggle } from "./ui/ThemeToggle";
 import { generateRandomName } from "./randomName";
 
 const envSocket = import.meta.env.VITE_SOCKET_URL;
@@ -885,6 +886,7 @@ export default function PlayApp() {
   if (!socket) {
     return (
       <>
+        <ThemeToggle />
         <AppShell>
           <p className="connecting">Connecting…</p>
         </AppShell>
@@ -895,6 +897,7 @@ export default function PlayApp() {
 
   return (
     <>
+    <ThemeToggle />
     <AppShell playMode={!!game}>
       {!game && (
         <>

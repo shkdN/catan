@@ -20,12 +20,16 @@ export type ResourceGlyphProps = {
 export function ResourceGlyph({ resource, size, strokeWidth = 2, className }: ResourceGlyphProps) {
   const src = RESOURCE_SPRITE_SRC[resource]
   if (src) {
+    const mono = resource === 'brick' || resource === 'sheep'
+    const imgClass = [className, 'resource-glyph-img', mono ? 'resource-glyph-img--mono' : '']
+      .filter(Boolean)
+      .join(' ')
     return (
       <img
         src={src}
         width={size}
         height={size}
-        className={className}
+        className={imgClass}
         alt=""
         aria-hidden
       />

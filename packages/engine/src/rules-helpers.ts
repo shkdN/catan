@@ -117,6 +117,27 @@ export function edgeBetween(graph: BoardGraph, a: number, b: number): number | n
   return null;
 }
 
+function connectsMyRoadNetwork(
+  graph: BoardGraph,
+  v: number,
+  player: number,
+  roads: Map<number, number>,
+  settlements: Map<number, number>,
+  cities: Map<number, number>,
+): boolean {
+  const sp = settlements.get(v);
+  if (sp !== undefined && sp !== player) return false;
+  const cp = cities.get(v);
+  if (cp !== undefined && cp !== player) return false;
+  if (sp === player || cp === player) return true;
+  for (const [e2, p] of roads) {
+    if (p !== player) continue;
+    const [a, b] = graph.edgeVertices[e2];
+    if (a === v || b === v) return true;
+  }
+  return false;
+}
+
 export function legalRoadEdges(
   graph: BoardGraph,
   player: number,
@@ -127,9 +148,7 @@ export function legalRoadEdges(
 ): number[] {
   const out: number[] = [];
   const inNetwork = (v: number) =>
-    settlements.get(v) === player ||
-    cities.get(v) === player ||
-    [...roads.entries()].some(([e2, p]) => p === player && (graph.edgeVertices[e2][0] === v || graph.edgeVertices[e2][1] === v));
+    connectsMyRoadNetwork(graph, v, player, roads, settlements, cities);
 
   for (let e = 0; e < graph.edgeCount; e++) {
     if (roads.has(e)) continue;
