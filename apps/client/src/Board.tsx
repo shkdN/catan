@@ -460,24 +460,22 @@ export default function Board({
           {tradeDocks.map((d) => (
             <g key={`dock-conn-${d.eid}`}>
               <line
+                className="board-harbor-pier"
                 x1={d.bx}
                 y1={d.by}
                 x2={d.v0x}
                 y2={d.v0y}
-                stroke="#3d2817"
                 strokeWidth={HEX_SIZE * 0.046}
                 strokeLinecap="round"
-                strokeOpacity={0.9}
               />
               <line
+                className="board-harbor-pier"
                 x1={d.bx}
                 y1={d.by}
                 x2={d.v1x}
                 y2={d.v1y}
-                stroke="#3d2817"
                 strokeWidth={HEX_SIZE * 0.046}
                 strokeLinecap="round"
-                strokeOpacity={0.9}
               />
             </g>
           ))}
@@ -499,23 +497,22 @@ export default function Board({
                 {isGeneric ? (
                   <>
                     <rect
+                      className="board-harbor-chip"
                       x={-26}
                       y={-13}
                       width={52}
                       height={26}
                       rx={8}
-                      fill="#fffef7"
-                      stroke="#1e3a5a"
                       strokeWidth={1.5}
                     />
                     <text
+                      className="board-harbor-chip-text"
                       x={0}
                       y={5}
                       textAnchor="middle"
                       dominantBaseline="middle"
                       fontSize={14}
                       fontWeight={800}
-                      fill="#102a43"
                       fontFamily="DM Sans, system-ui, sans-serif"
                     >
                       3:1
@@ -524,24 +521,23 @@ export default function Board({
                 ) : (
                   <>
                     <rect
+                      className="board-harbor-chip"
                       x={-32}
                       y={-14}
                       width={64}
                       height={28}
                       rx={8}
-                      fill="#fffef7"
-                      stroke="#1e3a5a"
                       strokeWidth={1.5}
                     />
                     <DockResourceIcon resource={res!} />
                     <text
+                      className="board-harbor-chip-text"
                       x={14}
                       y={5}
                       textAnchor="middle"
                       dominantBaseline="middle"
                       fontSize={12}
                       fontWeight={800}
-                      fill="#102a43"
                       fontFamily="DM Sans, system-ui, sans-serif"
                     >
                       2:1

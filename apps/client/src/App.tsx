@@ -897,7 +897,7 @@ export default function PlayApp() {
 
   return (
     <>
-    <ThemeToggle />
+    {!game ? <ThemeToggle /> : null}
     <AppShell playMode={!!game}>
       {!game && (
         <>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { totalVp, type GameState } from "@catan/engine";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { ThemeToggle } from "./ThemeToggle";
 
 type Props = {
   game: GameState;
@@ -105,6 +106,7 @@ export function PhaseBanner({
               Leave
             </button>
           ) : null}
+          <ThemeToggle variant="inline" />
         </div>
       </div>
       {onLeave ? (
