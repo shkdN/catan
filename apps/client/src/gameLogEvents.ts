@@ -102,21 +102,6 @@ export function deriveGameLogEvents(
     })
   }
 
-  if (next.winner !== null && prev.winner === null) {
-    const w = next.winner
-    const vp = totalVp(next, w)
-    const goal = next.victoryPointsToWin
-    push(
-      [
-        {
-          kind: 'text',
-          text: `${name(names, w)} wins the game with ${vp} victory points (${goal} to win).`,
-        },
-      ],
-      'info',
-    )
-  }
-
   if (
     next.activePlayer !== prev.activePlayer &&
     next.phase === 'PRE_ROLL' &&
@@ -263,14 +248,22 @@ export function deriveGameLogEvents(
     const k = next.activePlayer
     if (next.playedKnights[k]! > prev.playedKnights[k]!) {
       if (prev.phase === 'PRE_ROLL' && prev.dice === null) {
-        push([
-          {
-            kind: 'text',
-            text: `${name(names, k)} played a Knight (before rolling).`,
-          },
-        ])
+        push(
+          [
+            {
+              kind: 'text',
+              text: `${name(names, k)} played a Knight (before rolling).`,
+            },
+          ],
+          undefined,
+          true,
+        )
       } else {
-        push([{ kind: 'text', text: `${name(names, k)} played a Knight.` }])
+        push(
+          [{ kind: 'text', text: `${name(names, k)} played a Knight.` }],
+          undefined,
+          true,
+        )
       }
     }
   }
@@ -397,9 +390,11 @@ export function deriveGameLogEvents(
     if (next.devHands[p]!.length <= prev.devHands[p]!.length) continue
     const last = next.devHands[p]!.at(-1)
     if (last && last.boughtOnTurn === next.turnNumber) {
-      push([
-        { kind: 'text', text: `${name(names, p)} bought a development card.` },
-      ])
+      push(
+        [{ kind: 'text', text: `${name(names, p)} bought a development card.` }],
+        undefined,
+        true,
+      )
       break
     }
   }
@@ -434,7 +429,7 @@ export function deriveGameLogEvents(
             text: ` from opponents (${othersLost} card${othersLost > 1 ? 's' : ''}).`,
           },
         ]
-        push(parts, ap === viewerIndex ? 'you-gain' : 'info')
+        push(parts, ap === viewerIndex ? 'you-gain' : 'info', true)
         break
       }
     }
@@ -468,14 +463,18 @@ export function deriveGameLogEvents(
             parts.push({ kind: 'res', resource: r, count: d[r] })
           })
           parts.push({ kind: 'text', text: ' from the bank.' })
-          push(parts, 'you-gain')
+          push(parts, 'you-gain', true)
         } else {
-          push([
-            {
-              kind: 'text',
-              text: `${name(names, next.activePlayer)} played Year of Plenty.`,
-            },
-          ])
+          push(
+            [
+              {
+                kind: 'text',
+                text: `${name(names, next.activePlayer)} played Year of Plenty.`,
+              },
+            ],
+            undefined,
+            true,
+          )
         }
       }
     }
@@ -483,12 +482,16 @@ export function deriveGameLogEvents(
 
   /* --- Road building card --- */
   if (next.phase === 'ROAD_BUILDING' && prev.phase === 'MAIN') {
-    push([
-      {
-        kind: 'text',
-        text: `${name(names, next.activePlayer)} plays Road Building.`,
-      },
-    ])
+    push(
+      [
+        {
+          kind: 'text',
+          text: `${name(names, next.activePlayer)} plays Road Building.`,
+        },
+      ],
+      undefined,
+      true,
+    )
   }
 
   /* --- Trade offer cleared --- */
@@ -624,6 +627,22 @@ export function deriveGameLogEvents(
         true,
       )
     }
+  }
+
+  if (next.winner !== null && prev.winner === null) {
+    const w = next.winner
+    const vp = totalVp(next, w)
+    const goal = next.victoryPointsToWin
+    push(
+      [
+        {
+          kind: 'text',
+          text: `${name(names, w)} wins the game with ${vp} victory points (${goal} to win).`,
+        },
+      ],
+      'info',
+      true,
+    )
   }
 
   return out
