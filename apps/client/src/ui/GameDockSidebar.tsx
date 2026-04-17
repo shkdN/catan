@@ -230,14 +230,14 @@ export function GameDockSidebar({
                   <div className="trade-preview-bar">
                     <div className="trade-preview-side">
                       <span className="trade-preview-label">You give</span>
-                      <ResourcePile bundle={tradeGive} />
+                      <ResourcePile bundle={tradeGive} compact />
                     </div>
                     <span className="trade-preview-mid" aria-hidden>
                       ⇄
                     </span>
                     <div className="trade-preview-side">
                       <span className="trade-preview-label">You receive</span>
-                      <ResourcePile bundle={tradeWant} />
+                      <ResourcePile bundle={tradeWant} compact />
                     </div>
                   </div>
                   <div className="trade-columns">

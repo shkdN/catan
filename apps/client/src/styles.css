@@ -1027,6 +1027,10 @@ code {
   align-items: start;
 }
 
+.dock-sidebar-inner {
+  min-width: 0;
+}
+
 .dock-card {
   background: var(--panel);
   border: 1px solid var(--panel-border);
@@ -1050,6 +1054,7 @@ code {
 .dock-trade-details {
   align-self: start;
   grid-column: 1 / -1;
+  min-width: 0;
 }
 
 .dock-trade-details-body {
@@ -1144,6 +1149,43 @@ code {
 @media (max-width: 520px) {
   .trade-columns {
     grid-template-columns: 1fr;
+  }
+}
+
+@container game-sidebar (max-width: 400px) {
+  .dock-trade-details .trade-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .dock-trade-details .trade-preview-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.4rem;
+  }
+
+  .dock-trade-details .trade-preview-mid {
+    display: none;
+  }
+
+  .dock-trade-details .resource-stepper-row {
+    grid-template-columns: 20px minmax(0, 1fr) 30px 22px 30px;
+    gap: 0.25rem;
+    font-size: 0.78rem;
+  }
+
+  .dock-trade-details .resource-stepper-btn {
+    min-width: 30px;
+    min-height: 30px;
+  }
+}
+
+@container game-sidebar (max-width: 280px) {
+  .dock-trade-details .trade-tabs {
+    flex-direction: column;
+  }
+
+  .dock-trade-details .trade-tab-btn {
+    width: 100%;
   }
 }
 
@@ -1524,6 +1566,12 @@ code {
   max-height: min(200px, 30vh);
 }
 
+@media (max-height: 720px) {
+  .app-main--play .game-event-log-panel {
+    max-height: min(140px, 24vh);
+  }
+}
+
 .app-main--play .game-event-log-scroller {
   font-size: 0.74rem;
 }
@@ -1726,6 +1774,56 @@ code {
     0 4px 0 rgba(255, 200, 80, 0.35),
     0 22px 60px rgba(0, 0, 0, 0.32);
   text-align: center;
+}
+
+.win-modal-dismiss {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin: 0;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(8, 24, 48, 0.12);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--ink-muted);
+  cursor: pointer;
+  line-height: 0;
+}
+
+.win-modal-dismiss:hover {
+  background: #fff;
+  color: var(--ink);
+  border-color: rgba(8, 24, 48, 0.2);
+}
+
+.win-modal-reopen {
+  position: fixed;
+  bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10018;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(8, 24, 48, 0.14);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(245, 248, 252, 0.98) 100%);
+  box-shadow: 0 6px 28px rgba(0, 0, 0, 0.22);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.win-modal-reopen:hover {
+  border-color: rgba(255, 200, 80, 0.65);
 }
 
 .win-modal-eyebrow {
@@ -1991,6 +2089,8 @@ code {
   flex-direction: column;
   gap: 0.45rem;
   padding-right: 2px;
+  container-type: inline-size;
+  container-name: game-sidebar;
 }
 
 .sidebar-section-title {

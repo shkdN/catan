@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef } from "react";
+import { X } from "lucide-react";
 import { totalVp, type GameState } from "@catan/engine";
 
 type Props = {
@@ -8,6 +9,7 @@ type Props = {
   isHost: boolean;
   onAnotherGame: () => void;
   onLeave: () => void;
+  onViewBoard: () => void;
 };
 
 const CONFETTI_COLORS = ["#e8b923", "#c44c9a", "#3daf6f", "#4a9eff", "#e9744f", "#9b7bed", "#5cdbd3"];
@@ -53,7 +55,15 @@ function buildConfetti(version: number, winner: number): ConfettiSpec[] {
   });
 }
 
-export function WinCelebrationModal({ game, playerNames, viewerIndex, isHost, onAnotherGame, onLeave }: Props) {
+export function WinCelebrationModal({
+  game,
+  playerNames,
+  viewerIndex,
+  isHost,
+  onAnotherGame,
+  onLeave,
+  onViewBoard,
+}: Props) {
   const titleId = useId();
   const subtitleId = useId();
   const anotherRef = useRef<HTMLButtonElement>(null);
@@ -107,6 +117,14 @@ export function WinCelebrationModal({ game, playerNames, viewerIndex, isHost, on
       </div>
 
       <div className="win-modal-card" role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={subtitleId}>
+        <button
+          type="button"
+          className="win-modal-dismiss"
+          onClick={onViewBoard}
+          aria-label="Close and view the board"
+        >
+          <X size={20} strokeWidth={2.2} aria-hidden />
+        </button>
         <p className="win-modal-eyebrow">Game over</p>
         <h2 id={titleId} className="win-modal-title">
           {youWon ? "You won!" : `${winnerName} wins!`}

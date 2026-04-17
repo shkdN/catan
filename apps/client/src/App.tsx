@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { Trophy } from "lucide-react";
 import { io, Socket } from "socket.io-client";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import type { GameCommand, PublicRoomSummary, Resource, WireServerMessage } from "@catan/shared";
@@ -96,6 +97,7 @@ export default function PlayApp() {
   const [yop, setYop] = useState<[Resource, Resource]>(["wheat", "wheat"]);
   const [gameLog, setGameLog] = useState<LogEntry[]>([]);
   const [mapToasts, setMapToasts] = useState<MapToast[]>([]);
+  const [winEndModalDismissed, setWinEndModalDismissed] = useState(false);
   const mapToastTimersRef = useRef<Map<string, number>>(new Map());
   const prevGameRef = useRef<GameState | null>(null);
   const gameRef = useRef<GameState | null>(null);
@@ -463,6 +465,10 @@ export default function PlayApp() {
     else if (actionMode === "settlement" && cur.settlements > prev.settlements) setActionMode(null);
     else if (actionMode === "city" && cur.cities > prev.cities) setActionMode(null);
   }, [game, playerIndex, active, actionMode]);
+
+  useEffect(() => {
+    if (game?.phase !== "ENDED") setWinEndModalDismissed(false);
+  }, [game?.phase]);
 
   const { hv, he, hh } = useMemo(() => {
     const v = new Set<number>();
@@ -949,7 +955,7 @@ export default function PlayApp() {
           bottomBar={dockProps ? <GameDockBottomBar {...dockProps} /> : null}
         />
       )}
-      {game && playerIndex !== null && game.phase === "ENDED" && game.winner !== null ? (
+      {game && playerIndex !== null && game.phase === "ENDED" && game.winner !== null && !winEndModalDismissed ? (
         <WinCelebrationModal
           game={game}
           playerNames={namesForRoster}
@@ -957,7 +963,18 @@ export default function PlayApp() {
           isHost={isHost}
           onAnotherGame={() => socket?.emit("msg", { type: "RETURN_TO_LOBBY" })}
           onLeave={leaveRoom}
+          onViewBoard={() => setWinEndModalDismissed(true)}
         />
+      ) : null}
+      {game && playerIndex !== null && game.phase === "ENDED" && game.winner !== null && winEndModalDismissed ? (
+        <button
+          type="button"
+          className="win-modal-reopen"
+          onClick={() => setWinEndModalDismissed(false)}
+        >
+          <Trophy size={18} strokeWidth={2.2} aria-hidden />
+          Game results
+        </button>
       ) : null}
     </AppShell>
     <AppToast toast={lobbyToast} />
