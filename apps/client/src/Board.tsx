@@ -1,5 +1,6 @@
 import { createElement, useLayoutEffect, useRef, useState } from 'react'
 import type { Resource } from '@catan/shared'
+import { useTheme } from './hooks/useTheme'
 import { TERRAIN_TILE_SPRITES } from './tileAssets'
 import type { BoardGraph, GameState, HarborKind } from '@catan/engine'
 import { edgeMidpoint, hexCenterPixel, vertexPixel } from '@catan/engine'
@@ -187,6 +188,9 @@ export default function Board({
   const spriteHref = (t: string) =>
     TERRAIN_TILE_SPRITES[t] ?? TERRAIN_TILE_SPRITES.desert!
 
+  const { theme } = useTheme()
+  const isDark = theme === 'dark'
+
   const wrapRef = useRef<HTMLDivElement>(null)
   const [backing, setBacking] = useState<{
     rw: number
@@ -261,6 +265,25 @@ export default function Board({
               opacity={0.18}
             />
           </pattern>
+          <pattern
+            id="paperTileDark"
+            patternUnits="objectBoundingBox"
+            patternContentUnits="objectBoundingBox"
+            x={0}
+            y={0}
+            width={1}
+            height={1}
+          >
+            <image
+              href="/textures/paper-tile.svg"
+              x={0}
+              y={0}
+              width={1}
+              height={1}
+              preserveAspectRatio="xMidYMid slice"
+              opacity={0.07}
+            />
+          </pattern>
 
           {Array.from({ length: graph.hexCount }, (_, h) => (
             <clipPath key={`hex-clip-${h}`} id={`boardHexClip${h}`}>
@@ -333,6 +356,44 @@ export default function Board({
               repeatCount="indefinite"
             />
           </pattern>
+          <pattern
+            id="waterWavesNight"
+            patternUnits="userSpaceOnUse"
+            width={140}
+            height={70}
+            x={0}
+            y={0}
+          >
+            <path
+              d="M 0 18 Q 35 8 70 18 T 140 18"
+              stroke="#1a2836"
+              strokeOpacity={0.22}
+              strokeWidth={1.4}
+              fill="none"
+            />
+            <path
+              d="M 0 38 Q 35 28 70 38 T 140 38"
+              stroke="#1a2836"
+              strokeOpacity={0.14}
+              strokeWidth={1.1}
+              fill="none"
+            />
+            <path
+              d="M 0 56 Q 35 46 70 56 T 140 56"
+              stroke="#1a2836"
+              strokeOpacity={0.16}
+              strokeWidth={1.15}
+              fill="none"
+            />
+            <animateTransform
+              attributeName="patternTransform"
+              type="translate"
+              from="0 0"
+              to="140 0"
+              dur="11s"
+              repeatCount="indefinite"
+            />
+          </pattern>
           <filter
             id="tileEdgeFade"
             x="-20%"
@@ -349,11 +410,12 @@ export default function Board({
             covers the letterboxed area inside the SVG element, and since
             it lives inside the SVG it pans with the island. */}
         <rect
+          className="board-svg-water"
           x={vx0 - 4000}
           y={vy0 - 4000}
           width={vx1 - vx0 + 8000}
           height={vy1 - vy0 + 8000}
-          fill="url(#waterWaves)"
+          fill={isDark ? 'url(#waterWavesNight)' : 'url(#waterWaves)'}
           pointerEvents="none"
         />
 
@@ -361,14 +423,14 @@ export default function Board({
             portions that aren't covered by neighboring hex tiles remain
             visible, producing a dirt→sand→shallow-water fringe along the
             coast. */}
-        <g aria-label="Beach" pointerEvents="none">
+        <g className="board-svg-beach" aria-label="Beach" pointerEvents="none">
           <g filter="url(#beachBlurOuter)">
             {Array.from({ length: graph.hexCount }, (_, h) => (
               <polygon
                 key={`beach-outer-${h}`}
                 points={hexPolygon(h, HEX_SIZE + 44)}
-                fill="#9ed7ea"
-                opacity={0.7}
+                fill={isDark ? '#243542' : '#9ed7ea'}
+                opacity={isDark ? 0.48 : 0.7}
               />
             ))}
           </g>
@@ -377,8 +439,8 @@ export default function Board({
               <polygon
                 key={`beach-mid-${h}`}
                 points={hexPolygon(h, HEX_SIZE + 28)}
-                fill="#efdca2"
-                opacity={0.95}
+                fill={isDark ? '#3d3628' : '#efdca2'}
+                opacity={isDark ? 0.68 : 0.95}
               />
             ))}
           </g>
@@ -387,7 +449,7 @@ export default function Board({
               <polygon
                 key={`beach-inner-${h}`}
                 points={hexPolygon(h, HEX_SIZE + 4)}
-                fill="#b08a4a"
+                fill={isDark ? '#1f1912' : '#b08a4a'}
               />
             ))}
           </g>
@@ -403,6 +465,7 @@ export default function Board({
             <g key={`h${h}`}>
               <g clipPath={`url(#boardHexClip${h})`}>
                 <image
+                  className="board-svg-hex-skin"
                   href={spriteHref(t)}
                   x={img.x}
                   y={img.y}
@@ -415,6 +478,7 @@ export default function Board({
                     perimeter, so the tile edge blends into the dirt ring
                     underneath instead of ending on a hard polygon line. */}
                 <polygon
+                  className="board-svg-tile-fringe"
                   points={hexPolygon(h, HEX_SIZE - 4)}
                   fill="none"
                   stroke="#8a6536"
@@ -427,10 +491,10 @@ export default function Board({
               </g>
               <polygon
                 points={hexPolygon(h, skinR)}
-                fill="url(#paperTile)"
+                fill={isDark ? 'url(#paperTileDark)' : 'url(#paperTile)'}
                 stroke="none"
                 pointerEvents="none"
-                opacity={0.2}
+                opacity={isDark ? 0.12 : 0.2}
               />
               {hi ? (
                 <>

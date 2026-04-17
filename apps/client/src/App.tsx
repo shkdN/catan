@@ -84,13 +84,19 @@ export default function PlayApp() {
   const [startCount, setStartCount] = useState<2 | 3 | 4>(4);
   const [victoryPointsToWin, setVictoryPointsToWin] = useState<number>(10);
   const [beginnerMap, setBeginnerMap] = useState(false);
-  const [roomRollPhaseSecondsPerTurn, setRoomRollPhaseSecondsPerTurn] = useState<number | null>(null);
-  const [roomMainPhaseSecondsPerTurn, setRoomMainPhaseSecondsPerTurn] = useState<number | null>(null);
+  const [roomRollPhaseSecondsPerTurn, setRoomRollPhaseSecondsPerTurn] = useState<number | null>(
+    null,
+  );
+  const [roomMainPhaseSecondsPerTurn, setRoomMainPhaseSecondsPerTurn] = useState<number | null>(
+    null,
+  );
   const [rollTimerDeadlineMs, setRollTimerDeadlineMs] = useState<number | null>(null);
   const [rollTimerPausedLeftMs, setRollTimerPausedLeftMs] = useState<number | null>(null);
   const [mainTimerDeadlineMs, setMainTimerDeadlineMs] = useState<number | null>(null);
   const [mainTimerPausedLeftMs, setMainTimerPausedLeftMs] = useState<number | null>(null);
-  const [roomDiscardPhaseSecondsPerTurn, setRoomDiscardPhaseSecondsPerTurn] = useState<number | null>(null);
+  const [roomDiscardPhaseSecondsPerTurn, setRoomDiscardPhaseSecondsPerTurn] = useState<
+    number | null
+  >(null);
   const [discardTimerDeadlineMs, setDiscardTimerDeadlineMs] = useState<number | null>(null);
   const [discardTimerPausedLeftMs, setDiscardTimerPausedLeftMs] = useState<number | null>(null);
   const [roomPublic, setRoomPublic] = useState(false);
@@ -112,7 +118,12 @@ export default function PlayApp() {
   const prevGameRef = useRef<GameState | null>(null);
   const gameRef = useRef<GameState | null>(null);
   gameRef.current = game;
-  const prevBuildCountsRef = useRef<{ v: number; roads: number; settlements: number; cities: number } | null>(null);
+  const prevBuildCountsRef = useRef<{
+    v: number;
+    roads: number;
+    settlements: number;
+    cities: number;
+  } | null>(null);
 
   const dismissMapToast = useCallback(() => {
     mapToastTimersRef.current.forEach((t) => window.clearTimeout(t));
@@ -136,7 +147,10 @@ export default function PlayApp() {
   const showMapToastRef = useRef(showMapToast);
   showMapToastRef.current = showMapToast;
 
-  const [lobbyToast, setLobbyToast] = useState<{ text: string; tone: "steal" | "error" | "info" } | null>(null);
+  const [lobbyToast, setLobbyToast] = useState<{
+    text: string;
+    tone: "steal" | "error" | "info";
+  } | null>(null);
   const lobbyToastTimeoutRef = useRef<number | null>(null);
 
   const dismissLobbyToast = useCallback(() => {
@@ -371,7 +385,9 @@ export default function PlayApp() {
 
   useEffect(() => {
     if (playerIndex === null || !game) return;
-    const others = Array.from({ length: game.playerCount }, (_, p) => p).filter((p) => p !== playerIndex);
+    const others = Array.from({ length: game.playerCount }, (_, p) => p).filter(
+      (p) => p !== playerIndex,
+    );
     if (tradeTo !== -1 && others.length > 0 && !others.includes(tradeTo)) setTradeTo(others[0]!);
   }, [game, playerIndex, tradeTo]);
 
@@ -423,7 +439,10 @@ export default function PlayApp() {
         return;
       }
       if (m.type === "KICKED") {
-        showLobbyToastRef.current(m.message || "You were removed from the room by the host.", "error");
+        showLobbyToastRef.current(
+          m.message || "You were removed from the room by the host.",
+          "error",
+        );
         resetConnectionFromRoom();
         navigateRef.current("/", { replace: true });
         return;
@@ -470,7 +489,11 @@ export default function PlayApp() {
         });
         localStorage.setItem(
           "catanSession",
-          JSON.stringify({ roomCode: m.roomCode, playerSecret: m.playerSecret, playerIndex: m.playerIndex }),
+          JSON.stringify({
+            roomCode: m.roomCode,
+            playerSecret: m.playerSecret,
+            playerIndex: m.playerIndex,
+          }),
         );
         navigateRef.current(`/room/${m.roomCode}`, { replace: true });
       }
@@ -482,10 +505,17 @@ export default function PlayApp() {
         setVersion(m.version);
         if (Array.isArray(m.playerNames)) setPlayerNames(m.playerNames);
         if (typeof m.roomPublic === "boolean") setRoomPublic(m.roomPublic);
-        if (m.roomExpectedPlayers === 2 || m.roomExpectedPlayers === 3 || m.roomExpectedPlayers === 4) {
+        if (
+          m.roomExpectedPlayers === 2 ||
+          m.roomExpectedPlayers === 3 ||
+          m.roomExpectedPlayers === 4
+        ) {
           setStartCount(m.roomExpectedPlayers);
         }
-        if (typeof m.roomVictoryPointsToWin === "number" && Number.isFinite(m.roomVictoryPointsToWin)) {
+        if (
+          typeof m.roomVictoryPointsToWin === "number" &&
+          Number.isFinite(m.roomVictoryPointsToWin)
+        ) {
           setVictoryPointsToWin(m.roomVictoryPointsToWin);
         }
         if (m.roomRollPhaseSecondsPerTurn !== undefined) {
@@ -500,15 +530,10 @@ export default function PlayApp() {
         if (m.state) {
           const nextGame = gameStateFromJson(m.state as SerializedGameState);
           setGame(nextGame);
-          const rollOn =
-            m.roomRollPhaseSecondsPerTurn != null &&
-            m.roomRollPhaseSecondsPerTurn > 0;
-          const mainOn =
-            m.roomMainPhaseSecondsPerTurn != null &&
-            m.roomMainPhaseSecondsPerTurn > 0;
+          const rollOn = m.roomRollPhaseSecondsPerTurn != null && m.roomRollPhaseSecondsPerTurn > 0;
+          const mainOn = m.roomMainPhaseSecondsPerTurn != null && m.roomMainPhaseSecondsPerTurn > 0;
           const discardOn =
-            m.roomDiscardPhaseSecondsPerTurn != null &&
-            m.roomDiscardPhaseSecondsPerTurn > 0;
+            m.roomDiscardPhaseSecondsPerTurn != null && m.roomDiscardPhaseSecondsPerTurn > 0;
           setRollTimerDeadlineMs(rollOn ? (m.rollTimerDeadlineMs ?? null) : null);
           setRollTimerPausedLeftMs(rollOn ? (m.rollTimerPausedLeftMs ?? null) : null);
           setMainTimerDeadlineMs(mainOn ? (m.mainTimerDeadlineMs ?? null) : null);
@@ -599,18 +624,27 @@ export default function PlayApp() {
     const g = game;
     const p = playerIndex;
     if (g.phase === "SETUP_R1_SETTLEMENT" || g.phase === "SETUP_R2_SETTLEMENT") {
-      legalSettlementVertices(g.graph, g.settlements, g.cities, g.roads, p, false).forEach((x) => v.add(x));
+      legalSettlementVertices(g.graph, g.settlements, g.cities, g.roads, p, false).forEach((x) =>
+        v.add(x),
+      );
     } else if (g.phase === "SETUP_R1_ROAD" || g.phase === "SETUP_R2_ROAD") {
       if (g.lastSettlementVertex !== null)
-        legalRoadEdges(g.graph, p, g.roads, g.settlements, g.cities, g.lastSettlementVertex).forEach((x) =>
-          e.add(x),
-        );
+        legalRoadEdges(
+          g.graph,
+          p,
+          g.roads,
+          g.settlements,
+          g.cities,
+          g.lastSettlementVertex,
+        ).forEach((x) => e.add(x));
     } else if (g.phase === "ROBBER_MOVE") {
       for (let i = 0; i < g.graph.hexCount; i++) if (i !== g.robberHex) h.add(i);
     } else if (g.phase === "MAIN" || g.phase === "ROAD_BUILDING") {
       if (actionMode === "settlement") {
         if (canPay(g.resources[p], COST_SETTLEMENT) && g.settlementsBuilt[p] < 5) {
-          legalSettlementVertices(g.graph, g.settlements, g.cities, g.roads, p, true).forEach((x) => v.add(x));
+          legalSettlementVertices(g.graph, g.settlements, g.cities, g.roads, p, true).forEach((x) =>
+            v.add(x),
+          );
         }
       } else if (actionMode === "road" || g.phase === "ROAD_BUILDING") {
         const setupV = null;
@@ -677,7 +711,8 @@ export default function PlayApp() {
       const mapToastEntries = newEntries.filter((e) => e.mapToast);
       for (const line of mapToastEntries) {
         const kind =
-          line.tone === "you-lose" || (line.tone === "you-gain" && /stole/i.test(logEntryToPlainText(line)))
+          line.tone === "you-lose" ||
+          (line.tone === "you-gain" && /stole/i.test(logEntryToPlainText(line)))
             ? "steal"
             : "info";
         showMapToastRef.current(logEntryToPlainText(line), kind);
@@ -715,7 +750,10 @@ export default function PlayApp() {
             resKeys.some((r) => (beforeFrom as any)[r] !== (afterFrom as any)[r]) &&
             resKeys.some((r) => (beforeP as any)[r] !== (afterP as any)[r]);
           if (anySwitch) {
-            const fromDelta = resKeys.map((r) => ({ r, d: (afterFrom as any)[r] - (beforeFrom as any)[r] })) as {
+            const fromDelta = resKeys.map((r) => ({
+              r,
+              d: (afterFrom as any)[r] - (beforeFrom as any)[r],
+            })) as {
               r: (typeof resKeys)[number];
               d: number;
             }[];
@@ -757,7 +795,10 @@ export default function PlayApp() {
           if (items.length === 0) return "nothing";
           return items.map((x) => `${x.n} ${x.r}`).join(", ");
         };
-        const bankDelta = resKeys.map((r) => ({ r, d: (game.bank as any)[r] - (prev.bank as any)[r] })) as {
+        const bankDelta = resKeys.map((r) => ({
+          r,
+          d: (game.bank as any)[r] - (prev.bank as any)[r],
+        })) as {
           r: (typeof resKeys)[number];
           d: number;
         }[];
@@ -768,7 +809,10 @@ export default function PlayApp() {
           );
           if (changedPlayers.length === 1) {
             const p = changedPlayers[0]!;
-            const pDelta = resKeys.map((r) => ({ r, d: (game.resources[p] as any)[r] - (prev.resources[p] as any)[r] })) as {
+            const pDelta = resKeys.map((r) => ({
+              r,
+              d: (game.resources[p] as any)[r] - (prev.resources[p] as any)[r],
+            })) as {
               r: (typeof resKeys)[number];
               d: number;
             }[];
@@ -857,19 +901,20 @@ export default function PlayApp() {
   );
 
   const onHomePath = location.pathname === "/";
-  const inRoomForUrl =
-    Boolean(urlRoomCode && roomCode && roomCode.toUpperCase() === urlRoomCode.toUpperCase());
+  const inRoomForUrl = Boolean(
+    urlRoomCode && roomCode && roomCode.toUpperCase() === urlRoomCode.toUpperCase(),
+  );
   const joiningThisRoom = Boolean(
     pendingJoinTo &&
-      urlRoomCode &&
-      pendingJoinTo.toUpperCase() === urlRoomCode.toUpperCase() &&
-      !roomCode,
+    urlRoomCode &&
+    pendingJoinTo.toUpperCase() === urlRoomCode.toUpperCase() &&
+    !roomCode,
   );
   const showJoinGate = Boolean(
     urlRoomCode &&
-      !game &&
-      !joiningThisRoom &&
-      (!roomCode || roomCode.toUpperCase() !== urlRoomCode.toUpperCase()),
+    !game &&
+    !joiningThisRoom &&
+    (!roomCode || roomCode.toUpperCase() !== urlRoomCode.toUpperCase()),
   );
 
   const lastInviteRoomProbeRef = useRef<{ code: string; t: number } | null>(null);
@@ -897,225 +942,254 @@ export default function PlayApp() {
 
   return (
     <>
-    {!game ? <ThemeToggle /> : null}
-    <AppShell playMode={!!game}>
-      {!game && (
-        <>
-          {joiningThisRoom ? (
-            <p className="connecting">Joining room…</p>
-          ) : showJoinGate ? (
-            <RoomJoinView
-              roomCode={urlRoomCode}
-              name={name}
-              setName={(v) => {
-                setName(v);
-                setLobbyError(null);
-              }}
-              errorText={lobbyError}
-              onJoin={() => {
-                if (!socket || !urlRoomCode) return;
-                setLobbyError(null);
-                setPendingJoinTo(urlRoomCode.toUpperCase());
-                socket.emit("msg", { type: "JOIN_ROOM", roomCode: urlRoomCode, playerName: name || "Player" });
-              }}
-            />
-          ) : onHomePath && !roomCode ? (
-            <LobbyView
-              name={name}
-              setName={setName}
-              joinCode={joinCode}
-              setJoinCode={setJoinCode}
-              roomCode={roomCode}
-              version={version}
-              isHost={isHost}
-              roomPublic={roomPublic}
-              createAsPublic={createAsPublic}
-              setCreateAsPublic={setCreateAsPublic}
-              publicRooms={publicRooms}
-              onRefreshPublicRooms={() => socket.emit("msg", { type: "LIST_PUBLIC_ROOMS" })}
-              onSetRoomPublic={(isPublic) => socket.emit("msg", { type: "SET_ROOM_PUBLIC", isPublic })}
-              onCreateRoom={() =>
-                socket.emit("msg", {
-                  type: "CREATE_ROOM",
-                  playerName: name || "Host",
-                  isPublic: createAsPublic,
-                })
-              }
-              onJoinRoomByCode={joinRoomByCode}
-              onKickPlayer={(playerIndex) => socket.emit("msg", { type: "KICK_PLAYER", playerIndex })}
-              onLeave={leaveRoom}
-              startCount={startCount}
-              setStartCount={handleStartCountChange}
-              victoryPointsToWin={victoryPointsToWin}
-              setVictoryPointsToWin={handleVictoryPointsToWinChange}
-              beginnerMap={beginnerMap}
-              setBeginnerMap={setBeginnerMap}
-              roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
-              roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
-              roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
-              onRoomRollPhaseSecondsPerTurn={handleRoomRollPhaseSecondsChange}
-              onRoomMainPhaseSecondsPerTurn={handleRoomMainPhaseSecondsChange}
-              onRoomDiscardPhaseSecondsPerTurn={handleRoomDiscardPhaseSecondsChange}
-              onStartGame={tryStartGameFromLobby}
-              lobbyPlayerNames={playerNames}
-              viewerPlayerIndex={playerIndex}
-            />
-          ) : onHomePath && roomCode ? (
-            <p className="connecting">Entering room…</p>
-          ) : inRoomForUrl ? (
-            <LobbyView
-              name={name}
-              setName={setName}
-              joinCode={joinCode}
-              setJoinCode={setJoinCode}
-              roomCode={roomCode}
-              version={version}
-              isHost={isHost}
-              roomPublic={roomPublic}
-              createAsPublic={createAsPublic}
-              setCreateAsPublic={setCreateAsPublic}
-              publicRooms={publicRooms}
-              onRefreshPublicRooms={() => socket.emit("msg", { type: "LIST_PUBLIC_ROOMS" })}
-              onSetRoomPublic={(isPublic) => socket.emit("msg", { type: "SET_ROOM_PUBLIC", isPublic })}
-              onCreateRoom={() =>
-                socket.emit("msg", {
-                  type: "CREATE_ROOM",
-                  playerName: name || "Host",
-                  isPublic: createAsPublic,
-                })
-              }
-              onJoinRoomByCode={joinRoomByCode}
-              onKickPlayer={(playerIndex) => socket.emit("msg", { type: "KICK_PLAYER", playerIndex })}
-              onLeave={leaveRoom}
-              startCount={startCount}
-              setStartCount={handleStartCountChange}
-              victoryPointsToWin={victoryPointsToWin}
-              setVictoryPointsToWin={handleVictoryPointsToWinChange}
-              beginnerMap={beginnerMap}
-              setBeginnerMap={setBeginnerMap}
-              roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
-              roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
-              roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
-              onRoomRollPhaseSecondsPerTurn={handleRoomRollPhaseSecondsChange}
-              onRoomMainPhaseSecondsPerTurn={handleRoomMainPhaseSecondsChange}
-              onRoomDiscardPhaseSecondsPerTurn={handleRoomDiscardPhaseSecondsChange}
-              onStartGame={tryStartGameFromLobby}
-              roomCardOnly
-              lobbyPlayerNames={playerNames}
-              viewerPlayerIndex={playerIndex}
-            />
-          ) : null}
-        </>
-      )}
-      {game && playerIndex !== null && (
-        <GameView
-          phaseBanner={
-            <PhaseBanner
-              game={game}
-              roomCode={roomCode}
-              playerNames={namesForRoster}
-              viewerIndex={playerIndex}
-              viewerIsActive={Boolean(active)}
-              onLeave={leaveRoom}
-            />
-          }
-          board={
-            <div className="board-frame">
-              <BoardCanvas
-                game={game}
-                viewerIsActive={Boolean(active)}
-                viewerIndex={playerIndex}
-                onRollDice={() => send({ type: "ROLL_DICE" })}
-                onKnightBeforeRoll={() => {
-                  const idx = game.devHands[playerIndex].findIndex((c) => c.kind === "knight");
-                  if (idx >= 0) send({ type: "PLAY_DEV_BEFORE_ROLL", handIndex: idx });
+      {!game ? <ThemeToggle /> : null}
+      <AppShell playMode={!!game}>
+        {!game && (
+          <>
+            {joiningThisRoom ? (
+              <p className="connecting">Joining room…</p>
+            ) : showJoinGate ? (
+              <RoomJoinView
+                roomCode={urlRoomCode}
+                name={name}
+                setName={(v) => {
+                  setName(v);
+                  setLobbyError(null);
                 }}
-              >
-                <Board
-                  state={game}
-                  highlightVertices={hv}
-                  highlightEdges={he}
-                  highlightHexes={hh}
-                  onPickVertex={(v) => {
-                    if (game.phase === "SETUP_R1_SETTLEMENT" || game.phase === "SETUP_R2_SETTLEMENT")
-                      send({ type: "PLACE_SETUP_SETTLEMENT", vertexId: v });
-                    else if (game.phase === "MAIN" && actionMode === "settlement")
-                      send({ type: "BUILD_SETTLEMENT", vertexId: v });
-                    else if (game.phase === "MAIN" && actionMode === "city") send({ type: "BUILD_CITY", vertexId: v });
-                  }}
-                  onPickEdge={(edgeId) => {
-                    if (game.phase === "SETUP_R1_ROAD" || game.phase === "SETUP_R2_ROAD")
-                      send({ type: "PLACE_SETUP_ROAD", edgeId });
-                    else send({ type: "BUILD_ROAD", edgeId });
-                  }}
-                  onPickHex={(hexId) => send({ type: "MOVE_ROBBER", hexId })}
-                />
-              </BoardCanvas>
-              <MapGameToast toasts={mapToasts} />
-              <MapTradeOfferOverlay game={game} viewerIndex={playerIndex} playerNames={namesForRoster} send={send} />
-              <MapDiscardOverlay
-                game={game}
-                playerIndex={playerIndex}
-                discardNeed={discardNeed}
-                send={send}
+                errorText={lobbyError}
+                onJoin={() => {
+                  if (!socket || !urlRoomCode) return;
+                  setLobbyError(null);
+                  setPendingJoinTo(urlRoomCode.toUpperCase());
+                  socket.emit("msg", {
+                    type: "JOIN_ROOM",
+                    roomCode: urlRoomCode,
+                    playerName: name || "Player",
+                  });
+                }}
+              />
+            ) : onHomePath && !roomCode ? (
+              <LobbyView
+                name={name}
+                setName={setName}
+                joinCode={joinCode}
+                setJoinCode={setJoinCode}
+                roomCode={roomCode}
+                version={version}
+                isHost={isHost}
+                roomPublic={roomPublic}
+                createAsPublic={createAsPublic}
+                setCreateAsPublic={setCreateAsPublic}
+                publicRooms={publicRooms}
+                onRefreshPublicRooms={() => socket.emit("msg", { type: "LIST_PUBLIC_ROOMS" })}
+                onSetRoomPublic={(isPublic) =>
+                  socket.emit("msg", { type: "SET_ROOM_PUBLIC", isPublic })
+                }
+                onCreateRoom={() =>
+                  socket.emit("msg", {
+                    type: "CREATE_ROOM",
+                    playerName: name || "Host",
+                    isPublic: createAsPublic,
+                  })
+                }
+                onJoinRoomByCode={joinRoomByCode}
+                onKickPlayer={(playerIndex) =>
+                  socket.emit("msg", { type: "KICK_PLAYER", playerIndex })
+                }
+                onLeave={leaveRoom}
+                startCount={startCount}
+                setStartCount={handleStartCountChange}
+                victoryPointsToWin={victoryPointsToWin}
+                setVictoryPointsToWin={handleVictoryPointsToWinChange}
+                beginnerMap={beginnerMap}
+                setBeginnerMap={setBeginnerMap}
+                roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
+                roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
                 roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
-                discardTimerDeadlineMs={discardTimerDeadlineMs}
-                discardTimerPausedLeftMs={discardTimerPausedLeftMs}
+                onRoomRollPhaseSecondsPerTurn={handleRoomRollPhaseSecondsChange}
+                onRoomMainPhaseSecondsPerTurn={handleRoomMainPhaseSecondsChange}
+                onRoomDiscardPhaseSecondsPerTurn={handleRoomDiscardPhaseSecondsChange}
+                onStartGame={tryStartGameFromLobby}
+                lobbyPlayerNames={playerNames}
+                viewerPlayerIndex={playerIndex}
               />
-              <MapStealChoiceOverlay
+            ) : onHomePath && roomCode ? (
+              <p className="connecting">Entering room…</p>
+            ) : inRoomForUrl ? (
+              <LobbyView
+                name={name}
+                setName={setName}
+                joinCode={joinCode}
+                setJoinCode={setJoinCode}
+                roomCode={roomCode}
+                version={version}
+                isHost={isHost}
+                roomPublic={roomPublic}
+                createAsPublic={createAsPublic}
+                setCreateAsPublic={setCreateAsPublic}
+                publicRooms={publicRooms}
+                onRefreshPublicRooms={() => socket.emit("msg", { type: "LIST_PUBLIC_ROOMS" })}
+                onSetRoomPublic={(isPublic) =>
+                  socket.emit("msg", { type: "SET_ROOM_PUBLIC", isPublic })
+                }
+                onCreateRoom={() =>
+                  socket.emit("msg", {
+                    type: "CREATE_ROOM",
+                    playerName: name || "Host",
+                    isPublic: createAsPublic,
+                  })
+                }
+                onJoinRoomByCode={joinRoomByCode}
+                onKickPlayer={(playerIndex) =>
+                  socket.emit("msg", { type: "KICK_PLAYER", playerIndex })
+                }
+                onLeave={leaveRoom}
+                startCount={startCount}
+                setStartCount={handleStartCountChange}
+                victoryPointsToWin={victoryPointsToWin}
+                setVictoryPointsToWin={handleVictoryPointsToWinChange}
+                beginnerMap={beginnerMap}
+                setBeginnerMap={setBeginnerMap}
+                roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
+                roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
+                roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
+                onRoomRollPhaseSecondsPerTurn={handleRoomRollPhaseSecondsChange}
+                onRoomMainPhaseSecondsPerTurn={handleRoomMainPhaseSecondsChange}
+                onRoomDiscardPhaseSecondsPerTurn={handleRoomDiscardPhaseSecondsChange}
+                onStartGame={tryStartGameFromLobby}
+                roomCardOnly
+                lobbyPlayerNames={playerNames}
+                viewerPlayerIndex={playerIndex}
+              />
+            ) : null}
+          </>
+        )}
+        {game && playerIndex !== null && (
+          <GameView
+            phaseBanner={
+              <PhaseBanner
                 game={game}
-                active={Boolean(active)}
-                stealTargets={stealTargets}
+                roomCode={roomCode}
                 playerNames={namesForRoster}
-                send={send}
+                viewerIndex={playerIndex}
+                viewerIsActive={Boolean(active)}
+                onLeave={leaveRoom}
               />
-            </div>
-          }
-          sidebar={
-            <div className="game-sidebar-inner">
-              <section className="game-event-log-panel" aria-label="Game log">
-                <h3 className="sidebar-section-title">Game log</h3>
-                <GameEventLog entries={gameLog} />
-              </section>
-              <BankSupplyStrip bank={game.bank} />
-              <div className="sidebar-opponents">
-                <h3 className="sidebar-section-title">Players</h3>
-                <PlayerRoster
+            }
+            board={
+              <div className="board-frame">
+                <BoardCanvas
+                  game={game}
+                  viewerIsActive={Boolean(active)}
+                  viewerIndex={playerIndex}
+                  onRollDice={() => send({ type: "ROLL_DICE" })}
+                  onKnightBeforeRoll={() => {
+                    const idx = game.devHands[playerIndex].findIndex((c) => c.kind === "knight");
+                    if (idx >= 0) send({ type: "PLAY_DEV_BEFORE_ROLL", handIndex: idx });
+                  }}
+                >
+                  <Board
+                    state={game}
+                    highlightVertices={hv}
+                    highlightEdges={he}
+                    highlightHexes={hh}
+                    onPickVertex={(v) => {
+                      if (
+                        game.phase === "SETUP_R1_SETTLEMENT" ||
+                        game.phase === "SETUP_R2_SETTLEMENT"
+                      )
+                        send({ type: "PLACE_SETUP_SETTLEMENT", vertexId: v });
+                      else if (game.phase === "MAIN" && actionMode === "settlement")
+                        send({ type: "BUILD_SETTLEMENT", vertexId: v });
+                      else if (game.phase === "MAIN" && actionMode === "city")
+                        send({ type: "BUILD_CITY", vertexId: v });
+                    }}
+                    onPickEdge={(edgeId) => {
+                      if (game.phase === "SETUP_R1_ROAD" || game.phase === "SETUP_R2_ROAD")
+                        send({ type: "PLACE_SETUP_ROAD", edgeId });
+                      else send({ type: "BUILD_ROAD", edgeId });
+                    }}
+                    onPickHex={(hexId) => send({ type: "MOVE_ROBBER", hexId })}
+                  />
+                </BoardCanvas>
+                <MapGameToast toasts={mapToasts} />
+                <MapTradeOfferOverlay
                   game={game}
                   viewerIndex={playerIndex}
                   playerNames={namesForRoster}
-                  orientation="column"
+                  send={send}
+                />
+                <MapDiscardOverlay
+                  game={game}
+                  playerIndex={playerIndex}
+                  discardNeed={discardNeed}
+                  send={send}
+                  roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
+                  discardTimerDeadlineMs={discardTimerDeadlineMs}
+                  discardTimerPausedLeftMs={discardTimerPausedLeftMs}
+                />
+                <MapStealChoiceOverlay
+                  game={game}
+                  active={Boolean(active)}
+                  stealTargets={stealTargets}
+                  playerNames={namesForRoster}
+                  send={send}
                 />
               </div>
-              {dockProps ? <GameDockSidebar {...dockProps} /> : null}
-            </div>
-          }
-          bottomBar={dockProps ? <GameDockBottomBar {...dockProps} /> : null}
-        />
-      )}
-      {game && playerIndex !== null && game.phase === "ENDED" && game.winner !== null && !winEndModalDismissed ? (
-        <WinCelebrationModal
-          game={game}
-          playerNames={namesForRoster}
-          viewerIndex={playerIndex}
-          isHost={isHost}
-          onAnotherGame={() => socket?.emit("msg", { type: "RETURN_TO_LOBBY" })}
-          onLeave={leaveRoom}
-          onViewBoard={() => setWinEndModalDismissed(true)}
-        />
-      ) : null}
-      {game && playerIndex !== null && game.phase === "ENDED" && game.winner !== null && winEndModalDismissed ? (
-        <button
-          type="button"
-          className="win-modal-reopen"
-          onClick={() => setWinEndModalDismissed(false)}
-        >
-          <Trophy size={18} strokeWidth={2.2} aria-hidden />
-          Game results
-        </button>
-      ) : null}
-    </AppShell>
-    <AppToast toast={lobbyToast} />
+            }
+            sidebar={
+              <div className="game-sidebar-inner">
+                <section className="game-event-log-panel" aria-label="Game log">
+                  <h3 className="sidebar-section-title">Game log</h3>
+                  <GameEventLog entries={gameLog} />
+                </section>
+                <BankSupplyStrip bank={game.bank} />
+                <div className="sidebar-opponents">
+                  <h3 className="sidebar-section-title">Players</h3>
+                  <PlayerRoster
+                    game={game}
+                    viewerIndex={playerIndex}
+                    playerNames={namesForRoster}
+                    orientation="column"
+                  />
+                </div>
+                {dockProps ? <GameDockSidebar {...dockProps} /> : null}
+              </div>
+            }
+            bottomBar={dockProps ? <GameDockBottomBar {...dockProps} /> : null}
+          />
+        )}
+        {game &&
+        playerIndex !== null &&
+        game.phase === "ENDED" &&
+        game.winner !== null &&
+        !winEndModalDismissed ? (
+          <WinCelebrationModal
+            game={game}
+            playerNames={namesForRoster}
+            viewerIndex={playerIndex}
+            isHost={isHost}
+            onAnotherGame={() => socket?.emit("msg", { type: "RETURN_TO_LOBBY" })}
+            onLeave={leaveRoom}
+            onViewBoard={() => setWinEndModalDismissed(true)}
+          />
+        ) : null}
+        {game &&
+        playerIndex !== null &&
+        game.phase === "ENDED" &&
+        game.winner !== null &&
+        winEndModalDismissed ? (
+          <button
+            type="button"
+            className="win-modal-reopen"
+            onClick={() => setWinEndModalDismissed(false)}
+          >
+            <Trophy size={18} strokeWidth={2.2} aria-hidden />
+            Game results
+          </button>
+        ) : null}
+      </AppShell>
+      <AppToast toast={lobbyToast} />
     </>
   );
 }
