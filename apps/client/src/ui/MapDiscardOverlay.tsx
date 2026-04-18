@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { motion } from "framer-motion";
 import type { GameCommand, Resource } from "@catan/shared";
 import { RESOURCES } from "@catan/shared";
 import type { GameState } from "@catan/engine";
 import { Check, CircleArrowDown } from "lucide-react";
+import { usePrefersReducedMotion, motionDurations } from "../hooks/usePrefersReducedMotion";
 import { useSharedDiscardCountdown } from "../hooks/useSharedDiscardCountdown";
 import { ResourceGlyph } from "./ResourceGlyph";
 import { TurnTimerPill } from "./TurnTimerPill";
@@ -72,6 +74,8 @@ export function MapDiscardOverlay({
   discardTimerDeadlineMs,
   discardTimerPausedLeftMs,
 }: Props) {
+  const reduced = usePrefersReducedMotion();
+  const dur = motionDurations(reduced);
   const [draft, setDraft] = useState<Record<Resource, number>>(emptyDraft);
   const discardSecondsLeft = useSharedDiscardCountdown(
     game.phase,
@@ -126,8 +130,25 @@ export function MapDiscardOverlay({
   const showSharedTimer = discardTimerCap > 0 && discardSecondsLeft != null;
 
   return (
-    <div className="map-discard-overlay" role="dialog" aria-modal="false" aria-labelledby="map-discard-title">
-      <div className="map-discard-panel" onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
+    <motion.div
+      className="map-discard-overlay"
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="map-discard-title"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: dur.med, ease: [0.2, 0, 0, 1] }}
+    >
+      <motion.div
+        className="map-discard-panel"
+        onPointerDown={(e) => e.stopPropagation()}
+        onWheel={(e) => e.stopPropagation()}
+        initial={{ scale: 0.95, y: 10, opacity: 0.8 }}
+        animate={{ scale: 1, y: 0, opacity: 1 }}
+        exit={{ scale: 0.97, y: 8, opacity: 0 }}
+        transition={{ duration: dur.slow, ease: [0.2, 0, 0.2, 1] }}
+      >
         <header className="map-discard-header">
           <span className="map-discard-header-icon" aria-hidden>
             <CircleArrowDown size={18} strokeWidth={2.2} />
@@ -212,7 +233,7 @@ export function MapDiscardOverlay({
             )
           })}
         </section>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

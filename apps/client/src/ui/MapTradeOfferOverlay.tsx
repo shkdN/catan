@@ -1,6 +1,8 @@
+import { motion } from "framer-motion";
 import type { GameCommand, PlayerColorIndex } from "@catan/shared";
 import type { GameState } from "@catan/engine";
 import { ArrowDown, ArrowUp, Check, User, Users, X } from "lucide-react";
+import { usePrefersReducedMotion, motionDurations } from "../hooks/usePrefersReducedMotion";
 import { colorSlotForPlayer, PLAYER_ACCENT } from "../playerColorTheme";
 import { ResourcePile } from "./ResourcePile";
 
@@ -13,6 +15,8 @@ type Props = {
 };
 
 export function MapTradeOfferOverlay({ game, viewerIndex, playerNames, playerColorIndices, send }: Props) {
+  const reduced = usePrefersReducedMotion();
+  const dur = motionDurations(reduced);
   const offer = game.tradeOffer;
   if (!offer) return null;
 
@@ -48,12 +52,22 @@ export function MapTradeOfferOverlay({ game, viewerIndex, playerNames, playerCol
   const wantLabel = viewerInvolved ? (isFrom ? "You get" : "You give") : isBroadcast ? "Accepter gives" : `${toName} gives`;
 
   return (
-    <div
+    <motion.div
       className="map-trade-overlay"
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: dur.med, ease: [0.2, 0, 0, 1] }}
     >
-      <div className="map-trade-card">
+      <motion.div
+        className="map-trade-card"
+        initial={{ scale: 0.94, y: 8, opacity: 0.7 }}
+        animate={{ scale: 1, y: 0, opacity: 1 }}
+        exit={{ scale: 0.95, y: 6, opacity: 0 }}
+        transition={{ duration: dur.slow, ease: [0.2, 0, 0.2, 1] }}
+      >
         <div className="map-trade-rows">
           <div className="map-trade-row">
             <div className="map-trade-avatar" style={{ borderColor: fromColor }} aria-hidden title={fromName}>
@@ -174,7 +188,7 @@ export function MapTradeOfferOverlay({ game, viewerIndex, playerNames, playerCol
             </>
           )}
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

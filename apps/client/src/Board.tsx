@@ -1,4 +1,5 @@
 import { createElement, useLayoutEffect, useRef, useState } from 'react'
+import { motion } from 'framer-motion'
 import type { PlayerColorIndex, Resource } from '@catan/shared'
 import { colorSlotForPlayer, PLAYER_FILL, PLAYER_ROOF, PLAYER_STROKE } from './playerColorTheme'
 import { useTheme } from './hooks/useTheme'
@@ -6,6 +7,8 @@ import { TERRAIN_TILE_SPRITES } from './tileAssets'
 import type { BoardGraph, GameState, HarborKind } from '@catan/engine'
 import { edgeMidpoint, hexCenterPixel, vertexPixel } from '@catan/engine'
 import { ResourceGlyph } from './ui/ResourceGlyph'
+import { emptyGameVisualDeltas, type GameVisualDeltas } from './hooks/gameVisualDeltas/types'
+import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion'
 
 type CoastalDock = {
   eid: number
@@ -117,6 +120,7 @@ type Props = {
   playerColorIndices?: PlayerColorIndex[]
   /** Set by `BoardCanvas` so we can rematch backing-store size when map zoom changes. */
   boardCanvasZoom?: number
+  visualDeltas?: GameVisualDeltas
 }
 
 export default function Board({
@@ -129,7 +133,9 @@ export default function Board({
   onPickHex,
   playerColorIndices,
   boardCanvasZoom = 1,
+  visualDeltas: visualDeltasProp,
 }: Props) {
+  const visualDeltas = visualDeltasProp ?? emptyGameVisualDeltas()
   const {
     graph,
     terrain,
@@ -188,6 +194,32 @@ export default function Board({
 
   const { theme } = useTheme()
   const isDark = theme === 'dark'
+  const prefersReduced = usePrefersReducedMotion()
+  const prevRobberRef = useRef<number | null>(null)
+  const [robberSlide, setRobberSlide] = useState<{ x: number; y: number; id: number } | null>(null)
+  const robberSlideId = useRef(0)
+
+  useLayoutEffect(() => {
+    if (prevRobberRef.current === null) {
+      prevRobberRef.current = robberHex
+      return
+    }
+    if (prevRobberRef.current === robberHex) return
+    const g = state.graph
+    const fromH = prevRobberRef.current
+    if (fromH < 0 || fromH >= g.hexCount || robberHex < 0 || robberHex >= g.hexCount) {
+      prevRobberRef.current = robberHex
+      return
+    }
+    const cTo = hexCenterPixel(g, robberHex, HEX_SIZE)
+    const cFrom = hexCenterPixel(g, fromH, HEX_SIZE)
+    prevRobberRef.current = robberHex
+    if (prefersReduced) return
+    const x = cFrom.x - cTo.x
+    const y = cFrom.y - cTo.y
+    robberSlideId.current += 1
+    setRobberSlide({ x, y, id: robberSlideId.current })
+  }, [state.graph, robberHex, prefersReduced])
 
   const wrapRef = useRef<HTMLDivElement>(null)
   const [backing, setBacking] = useState<{
@@ -455,6 +487,7 @@ export default function Board({
 
         {Array.from({ length: graph.hexCount }, (_, h) => {
           const hi = highlightHexes.has(h)
+          const prodFlash = visualDeltas.productionHexes.has(h)
           const t = terrain[h] ?? 'desert'
           const skinR = HEX_SIZE - 4
           const c = centers[h]!
@@ -497,6 +530,7 @@ export default function Board({
               {hi ? (
                 <>
                   <polygon
+                    className="board-hex-robber-ring board-hit-pulse"
                     points={hexPolygon(h)}
                     fill="none"
                     stroke="#ffeb3b"
@@ -512,6 +546,18 @@ export default function Board({
                     onClick={() => onPickHex(h)}
                   />
                 </>
+              ) : null}
+              {prodFlash ? (
+                <polygon
+                  className="board-hex-produce-flash"
+                  points={hexPolygon(h, HEX_SIZE + 1)}
+                  fill="none"
+                  stroke="#ffffff"
+                  strokeWidth={2.2}
+                  strokeLinejoin="round"
+                  pointerEvents="none"
+                  opacity={0.7}
+                />
               ) : null}
             </g>
           )
@@ -616,18 +662,24 @@ export default function Board({
           {roads.size > 0
             ? [...roads.entries()].map(([eid, pl]) => {
                 const [v0, v1] = graph.edgeVertices[eid]!
-                const p0 = vertexPixel(graph, v0, HEX_SIZE)
-                const p1 = vertexPixel(graph, v1, HEX_SIZE)
+                const px0 = vertexPixel(graph, v0, HEX_SIZE)
+                const px1 = vertexPixel(graph, v1, HEX_SIZE)
+                const fromV = visualDeltas.roadBuildFromByEdge.get(eid)
+                const fromA = fromV === v0 ? px0 : fromV === v1 ? px1 : null
+                const pStart = fromA ? fromA : px0
+                const pEnd = fromA ? (fromV === v0 ? px1 : px0) : px1
+                const roadLen = Math.hypot(pEnd.x - pStart.x, pEnd.y - pStart.y) || 1
+                const spawnR = visualDeltas.spawningRoadEdgeIds.has(eid)
                 const slot = colorSlotForPlayer(pl, playerColorIndices)
                 const fill = PLAYER_FILL[slot]!
                 const stroke = PLAYER_STROKE[slot]!
                 return (
                   <g key={`road-${eid}`}>
                     <line
-                      x1={p0.x}
-                      y1={p0.y}
-                      x2={p1.x}
-                      y2={p1.y}
+                      x1={pStart.x}
+                      y1={pStart.y}
+                      x2={pEnd.x}
+                      y2={pEnd.y}
                       stroke="#0a1628"
                       strokeWidth={11}
                       strokeLinecap="round"
@@ -635,20 +687,24 @@ export default function Board({
                       pointerEvents="none"
                     />
                     <line
-                      x1={p0.x}
-                      y1={p0.y}
-                      x2={p1.x}
-                      y2={p1.y}
+                      className={spawnR ? 'board-road--enter' : undefined}
+                      x1={pStart.x}
+                      y1={pStart.y}
+                      x2={pEnd.x}
+                      y2={pEnd.y}
                       stroke={fill}
                       strokeWidth={7}
                       strokeLinecap="round"
                       pointerEvents="none"
+                      pathLength={roadLen}
+                      strokeDasharray={spawnR ? roadLen : undefined}
+                      strokeDashoffset={spawnR ? roadLen : undefined}
                     />
                     <line
-                      x1={p0.x}
-                      y1={p0.y}
-                      x2={p1.x}
-                      y2={p1.y}
+                      x1={pStart.x}
+                      y1={pStart.y}
+                      x2={pEnd.x}
+                      y2={pEnd.y}
                       stroke={stroke}
                       strokeWidth={1.5}
                       strokeLinecap="round"
@@ -667,6 +723,7 @@ export default function Board({
             .filter(([vid]) => !cities.has(vid))
             .map(([vid, pl]) => {
               const p = vertexPixel(graph, vid, HEX_SIZE)
+              const sp = visualDeltas.spawningSettlementVertices.has(vid)
               const slot = colorSlotForPlayer(pl, playerColorIndices)
               const str = PLAYER_STROKE[slot]!
               const roof = PLAYER_ROOF[slot]!
@@ -676,30 +733,32 @@ export default function Board({
                   transform={`translate(${p.x},${p.y})`}
                   pointerEvents="none"
                 >
-                  <rect
-                    x={-8}
-                    y={-1}
-                    width={16}
-                    height={11}
-                    rx={1}
-                    fill="#5d4037"
-                    stroke={str}
-                    strokeWidth={1.2}
-                  />
-                  <polygon
-                    points="-10,-1 0,-11 10,-1"
-                    fill={roof}
-                    stroke={str}
-                    strokeWidth={1.2}
-                  />
-                  <rect
-                    x={-6}
-                    y={2}
-                    width={5}
-                    height={6}
-                    fill="#3e2723"
-                    opacity={0.5}
-                  />
+                  <g className={sp ? "board-building-drop" : undefined}>
+                    <rect
+                      x={-8}
+                      y={-1}
+                      width={16}
+                      height={11}
+                      rx={1}
+                      fill="#5d4037"
+                      stroke={str}
+                      strokeWidth={1.2}
+                    />
+                    <polygon
+                      points="-10,-1 0,-11 10,-1"
+                      fill={roof}
+                      stroke={str}
+                      strokeWidth={1.2}
+                    />
+                    <rect
+                      x={-6}
+                      y={2}
+                      width={5}
+                      height={6}
+                      fill="#3e2723"
+                      opacity={0.5}
+                    />
+                  </g>
                 </g>
               )
             })}
@@ -710,6 +769,10 @@ export default function Board({
           {cities.size > 0
             ? [...cities.entries()].map(([vid, pl]) => {
                 const p = vertexPixel(graph, vid, HEX_SIZE)
+                const up =
+                  visualDeltas.cityUpgradedAtVertex === vid || visualDeltas.newCityAtVertices.has(vid)
+                    ? "board-building-drop board-building-drop--city"
+                    : undefined
                 const slot = colorSlotForPlayer(pl, playerColorIndices)
                 const str = PLAYER_STROKE[slot]!
                 const roof = PLAYER_ROOF[slot]!
@@ -719,45 +782,47 @@ export default function Board({
                     transform={`translate(${p.x},${p.y})`}
                     pointerEvents="none"
                   >
-                    <rect
-                      x={-14}
-                      y={0}
-                      width={28}
-                      height={14}
-                      rx={1.5}
-                      fill="#4e342e"
-                      stroke={str}
-                      strokeWidth={1.5}
-                    />
-                    <polygon
-                      points="-16,0 -4,-14 8,0"
-                      fill={roof}
-                      stroke={str}
-                      strokeWidth={1.2}
-                    />
-                    <polygon
-                      points="-2,0 10,-14 22,0"
-                      fill={roof}
-                      stroke={str}
-                      strokeWidth={1.2}
-                      opacity={0.95}
-                    />
-                    <rect
-                      x={-10}
-                      y={4}
-                      width={5}
-                      height={8}
-                      fill="#3e2723"
-                      opacity={0.55}
-                    />
-                    <rect
-                      x={2}
-                      y={4}
-                      width={5}
-                      height={8}
-                      fill="#3e2723"
-                      opacity={0.55}
-                    />
+                    <g className={up}>
+                      <rect
+                        x={-14}
+                        y={0}
+                        width={28}
+                        height={14}
+                        rx={1.5}
+                        fill="#4e342e"
+                        stroke={str}
+                        strokeWidth={1.5}
+                      />
+                      <polygon
+                        points="-16,0 -4,-14 8,0"
+                        fill={roof}
+                        stroke={str}
+                        strokeWidth={1.2}
+                      />
+                      <polygon
+                        points="-2,0 10,-14 22,0"
+                        fill={roof}
+                        stroke={str}
+                        strokeWidth={1.2}
+                        opacity={0.95}
+                      />
+                      <rect
+                        x={-10}
+                        y={4}
+                        width={5}
+                        height={8}
+                        fill="#3e2723"
+                        opacity={0.55}
+                      />
+                      <rect
+                        x={2}
+                        y={4}
+                        width={5}
+                        height={8}
+                        fill="#3e2723"
+                        opacity={0.55}
+                      />
+                    </g>
                   </g>
                 )
               })
@@ -838,6 +903,7 @@ export default function Board({
               />
               {hi && (
                 <rect
+                  className="board-hit-pulse"
                   x={m.x - 7}
                   y={m.y - 7}
                   width={14}
@@ -874,6 +940,7 @@ export default function Board({
               />
               {hi && (
                 <circle
+                  className="board-hit-pulse"
                   cx={p.x}
                   cy={p.y}
                   r={10}
@@ -890,6 +957,7 @@ export default function Board({
         {(() => {
           const c = centers[robberHex]!
           const y0 = c.y - 8
+          const doneId = robberSlide?.id
           return (
             <g
               key="robber"
@@ -897,22 +965,36 @@ export default function Board({
               style={{ pointerEvents: 'none' }}
               aria-label="Robber"
             >
-              <ellipse cx={0} cy={18} rx={14} ry={8} fill="rgba(0,0,0,0.35)" />
-              <path
-                d="M-10 14 Q-12 -2 0 -14 Q12 -2 10 14 Z"
-                fill="#2a1f3d"
-                stroke="#0d0814"
-                strokeWidth={1.5}
-              />
-              <circle
-                cx={0}
-                cy={-16}
-                r={7}
-                fill="#d4a574"
-                stroke="#3d2918"
-                strokeWidth={1.2}
-              />
-              <path d="M-8 -20 L8 -20 L6 -14 L-6 -14 Z" fill="#1a1424" />
+              <motion.g
+                key={robberSlide != null ? `r${robberSlide.id}` : 'r0'}
+                initial={robberSlide != null ? { x: robberSlide.x, y: robberSlide.y } : false}
+                animate={{ x: 0, y: 0 }}
+                transition={{
+                  duration: robberSlide != null ? (prefersReduced ? 0.01 : 0.8) : 0,
+                  ease: [0.4, 0, 0.2, 1],
+                }}
+                onAnimationComplete={() => {
+                  if (doneId == null) return
+                  setRobberSlide((s) => (s?.id === doneId ? null : s))
+                }}
+              >
+                <ellipse cx={0} cy={18} rx={14} ry={8} fill="rgba(0,0,0,0.35)" />
+                <path
+                  d="M-10 14 Q-12 -2 0 -14 Q12 -2 10 14 Z"
+                  fill="#2a1f3d"
+                  stroke="#0d0814"
+                  strokeWidth={1.5}
+                />
+                <circle
+                  cx={0}
+                  cy={-16}
+                  r={7}
+                  fill="#d4a574"
+                  stroke="#3d2918"
+                  strokeWidth={1.2}
+                />
+                <path d="M-8 -20 L8 -20 L6 -14 L-6 -14 Z" fill="#1a1424" />
+              </motion.g>
             </g>
           )
         })()}

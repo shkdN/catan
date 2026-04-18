@@ -1,3 +1,4 @@
+import { motion, LayoutGroup } from "framer-motion";
 import type { GameState } from "@catan/engine";
 import { longestRoadLength, totalCards, totalVp, visibleVp } from "@catan/engine";
 import type { PlayerColorIndex } from "@catan/shared";
@@ -32,6 +33,7 @@ export function PlayerRoster({
   );
 
   return (
+    <LayoutGroup>
     <div className={`player-roster${orientation === "column" ? " player-roster--column" : ""}`}>
       {players.map((p) => {
         const name = playerNames[p] ?? `Player ${p}`;
@@ -46,10 +48,12 @@ export function PlayerRoster({
         const vpShown = isSelf ? totalVp(game, p) : visibleVp(game, p);
         const accent = PLAYER_ACCENT[colorSlotForPlayer(p, playerColorIndices)]!;
         return (
-          <div
+          <motion.div
             key={p}
             className={`player-roster-card${isTurn ? " is-turn" : ""}${isSelf ? " is-self" : ""}`}
             style={{ borderLeftColor: accent }}
+            layout
+            transition={{ type: "spring", stiffness: 420, damping: 32 }}
           >
             <div className="player-roster-row">
               <div
@@ -151,9 +155,10 @@ export function PlayerRoster({
                 </div>
               </div>
             </div>
-          </div>
+          </motion.div>
         );
       })}
     </div>
+    </LayoutGroup>
   );
 }

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { AnimatePresence } from "framer-motion";
 import { Trophy } from "lucide-react";
 import { io, Socket } from "socket.io-client";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -43,6 +44,8 @@ import { PlayerRoster } from "./ui/PlayerRoster";
 import { RoomJoinView } from "./ui/RoomJoinView";
 import { ThemeToggle } from "./ui/ThemeToggle";
 import { generateRandomName } from "./randomName";
+import { computeGameVisualDeltas } from "./hooks/gameVisualDeltas/computeGameVisualDeltas";
+import { emptyGameVisualDeltas, type GameVisualDeltas } from "./hooks/gameVisualDeltas/types";
 
 const envSocket = import.meta.env.VITE_SOCKET_URL;
 const SOCKET_URL =
@@ -131,6 +134,8 @@ export default function PlayApp() {
     settlements: number;
     cities: number;
   } | null>(null);
+  const [gameVisualDeltas, setGameVisualDeltas] = useState<GameVisualDeltas>(emptyGameVisualDeltas);
+  const visualDeltasTimeoutRef = useRef<number | null>(null);
 
   const dismissMapToast = useCallback(() => {
     mapToastTimersRef.current.forEach((t) => window.clearTimeout(t));
@@ -702,6 +707,11 @@ export default function PlayApp() {
     if (game) return;
     prevGameRef.current = null;
     setGameLog([]);
+    if (visualDeltasTimeoutRef.current != null) {
+      window.clearTimeout(visualDeltasTimeoutRef.current);
+      visualDeltasTimeoutRef.current = null;
+    }
+    setGameVisualDeltas(emptyGameVisualDeltas());
   }, [game]);
 
   useEffect(() => {
@@ -856,6 +866,20 @@ export default function PlayApp() {
     }
     prevGameRef.current = game;
   }, [game, playerIndex, namesForRoster, appendLogEntries]);
+
+  useLayoutEffect(() => {
+    if (!game || playerIndex === null) return;
+    const prev = prevGameRef.current;
+    if (!prev || prev.version >= game.version) return;
+    setGameVisualDeltas(computeGameVisualDeltas(prev, game, playerIndex));
+    if (visualDeltasTimeoutRef.current != null) {
+      window.clearTimeout(visualDeltasTimeoutRef.current);
+    }
+    visualDeltasTimeoutRef.current = window.setTimeout(() => {
+      setGameVisualDeltas(emptyGameVisualDeltas());
+      visualDeltasTimeoutRef.current = null;
+    }, 900);
+  }, [game, playerIndex]);
 
   const dockProps = useMemo(() => {
     if (!game || playerIndex === null) return null;
@@ -1117,6 +1141,7 @@ export default function PlayApp() {
                     highlightVertices={hv}
                     highlightEdges={he}
                     highlightHexes={hh}
+                    visualDeltas={gameVisualDeltas}
                     onPickVertex={(v) => {
                       if (
                         game.phase === "SETUP_R1_SETTLEMENT" ||
@@ -1137,30 +1162,41 @@ export default function PlayApp() {
                   />
                 </BoardCanvas>
                 <MapGameToast toasts={mapToasts} />
-                <MapTradeOfferOverlay
-                  game={game}
-                  viewerIndex={playerIndex}
-                  playerNames={namesForRoster}
-                  playerColorIndices={playerColorIndices}
-                  send={send}
-                />
-                <MapDiscardOverlay
-                  game={game}
-                  playerIndex={playerIndex}
-                  discardNeed={discardNeed}
-                  send={send}
-                  roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
-                  discardTimerDeadlineMs={discardTimerDeadlineMs}
-                  discardTimerPausedLeftMs={discardTimerPausedLeftMs}
-                />
-                <MapStealChoiceOverlay
-                  game={game}
-                  active={Boolean(active)}
-                  stealTargets={stealTargets}
-                  playerNames={namesForRoster}
-                  playerColorIndices={playerColorIndices}
-                  send={send}
-                />
+                <AnimatePresence>
+                  {game.tradeOffer ? (
+                    <MapTradeOfferOverlay
+                      key="map-trade"
+                      game={game}
+                      viewerIndex={playerIndex}
+                      playerNames={namesForRoster}
+                      playerColorIndices={playerColorIndices}
+                      send={send}
+                    />
+                  ) : null}
+                  {discardNeed != null && game.phase === "DISCARD" ? (
+                    <MapDiscardOverlay
+                      key="map-discard"
+                      game={game}
+                      playerIndex={playerIndex}
+                      discardNeed={discardNeed}
+                      send={send}
+                      roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
+                      discardTimerDeadlineMs={discardTimerDeadlineMs}
+                      discardTimerPausedLeftMs={discardTimerPausedLeftMs}
+                    />
+                  ) : null}
+                  {game.phase === "ROBBER_STEAL" && active && stealTargets.length > 0 ? (
+                    <MapStealChoiceOverlay
+                      key="map-steal"
+                      game={game}
+                      active={Boolean(active)}
+                      stealTargets={stealTargets}
+                      playerNames={namesForRoster}
+                      playerColorIndices={playerColorIndices}
+                      send={send}
+                    />
+                  ) : null}
+                </AnimatePresence>
               </div>
             }
             sidebar={
@@ -1169,7 +1205,12 @@ export default function PlayApp() {
                   <h3 className="sidebar-section-title">Game log</h3>
                   <GameEventLog entries={gameLog} />
                 </section>
-                <BankSupplyStrip bank={game.bank} devDeckRemaining={game.devDeck.length} />
+                <BankSupplyStrip
+                  bank={game.bank}
+                  devDeckRemaining={game.devDeck.length}
+                  bankDelta={gameVisualDeltas.bankDelta}
+                  devDeckDelta={gameVisualDeltas.devDeckDelta}
+                />
                 <div className="sidebar-opponents">
                   <h3 className="sidebar-section-title">Players</h3>
                   <PlayerRoster

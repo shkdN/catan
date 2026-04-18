@@ -1,6 +1,8 @@
 import { useEffect, useId, useMemo, useRef } from "react";
+import { motion } from "framer-motion";
 import { X } from "lucide-react";
 import { totalVp, type GameState } from "@catan/engine";
+import { usePrefersReducedMotion, motionDurations } from "../hooks/usePrefersReducedMotion";
 
 type Props = {
   game: GameState;
@@ -64,6 +66,8 @@ export function WinCelebrationModal({
   onLeave,
   onViewBoard,
 }: Props) {
+  const reduced = usePrefersReducedMotion();
+  const dur = motionDurations(reduced);
   const titleId = useId();
   const subtitleId = useId();
   const anotherRef = useRef<HTMLButtonElement>(null);
@@ -97,7 +101,13 @@ export function WinCelebrationModal({
   const youWon = viewerIndex === winner;
 
   return (
-    <div className="win-modal-backdrop" role="presentation">
+    <motion.div
+      className="win-modal-backdrop"
+      role="presentation"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: dur.slow, ease: [0.2, 0, 0.2, 1] }}
+    >
       <div className="win-modal-confetti" aria-hidden>
         {confetti.map((c) => (
           <span
@@ -116,7 +126,16 @@ export function WinCelebrationModal({
         ))}
       </div>
 
-      <div className="win-modal-card" role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={subtitleId}>
+      <motion.div
+        className="win-modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={subtitleId}
+        initial={reduced ? { opacity: 0, scale: 0.98 } : { opacity: 0, scale: 0.92, y: 20 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: dur.slow, ease: [0.2, 0, 0.2, 1] }}
+      >
         <button
           type="button"
           className="win-modal-dismiss"
@@ -163,7 +182,7 @@ export function WinCelebrationModal({
         {!isHost ? (
           <p className="win-modal-host-hint">Waiting for the host to start another game, or leave when you are ready.</p>
         ) : null}
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

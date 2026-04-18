@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { totalVp, type GameState } from "@catan/engine";
+import { usePrefersReducedMotion, motionDurations } from "../hooks/usePrefersReducedMotion";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -49,6 +51,8 @@ export function PhaseBanner({
   viewerIsActive,
   onLeave,
 }: Props) {
+  const reduced = usePrefersReducedMotion();
+  const dur = motionDurations(reduced);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const activeName = playerNames[game.activePlayer] ?? `Player ${game.activePlayer}`;
   const youAreActive = viewerIndex === game.activePlayer;
@@ -78,6 +82,7 @@ export function PhaseBanner({
     }
     return "Waiting for players to finish discarding.";
   })();
+  const phaseKeyMid = game.phase === "DISCARD" && discardMid ? discardMid : midText;
 
   return (
     <>
@@ -90,10 +95,21 @@ export function PhaseBanner({
         </div>
 
         <div className="phase-banner-mid">
-          <div className="phase-clean-mid">
-            <span className="phase-chip">{phaseLabel}</span>
-            <span className="phase-clean-text">{game.phase === "DISCARD" && discardMid ? discardMid : midText}</span>
-          </div>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={`${game.phase}-${game.activePlayer}-${phaseKeyMid}`}
+              className="phase-clean-mid"
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 2 }}
+              animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, y: -2 }}
+              transition={{ duration: dur.fast, ease: [0.2, 0, 0.2, 1] }}
+            >
+              <span className="phase-chip">{phaseLabel}</span>
+              <span className="phase-clean-text">
+                {game.phase === "DISCARD" && discardMid ? discardMid : midText}
+              </span>
+            </motion.div>
+          </AnimatePresence>
         </div>
 
         <div className="phase-banner-right">
