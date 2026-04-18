@@ -30,8 +30,9 @@ describe("createGameState", () => {
 describe("setup settlement", () => {
   it("advances to road phase", () => {
     const s0 = createGameState(3, 42, true);
-    const v0 = legalSettlementVertices(s0.graph, s0.settlements, s0.cities, s0.roads, 0, false)[0]!;
-    const r = applyCommand(s0, 0, { type: "PLACE_SETUP_SETTLEMENT", vertexId: v0 });
+    const ap = s0.activePlayer;
+    const v0 = legalSettlementVertices(s0.graph, s0.settlements, s0.cities, s0.roads, ap, false)[0]!;
+    const r = applyCommand(s0, ap, { type: "PLACE_SETUP_SETTLEMENT", vertexId: v0 });
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.value.state.phase).toBe("SETUP_R1_ROAD");
   });
@@ -148,16 +149,17 @@ describe("discard on 7", () => {
       } else break;
     }
     if (s.phase !== "PRE_ROLL") return;
-    s.resources[0].wood = 8;
+    const roller = s.activePlayer;
+    s.resources[roller].wood = 8;
     let rolled = 0;
     while (rolled++ < 50) {
-      const r = applyCommand(s, 0, { type: "ROLL_DICE" });
+      const r = applyCommand(s, roller, { type: "ROLL_DICE" });
       if (!r.ok) break;
       s = r.value.state;
       if (s.dice && s.dice[0] + s.dice[1] === 7) break;
     }
     if (s.phase !== "DISCARD") return;
-    expect(s.discardRequired.get(0)).toBe(4);
+    expect(s.discardRequired.get(roller)).toBe(4);
   });
 });
 
@@ -189,6 +191,7 @@ describe("win after largest army", () => {
     const base = advanceSetupToPreRoll(12);
     if (base === null) throw new Error("setup");
     let s = base;
+    s.activePlayer = 0;
     s.phase = "MAIN";
     s.turnNumber = 20;
     s.dice = [3, 4];
@@ -220,6 +223,7 @@ describe("win after largest army", () => {
     const base = advanceSetupToPreRoll(12);
     if (base === null) throw new Error("setup");
     let s = base;
+    s.activePlayer = 0;
     s.phase = "PRE_ROLL";
     s.turnNumber = 20;
     s.dice = null;

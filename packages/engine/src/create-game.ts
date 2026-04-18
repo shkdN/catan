@@ -41,6 +41,8 @@ export function createGameState(
     ore: 0,
   }));
   const devDeck = buildDevDeck(rng);
+  const firstPlayerRng = createRng((seed ^ 0x9e37dead) >>> 0);
+  const firstPlayer = Math.floor(firstPlayerRng() * playerCount);
   return {
     version: 1,
     graph,
@@ -48,7 +50,8 @@ export function createGameState(
     victoryPointsToWin,
     rngState: (seed ^ 0x9e3779b9) >>> 0,
     turnNumber: 1,
-    activePlayer: 0,
+    firstPlayer,
+    activePlayer: firstPlayer,
     phase: "SETUP_R1_SETTLEMENT",
     terrain: [...board.terrain],
     number: [...board.number],

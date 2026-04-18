@@ -29,6 +29,7 @@ export function gameStateToJson(s: GameState): SerializedGameState {
 export function gameStateFromJson(raw: SerializedGameState): GameState {
   return {
     ...raw,
+    firstPlayer: raw.firstPlayer ?? 0,
     settlements: new Map(raw.settlements),
     cities: new Map(raw.cities),
     roads: new Map(raw.roads),

@@ -100,9 +100,12 @@ function beginMainTurn(s: GameState): void {
 
 function afterSetupRoad(s: GameState): void {
   const n = s.playerCount;
+  const first = s.firstPlayer;
+  const lastR1 = (first + n - 1) % n;
   if (s.phase === "SETUP_R1_ROAD") {
-    if (s.activePlayer < n - 1) {
-      s.activePlayer++;
+    const p = s.activePlayer;
+    if (p !== lastR1) {
+      s.activePlayer = (p + 1) % n;
       s.phase = "SETUP_R1_SETTLEMENT";
     } else {
       s.phase = "SETUP_R2_SETTLEMENT";
@@ -110,12 +113,13 @@ function afterSetupRoad(s: GameState): void {
     return;
   }
   if (s.phase === "SETUP_R2_ROAD") {
-    if (s.activePlayer > 0) {
-      s.activePlayer--;
+    const p = s.activePlayer;
+    if (p !== first) {
+      s.activePlayer = (p - 1 + n) % n;
       s.phase = "SETUP_R2_SETTLEMENT";
     } else {
       s.turnNumber = 1;
-      s.activePlayer = 0;
+      s.activePlayer = first;
       beginMainTurn(s);
     }
   }

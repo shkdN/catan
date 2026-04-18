@@ -44,6 +44,7 @@ export type GameState = {
   /** RNG stream for steals etc. */
   rngState: number;
   turnNumber: number;
+  firstPlayer: number;
   activePlayer: number;
   phase: GamePhase;
   /** Hex terrain and production numbers */
