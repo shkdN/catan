@@ -12,6 +12,11 @@ import {
 import { RESOURCES } from "@catan/shared";
 import type { DevCardKind, Resource } from "@catan/shared";
 import { useTurnCountdown } from "../hooks/useTurnCountdown";
+import {
+  cityPiecesRemaining,
+  roadPiecesRemaining,
+  settlementPiecesRemaining,
+} from "../buildingPieceLimits";
 import type { GameDockSharedProps } from "../gameDockProps";
 import { BuildCostTooltip } from "./BuildCostTooltip";
 import { ResourceStrip } from "./ResourceStrip";
@@ -51,6 +56,9 @@ export function GameDockBottomBar({
   const roadLimit = game.roadsBuilt[playerIndex] >= 15;
   const settlementsFull = game.settlementsBuilt[playerIndex] >= 5;
   const citiesFull = game.citiesBuilt[playerIndex] >= 4;
+  const roadsLeft = roadPiecesRemaining(game.roadsBuilt[playerIndex]);
+  const settlementsLeft = settlementPiecesRemaining(game.settlementsBuilt[playerIndex]);
+  const citiesLeft = cityPiecesRemaining(game.citiesBuilt[playerIndex]);
 
   const legalRoadCount = useMemo(
     () =>
@@ -418,7 +426,7 @@ export function GameDockBottomBar({
                   }`}
                   aria-disabled={roadLocked}
                   tabIndex={roadLocked ? -1 : 0}
-                  aria-label="Road"
+                  aria-label={`Road (${roadsLeft} left)`}
                   onClick={() => {
                     if (roadLocked) return;
                     if (rb) return;
@@ -426,6 +434,9 @@ export function GameDockBottomBar({
                     else setActionMode("road");
                   }}
                 >
+                  <span className="bottom-bar-build-limit" aria-hidden>
+                    {roadsLeft}
+                  </span>
                   Road
                 </button>
               </BuildCostTooltip>
@@ -442,13 +453,16 @@ export function GameDockBottomBar({
                   }`}
                   aria-disabled={settlementLocked}
                   tabIndex={settlementLocked ? -1 : 0}
-                  aria-label="Settlement"
+                  aria-label={`Settlement (${settlementsLeft} left)`}
                   onClick={() => {
                     if (settlementLocked) return;
                     if (actionMode === "settlement") setActionMode(null);
                     else setActionMode("settlement");
                   }}
                 >
+                  <span className="bottom-bar-build-limit" aria-hidden>
+                    {settlementsLeft}
+                  </span>
                   Settlement
                 </button>
               </BuildCostTooltip>
@@ -460,13 +474,16 @@ export function GameDockBottomBar({
                   }`}
                   aria-disabled={cityLocked}
                   tabIndex={cityLocked ? -1 : 0}
-                  aria-label="City"
+                  aria-label={`City (${citiesLeft} left)`}
                   onClick={() => {
                     if (cityLocked) return;
                     if (actionMode === "city") setActionMode(null);
                     else setActionMode("city");
                   }}
                 >
+                  <span className="bottom-bar-build-limit" aria-hidden>
+                    {citiesLeft}
+                  </span>
                   City
                 </button>
               </BuildCostTooltip>

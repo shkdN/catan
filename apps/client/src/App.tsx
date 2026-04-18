@@ -266,10 +266,13 @@ export default function PlayApp() {
     [socket],
   );
 
-  const emitSetPlayerColor = useCallback((colorIndex: PlayerColorIndex) => {
-    if (!socket) return;
-    socket.emit("msg", { type: "SET_PLAYER_COLOR", colorIndex });
-  }, [socket]);
+  const emitSetPlayerColor = useCallback(
+    (colorIndex: PlayerColorIndex) => {
+      if (!socket) return;
+      socket.emit("msg", { type: "SET_PLAYER_COLOR", colorIndex });
+    },
+    [socket],
+  );
 
   const handleStartCountChange = useCallback(
     (v: 2 | 3 | 4) => {
@@ -1166,7 +1169,7 @@ export default function PlayApp() {
                   <h3 className="sidebar-section-title">Game log</h3>
                   <GameEventLog entries={gameLog} />
                 </section>
-                <BankSupplyStrip bank={game.bank} />
+                <BankSupplyStrip bank={game.bank} devDeckRemaining={game.devDeck.length} />
                 <div className="sidebar-opponents">
                   <h3 className="sidebar-section-title">Players</h3>
                   <PlayerRoster

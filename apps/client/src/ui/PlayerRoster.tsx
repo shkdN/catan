@@ -1,28 +1,23 @@
-import type { GameState } from '@catan/engine'
-import {
-  longestRoadLength,
-  totalCards,
-  totalVp,
-  visibleVp,
-} from '@catan/engine'
-import type { PlayerColorIndex } from '@catan/shared'
-import { Hand, Trophy, User, Users } from 'lucide-react'
-import { colorSlotForPlayer, PLAYER_ACCENT } from '../playerColorTheme'
-import { SPRITES } from './spriteAssets'
+import type { GameState } from "@catan/engine";
+import { longestRoadLength, totalCards, totalVp, visibleVp } from "@catan/engine";
+import type { PlayerColorIndex } from "@catan/shared";
+import { Hand, Trophy, User, Users } from "lucide-react";
+import { colorSlotForPlayer, PLAYER_ACCENT } from "../playerColorTheme";
+import { SPRITES } from "./spriteAssets";
 
-const AVATAR_ICON = 30
-const STAT_ICON = 22
-const VP_TROPHY = 16
+const AVATAR_ICON = 30;
+const STAT_ICON = 22;
+const VP_TROPHY = 16;
 
 type Props = {
-  game: GameState
-  viewerIndex: number
-  playerNames: string[]
-  playerColorIndices?: PlayerColorIndex[]
+  game: GameState;
+  viewerIndex: number;
+  playerNames: string[];
+  playerColorIndices?: PlayerColorIndex[];
   /** Hide your own card (e.g. right sidebar opponents only). */
-  excludeSelf?: boolean
-  orientation?: 'row' | 'column'
-}
+  excludeSelf?: boolean;
+  orientation?: "row" | "column";
+};
 
 export function PlayerRoster({
   game,
@@ -30,38 +25,30 @@ export function PlayerRoster({
   playerNames,
   playerColorIndices,
   excludeSelf,
-  orientation = 'row',
+  orientation = "row",
 }: Props) {
   const players = Array.from({ length: game.playerCount }, (_, p) => p).filter(
     (p) => !(excludeSelf && p === viewerIndex),
-  )
+  );
 
   return (
-    <div
-      className={`player-roster${orientation === 'column' ? ' player-roster--column' : ''}`}
-    >
+    <div className={`player-roster${orientation === "column" ? " player-roster--column" : ""}`}>
       {players.map((p) => {
-        const name = playerNames[p] ?? `Player ${p}`
-        const isSelf = p === viewerIndex
-        const isTurn = game.activePlayer === p
-        const hasLongestRoad = game.longestRoadPlayer === p
-        const hasLargestArmy = game.largestArmyPlayer === p
-        const hand = totalCards(game.resources[p])
-        const devCount = game.devHands[p]?.length ?? 0
-        const roadLen = longestRoadLength(
-          game.graph,
-          p,
-          game.roads,
-          game.settlements,
-          game.cities,
-        )
-        const knights = game.playedKnights[p] ?? 0
-        const vpShown = isSelf ? totalVp(game, p) : visibleVp(game, p)
-        const accent = PLAYER_ACCENT[colorSlotForPlayer(p, playerColorIndices)]!
+        const name = playerNames[p] ?? `Player ${p}`;
+        const isSelf = p === viewerIndex;
+        const isTurn = game.activePlayer === p;
+        const hasLongestRoad = game.longestRoadPlayer === p;
+        const hasLargestArmy = game.largestArmyPlayer === p;
+        const hand = totalCards(game.resources[p]);
+        const devCount = game.devHands[p]?.length ?? 0;
+        const roadLen = longestRoadLength(game.graph, p, game.roads, game.settlements, game.cities);
+        const knights = game.playedKnights[p] ?? 0;
+        const vpShown = isSelf ? totalVp(game, p) : visibleVp(game, p);
+        const accent = PLAYER_ACCENT[colorSlotForPlayer(p, playerColorIndices)]!;
         return (
           <div
             key={p}
-            className={`player-roster-card${isTurn ? ' is-turn' : ''}${isSelf ? ' is-self' : ''}`}
+            className={`player-roster-card${isTurn ? " is-turn" : ""}${isSelf ? " is-self" : ""}`}
             style={{ borderLeftColor: accent }}
           >
             <div className="player-roster-row">
@@ -69,7 +56,7 @@ export function PlayerRoster({
                 className="player-roster-avatar"
                 style={{ borderColor: accent }}
                 aria-hidden
-                title={isSelf ? 'You' : 'Player'}
+                title={isSelf ? "You" : "Player"}
               >
                 {isSelf ? (
                   <User size={AVATAR_ICON} strokeWidth={2.2} />
@@ -78,7 +65,7 @@ export function PlayerRoster({
                 )}
                 <span
                   className="player-roster-vp-badge"
-                  title={isSelf ? 'Your victory points' : 'Victory points'}
+                  title={isSelf ? "Your victory points" : "Victory points"}
                 >
                   <Trophy size={VP_TROPHY} aria-hidden />
                   {vpShown}
@@ -118,10 +105,7 @@ export function PlayerRoster({
                   </span>
                 </div>
                 <div className="player-roster-stats">
-                  <span
-                    className="player-roster-stat"
-                    title="Resource cards held"
-                  >
+                  <span className="player-roster-stat" title="Resource cards held">
                     <Hand size={STAT_ICON} strokeWidth={2.1} aria-hidden />
                     {hand}
                   </span>
@@ -139,10 +123,7 @@ export function PlayerRoster({
                     />
                     {devCount}
                   </span>
-                  <span
-                    className="player-roster-stat"
-                    title="Longest road length"
-                  >
+                  <span className="player-roster-stat" title="Longest road length">
                     <img
                       className="player-roster-stat-icon"
                       src={SPRITES.road}
@@ -171,8 +152,8 @@ export function PlayerRoster({
               </div>
             </div>
           </div>
-        )
+        );
       })}
     </div>
-  )
+  );
 }
