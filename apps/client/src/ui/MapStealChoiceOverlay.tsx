@@ -1,18 +1,25 @@
-import type { GameCommand } from "@catan/shared";
+import type { GameCommand, PlayerColorIndex } from "@catan/shared";
 import type { GameState } from "@catan/engine";
 import { User } from "lucide-react";
-
-const PLAYER_ACCENT = ["#e53935", "#1e88e5", "#fdd835", "#43a047"];
+import { colorSlotForPlayer, PLAYER_ACCENT } from "../playerColorTheme";
 
 type Props = {
   game: GameState;
   active: boolean;
   stealTargets: number[];
   playerNames: string[];
+  playerColorIndices?: PlayerColorIndex[];
   send: (c: GameCommand) => void;
 };
 
-export function MapStealChoiceOverlay({ game, active, stealTargets, playerNames, send }: Props) {
+export function MapStealChoiceOverlay({
+  game,
+  active,
+  stealTargets,
+  playerNames,
+  playerColorIndices,
+  send,
+}: Props) {
   if (game.phase !== "ROBBER_STEAL" || !active || stealTargets.length === 0) return null;
 
   return (
@@ -28,7 +35,7 @@ export function MapStealChoiceOverlay({ game, active, stealTargets, playerNames,
         <div className="map-steal-actions">
           {stealTargets.map((t) => {
             const nm = playerNames[t] ?? `Player ${t}`;
-            const color = PLAYER_ACCENT[t % PLAYER_ACCENT.length]!;
+            const color = PLAYER_ACCENT[colorSlotForPlayer(t, playerColorIndices)]!;
             return (
               <button
                 key={t}

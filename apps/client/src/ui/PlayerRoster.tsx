@@ -5,10 +5,10 @@ import {
   totalVp,
   visibleVp,
 } from '@catan/engine'
+import type { PlayerColorIndex } from '@catan/shared'
 import { Hand, Trophy, User, Users } from 'lucide-react'
+import { colorSlotForPlayer, PLAYER_ACCENT } from '../playerColorTheme'
 import { SPRITES } from './spriteAssets'
-
-const PLAYER_ACCENT = ['#e53935', '#1e88e5', '#fdd835', '#43a047']
 
 const AVATAR_ICON = 30
 const STAT_ICON = 22
@@ -18,6 +18,7 @@ type Props = {
   game: GameState
   viewerIndex: number
   playerNames: string[]
+  playerColorIndices?: PlayerColorIndex[]
   /** Hide your own card (e.g. right sidebar opponents only). */
   excludeSelf?: boolean
   orientation?: 'row' | 'column'
@@ -27,6 +28,7 @@ export function PlayerRoster({
   game,
   viewerIndex,
   playerNames,
+  playerColorIndices,
   excludeSelf,
   orientation = 'row',
 }: Props) {
@@ -55,7 +57,7 @@ export function PlayerRoster({
         )
         const knights = game.playedKnights[p] ?? 0
         const vpShown = isSelf ? totalVp(game, p) : visibleVp(game, p)
-        const accent = PLAYER_ACCENT[p % PLAYER_ACCENT.length]!
+        const accent = PLAYER_ACCENT[colorSlotForPlayer(p, playerColorIndices)]!
         return (
           <div
             key={p}

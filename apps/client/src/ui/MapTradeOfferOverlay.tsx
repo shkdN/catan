@@ -1,30 +1,30 @@
-import type { GameCommand } from "@catan/shared";
+import type { GameCommand, PlayerColorIndex } from "@catan/shared";
 import type { GameState } from "@catan/engine";
 import { ArrowDown, ArrowUp, Check, User, Users, X } from "lucide-react";
+import { colorSlotForPlayer, PLAYER_ACCENT } from "../playerColorTheme";
 import { ResourcePile } from "./ResourcePile";
-
-const PLAYER_ACCENT = ["#e53935", "#1e88e5", "#fdd835", "#43a047"];
 
 type Props = {
   game: GameState;
   viewerIndex: number;
   playerNames: string[];
+  playerColorIndices?: PlayerColorIndex[];
   send: (c: GameCommand) => void;
 };
 
-export function MapTradeOfferOverlay({ game, viewerIndex, playerNames, send }: Props) {
+export function MapTradeOfferOverlay({ game, viewerIndex, playerNames, playerColorIndices, send }: Props) {
   const offer = game.tradeOffer;
   if (!offer) return null;
 
   const fromName = playerNames[offer.from] ?? `Player ${offer.from}`;
-  const fromColor = PLAYER_ACCENT[offer.from % PLAYER_ACCENT.length]!;
+  const fromColor = PLAYER_ACCENT[colorSlotForPlayer(offer.from, playerColorIndices)]!;
   const isFrom = offer.from === viewerIndex;
   const isBroadcast = offer.kind === "broadcast";
   const toIndex = offer.kind === "direct" ? offer.to : undefined;
   const toName = offer.kind === "direct" ? (playerNames[toIndex ?? -1] ?? `Player ${toIndex}`) : "Everyone";
   const toColor =
     offer.kind === "direct" && typeof toIndex === "number"
-      ? PLAYER_ACCENT[toIndex % PLAYER_ACCENT.length]!
+      ? PLAYER_ACCENT[colorSlotForPlayer(toIndex, playerColorIndices)]!
       : "#9aa0a6";
   const isTo = offer.kind === "direct" && toIndex === viewerIndex;
   const isWatcher = isBroadcast ? !isFrom : !isFrom && !isTo;

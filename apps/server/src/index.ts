@@ -7,7 +7,14 @@ import {
   pickAutoStealVictim,
 } from "@catan/engine";
 import type { GameState } from "@catan/engine";
-import type { GameCommand, PublicRoomSummary, WireClientMessage, WireServerMessage } from "@catan/shared";
+import {
+  PLAYER_COLOR_SLOTS,
+  type GameCommand,
+  type PlayerColorIndex,
+  type PublicRoomSummary,
+  type WireClientMessage,
+  type WireServerMessage,
+} from "@catan/shared";
 import cors from "cors";
 import express from "express";
 import { createServer } from "http";
@@ -25,6 +32,7 @@ type Player = {
   secret: string;
   name: string;
   socketIds: Set<string>;
+  colorIndex: PlayerColorIndex;
 };
 
 type Room = {
@@ -54,6 +62,14 @@ type Room = {
   discardTimerAnchorKey: string | null;
   discardTimerHandle: ReturnType<typeof setTimeout> | null;
 };
+
+function nextAvailableColor(room: Room): PlayerColorIndex {
+  const used = new Set(room.players.map((p) => p.colorIndex));
+  for (const c of PLAYER_COLOR_SLOTS) {
+    if (!used.has(c)) return c;
+  }
+  return 0;
+}
 
 const rooms = new Map<string, Room>();
 const socketPlayer = new Map<
@@ -123,6 +139,7 @@ function broadcastRoom(room: Room, io: Server): void {
   syncDiscardTimer(room, io);
   const raw = room.game ? gameStateToJson(room.game) : null;
   const playerNames = room.players.map((p) => p.name);
+  const playerColorIndices = room.players.map((p) => p.colorIndex);
   const rollOn = room.rollPhaseSecondsPerTurn != null && room.rollPhaseSecondsPerTurn > 0;
   const mainOn = room.mainPhaseSecondsPerTurn != null && room.mainPhaseSecondsPerTurn > 0;
   const discardOn = room.discardPhaseSecondsPerTurn != null && room.discardPhaseSecondsPerTurn > 0;
@@ -131,6 +148,7 @@ function broadcastRoom(room: Room, io: Server): void {
     state: raw,
     version: room.version,
     playerNames,
+    playerColorIndices,
     roomPublic: room.isPublic,
     roomExpectedPlayers: room.game ? undefined : room.expectedPlayerCount,
     roomVictoryPointsToWin: room.game ? undefined : room.victoryPointsToWin,
@@ -505,7 +523,14 @@ io.on("connection", (socket) => {
       const room: Room = {
         code,
         hostSecret,
-        players: [{ secret: hostSecret, name: raw.playerName, socketIds: new Set([socket.id]) }],
+        players: [
+          {
+            secret: hostSecret,
+            name: raw.playerName,
+            socketIds: new Set([socket.id]),
+            colorIndex: 0,
+          },
+        ],
         game: null,
         version: 0,
         isPublic: Boolean(raw.isPublic),
@@ -587,7 +612,12 @@ io.on("connection", (socket) => {
         return;
       }
       const secret = randomSecret();
-      room.players.push({ secret, name: raw.playerName, socketIds: new Set([socket.id]) });
+      room.players.push({
+        secret,
+        name: raw.playerName,
+        socketIds: new Set([socket.id]),
+        colorIndex: nextAvailableColor(room),
+      });
       const playerIndex = room.players.length - 1;
       socketPlayer.set(socket.id, { roomCode: room.code, secret });
       socket.join(room.code);
@@ -798,6 +828,51 @@ io.on("connection", (socket) => {
       } else {
         room.discardPhaseSecondsPerTurn = null;
       }
+      broadcastRoom(room, io);
+      return;
+    }
+
+    if (raw.type === "SET_PLAYER_COLOR") {
+      const sp = socketPlayer.get(socket.id);
+      if (!sp) {
+        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        return;
+      }
+      const room = rooms.get(sp.roomCode);
+      if (!room) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "That room no longer exists.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      if (room.game) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        return;
+      }
+      const me = findPlayerIndex(room, sp.secret);
+      if (me < 0) return;
+      const c = raw.colorIndex;
+      if (typeof c !== "number" || c !== Math.floor(c) || !PLAYER_COLOR_SLOTS.includes(c as PlayerColorIndex)) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ILLEGAL_MOVE",
+          message: "Invalid color.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      const taken = room.players.some((p, i) => i !== me && p.colorIndex === c);
+      if (taken) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ILLEGAL_MOVE",
+          message: "That color is taken.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      room.players[me]!.colorIndex = c as PlayerColorIndex;
+      room.version += 1;
       broadcastRoom(room, io);
       return;
     }

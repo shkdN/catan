@@ -3,7 +3,13 @@ import { flushSync } from "react-dom";
 import { Trophy } from "lucide-react";
 import { io, Socket } from "socket.io-client";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import type { GameCommand, PublicRoomSummary, Resource, WireServerMessage } from "@catan/shared";
+import type {
+  GameCommand,
+  PlayerColorIndex,
+  PublicRoomSummary,
+  Resource,
+  WireServerMessage,
+} from "@catan/shared";
 import type { GameState, SerializedGameState } from "@catan/engine";
 import {
   canPay,
@@ -77,6 +83,7 @@ export default function PlayApp() {
   const [playerSecret, setPlayerSecret] = useState("");
   const [playerIndex, setPlayerIndex] = useState<number | null>(null);
   const [playerNames, setPlayerNames] = useState<string[]>([]);
+  const [playerColorIndices, setPlayerColorIndices] = useState<PlayerColorIndex[]>([]);
   const [name, setName] = useState(() => readStoredPlayerName() ?? generateRandomName());
   const [joinCode, setJoinCode] = useState("");
   const [game, setGame] = useState<GameState | null>(null);
@@ -192,6 +199,7 @@ export default function PlayApp() {
     setPlayerSecret("");
     setPlayerIndex(null);
     setPlayerNames([]);
+    setPlayerColorIndices([]);
     setJoinCode("");
     setGame(null);
     setVersion(0);
@@ -257,6 +265,11 @@ export default function PlayApp() {
     },
     [socket],
   );
+
+  const emitSetPlayerColor = useCallback((colorIndex: PlayerColorIndex) => {
+    if (!socket) return;
+    socket.emit("msg", { type: "SET_PLAYER_COLOR", colorIndex });
+  }, [socket]);
 
   const handleStartCountChange = useCallback(
     (v: 2 | 3 | 4) => {
@@ -504,6 +517,9 @@ export default function PlayApp() {
       if (m.type === "STATE") {
         setVersion(m.version);
         if (Array.isArray(m.playerNames)) setPlayerNames(m.playerNames);
+        if (Array.isArray(m.playerColorIndices)) {
+          setPlayerColorIndices(m.playerColorIndices as PlayerColorIndex[]);
+        }
         if (typeof m.roomPublic === "boolean") setRoomPublic(m.roomPublic);
         if (
           m.roomExpectedPlayers === 2 ||
@@ -1011,6 +1027,8 @@ export default function PlayApp() {
                 onRoomDiscardPhaseSecondsPerTurn={handleRoomDiscardPhaseSecondsChange}
                 onStartGame={tryStartGameFromLobby}
                 lobbyPlayerNames={playerNames}
+                lobbyPlayerColorIndices={playerColorIndices}
+                onSetPlayerColor={emitSetPlayerColor}
                 viewerPlayerIndex={playerIndex}
               />
             ) : onHomePath && roomCode ? (
@@ -1059,6 +1077,8 @@ export default function PlayApp() {
                 onStartGame={tryStartGameFromLobby}
                 roomCardOnly
                 lobbyPlayerNames={playerNames}
+                lobbyPlayerColorIndices={playerColorIndices}
+                onSetPlayerColor={emitSetPlayerColor}
                 viewerPlayerIndex={playerIndex}
               />
             ) : null}
@@ -1090,6 +1110,7 @@ export default function PlayApp() {
                 >
                   <Board
                     state={game}
+                    playerColorIndices={playerColorIndices}
                     highlightVertices={hv}
                     highlightEdges={he}
                     highlightHexes={hh}
@@ -1117,6 +1138,7 @@ export default function PlayApp() {
                   game={game}
                   viewerIndex={playerIndex}
                   playerNames={namesForRoster}
+                  playerColorIndices={playerColorIndices}
                   send={send}
                 />
                 <MapDiscardOverlay
@@ -1133,6 +1155,7 @@ export default function PlayApp() {
                   active={Boolean(active)}
                   stealTargets={stealTargets}
                   playerNames={namesForRoster}
+                  playerColorIndices={playerColorIndices}
                   send={send}
                 />
               </div>
@@ -1150,6 +1173,7 @@ export default function PlayApp() {
                     game={game}
                     viewerIndex={playerIndex}
                     playerNames={namesForRoster}
+                    playerColorIndices={playerColorIndices}
                     orientation="column"
                   />
                 </div>

@@ -11,6 +11,12 @@ export type DevCardKind =
 
 export const RESOURCES: Resource[] = ["wood", "brick", "sheep", "wheat", "ore"];
 
+export type PlayerColorIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+export const PLAYER_COLOR_SLOT_COUNT = 8;
+
+export const PLAYER_COLOR_SLOTS: PlayerColorIndex[] = [0, 1, 2, 3, 4, 5, 6, 7];
+
 export type GameCommand =
   | {
       type: "START_GAME";
@@ -91,6 +97,7 @@ export type WireServerMessage =
       roomDiscardPhaseSecondsPerTurn?: number | null;
       discardTimerDeadlineMs?: number | null;
       discardTimerPausedLeftMs?: number | null;
+      playerColorIndices?: PlayerColorIndex[];
     }
   | { type: "JOINED"; roomCode: string; playerSecret: string; playerIndex: number }
   | {
@@ -124,4 +131,5 @@ export type WireClientMessage =
   /** Host only: clear finished game and return everyone to the lobby (waiting room). */
   | { type: "RETURN_TO_LOBBY" }
   | { type: "KICK_PLAYER"; playerIndex: number }
+  | { type: "SET_PLAYER_COLOR"; colorIndex: PlayerColorIndex }
   | { type: "COMMAND"; command: GameCommand };

@@ -1,5 +1,6 @@
 import { createElement, useLayoutEffect, useRef, useState } from 'react'
-import type { Resource } from '@catan/shared'
+import type { PlayerColorIndex, Resource } from '@catan/shared'
+import { colorSlotForPlayer, PLAYER_FILL, PLAYER_ROOF, PLAYER_STROKE } from './playerColorTheme'
 import { useTheme } from './hooks/useTheme'
 import { TERRAIN_TILE_SPRITES } from './tileAssets'
 import type { BoardGraph, GameState, HarborKind } from '@catan/engine'
@@ -90,11 +91,6 @@ function hexTileImageRect(cx: number, cy: number, R: number) {
   return { x: cx - w / 2, y: cy - h / 2, width: w, height: h }
 }
 
-/** Fill (buildings / roads) — high contrast on board. */
-const PLAYER_FILL = ['#ef5350', '#42a5f5', '#ffee58', '#66bb6a']
-const PLAYER_STROKE = ['#b71c1c', '#0d47a1', '#f57f17', '#1b5e20']
-const PLAYER_ROOF = ['#e57373', '#64b5f6', '#fff176', '#81c784']
-
 function DockResourceIcon({ resource }: { resource: Resource }) {
   return (
     <foreignObject x={-28} y={-12} width={24} height={24} pointerEvents="none">
@@ -118,6 +114,7 @@ type Props = {
   onPickVertex: (v: number) => void
   onPickEdge: (e: number) => void
   onPickHex: (h: number) => void
+  playerColorIndices?: PlayerColorIndex[]
   /** Set by `BoardCanvas` so we can rematch backing-store size when map zoom changes. */
   boardCanvasZoom?: number
 }
@@ -130,6 +127,7 @@ export default function Board({
   onPickVertex,
   onPickEdge,
   onPickHex,
+  playerColorIndices,
   boardCanvasZoom = 1,
 }: Props) {
   const {
@@ -620,8 +618,9 @@ export default function Board({
                 const [v0, v1] = graph.edgeVertices[eid]!
                 const p0 = vertexPixel(graph, v0, HEX_SIZE)
                 const p1 = vertexPixel(graph, v1, HEX_SIZE)
-                const fill = PLAYER_FILL[pl % PLAYER_FILL.length]!
-                const stroke = PLAYER_STROKE[pl % PLAYER_STROKE.length]!
+                const slot = colorSlotForPlayer(pl, playerColorIndices)
+                const fill = PLAYER_FILL[slot]!
+                const stroke = PLAYER_STROKE[slot]!
                 return (
                   <g key={`road-${eid}`}>
                     <line
@@ -668,8 +667,9 @@ export default function Board({
             .filter(([vid]) => !cities.has(vid))
             .map(([vid, pl]) => {
               const p = vertexPixel(graph, vid, HEX_SIZE)
-              const str = PLAYER_STROKE[pl % PLAYER_STROKE.length]!
-              const roof = PLAYER_ROOF[pl % PLAYER_ROOF.length]!
+              const slot = colorSlotForPlayer(pl, playerColorIndices)
+              const str = PLAYER_STROKE[slot]!
+              const roof = PLAYER_ROOF[slot]!
               return (
                 <g
                   key={`set-${vid}`}
@@ -710,8 +710,9 @@ export default function Board({
           {cities.size > 0
             ? [...cities.entries()].map(([vid, pl]) => {
                 const p = vertexPixel(graph, vid, HEX_SIZE)
-                const str = PLAYER_STROKE[pl % PLAYER_STROKE.length]!
-                const roof = PLAYER_ROOF[pl % PLAYER_ROOF.length]!
+                const slot = colorSlotForPlayer(pl, playerColorIndices)
+                const str = PLAYER_STROKE[slot]!
+                const roof = PLAYER_ROOF[slot]!
                 return (
                   <g
                     key={`city-${vid}`}
