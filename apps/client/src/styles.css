@@ -4670,6 +4670,21 @@ code {
   animation: board-robber-ring 1.35s ease-in-out infinite;
 }
 
+.board-robber-figure {
+  transition: opacity 0.16s ease;
+  pointer-events: none;
+}
+
+.board-robber-figure--peek {
+  opacity: 0.4;
+}
+
+.board-robber-hit {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: inherit;
+}
+
 @keyframes board-legal-pulse {
   0%,
   100% {
@@ -4772,6 +4787,10 @@ code {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .board-robber-figure {
+    transition: none;
+  }
+
   .player-roster-card.is-turn {
     animation: none;
   }

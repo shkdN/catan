@@ -197,6 +197,7 @@ export default function Board({
   const prefersReduced = usePrefersReducedMotion()
   const prevRobberRef = useRef<number | null>(null)
   const [robberSlide, setRobberSlide] = useState<{ x: number; y: number; id: number } | null>(null)
+  const [robberPeek, setRobberPeek] = useState(false)
   const robberSlideId = useRef(0)
 
   useLayoutEffect(() => {
@@ -958,11 +959,11 @@ export default function Board({
           const c = centers[robberHex]!
           const y0 = c.y - 8
           const doneId = robberSlide?.id
+          const pickThisHex = highlightHexes.has(robberHex)
           return (
             <g
               key="robber"
               transform={`translate(${c.x},${y0})`}
-              style={{ pointerEvents: 'none' }}
               aria-label="Robber"
             >
               <motion.g
@@ -977,23 +978,40 @@ export default function Board({
                   if (doneId == null) return
                   setRobberSlide((s) => (s?.id === doneId ? null : s))
                 }}
+                style={pickThisHex ? { cursor: 'pointer' } : undefined}
               >
-                <ellipse cx={0} cy={18} rx={14} ry={8} fill="rgba(0,0,0,0.35)" />
-                <path
-                  d="M-10 14 Q-12 -2 0 -14 Q12 -2 10 14 Z"
-                  fill="#2a1f3d"
-                  stroke="#0d0814"
-                  strokeWidth={1.5}
-                />
+                <g
+                  className={
+                    `board-robber-figure${robberPeek ? ' board-robber-figure--peek' : ''}`
+                  }
+                >
+                  <ellipse cx={0} cy={18} rx={14} ry={8} fill="rgba(0,0,0,0.35)" />
+                  <path
+                    d="M-10 14 Q-12 -2 0 -14 Q12 -2 10 14 Z"
+                    fill="#2a1f3d"
+                    stroke="#0d0814"
+                    strokeWidth={1.5}
+                  />
+                  <circle
+                    cx={0}
+                    cy={-16}
+                    r={7}
+                    fill="#d4a574"
+                    stroke="#3d2918"
+                    strokeWidth={1.2}
+                  />
+                  <path d="M-8 -20 L8 -20 L6 -14 L-6 -14 Z" fill="#1a1424" />
+                </g>
                 <circle
+                  className="board-robber-hit"
                   cx={0}
-                  cy={-16}
-                  r={7}
-                  fill="#d4a574"
-                  stroke="#3d2918"
-                  strokeWidth={1.2}
+                  cy={2}
+                  r={30}
+                  fill="transparent"
+                  onMouseEnter={() => setRobberPeek(true)}
+                  onMouseLeave={() => setRobberPeek(false)}
+                  onClick={pickThisHex ? () => onPickHex(robberHex) : undefined}
                 />
-                <path d="M-8 -20 L8 -20 L6 -14 L-6 -14 Z" fill="#1a1424" />
               </motion.g>
             </g>
           )
