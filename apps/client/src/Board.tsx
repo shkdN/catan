@@ -397,23 +397,23 @@ export default function Board({
           >
             <path
               d="M 0 18 Q 35 8 70 18 T 140 18"
-              stroke="#1a2836"
-              strokeOpacity={0.22}
-              strokeWidth={1.4}
+              stroke="#c5dde8"
+              strokeOpacity={0.26}
+              strokeWidth={1.75}
               fill="none"
             />
             <path
               d="M 0 38 Q 35 28 70 38 T 140 38"
-              stroke="#1a2836"
-              strokeOpacity={0.14}
-              strokeWidth={1.1}
+              stroke="#c5dde8"
+              strokeOpacity={0.17}
+              strokeWidth={1.4}
               fill="none"
             />
             <path
               d="M 0 56 Q 35 46 70 56 T 140 56"
-              stroke="#1a2836"
-              strokeOpacity={0.16}
-              strokeWidth={1.15}
+              stroke="#c5dde8"
+              strokeOpacity={0.2}
+              strokeWidth={1.45}
               fill="none"
             />
             <animateTransform
