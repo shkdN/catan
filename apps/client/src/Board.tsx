@@ -1,28 +1,31 @@
-import { createElement, useLayoutEffect, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
-import type { PlayerColorIndex, Resource } from '@catan/shared'
-import { colorSlotForPlayer, PLAYER_FILL, PLAYER_ROOF, PLAYER_STROKE } from './playerColorTheme'
-import { useTheme } from './hooks/useTheme'
-import { TERRAIN_TILE_SPRITES } from './tileAssets'
-import type { BoardGraph, GameState, HarborKind } from '@catan/engine'
-import { edgeMidpoint, hexCenterPixel, vertexPixel } from '@catan/engine'
-import { ResourceGlyph } from './ui/ResourceGlyph'
-import { emptyGameVisualDeltas, type GameVisualDeltas } from './hooks/gameVisualDeltas/types'
-import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion'
+import { createElement, useLayoutEffect, useRef, useState } from "react";
+import { motion } from "framer-motion";
+import type { PlayerColorIndex, Resource } from "@catan/shared";
+import { colorSlotForPlayer, PLAYER_ROOF, PLAYER_STROKE } from "./playerColorTheme";
+import { useTheme } from "./hooks/useTheme";
+import { TERRAIN_TILE_SPRITES } from "./tileAssets";
+import type { BoardGraph, GameState, HarborKind } from "@catan/engine";
+import { edgeMidpoint, hexCenterPixel, vertexPixel } from "@catan/engine";
+import { ResourceGlyph } from "./ui/ResourceGlyph";
+import { emptyGameVisualDeltas, type GameVisualDeltas } from "./hooks/gameVisualDeltas/types";
+import { usePrefersReducedMotion } from "./hooks/usePrefersReducedMotion";
+import { BoardRoadClipped } from "./board/BoardRoadClipped";
+import { BoardRoadSegment } from "./board/BoardRoadSegment";
+import { layoutBoardRoads } from "./board/roadLayout";
 
 type CoastalDock = {
-  eid: number
-  mx: number
-  my: number
-  bx: number
-  by: number
+  eid: number;
+  mx: number;
+  my: number;
+  bx: number;
+  by: number;
   /** Settlement corners at the ends of this coastal hex edge (vertex pixels). */
-  v0x: number
-  v0y: number
-  v1x: number
-  v1y: number
-  harbor: HarborKind | null
-}
+  v0x: number;
+  v0y: number;
+  v1x: number;
+  v1y: number;
+  harbor: HarborKind | null;
+};
 
 /** Edges that carry a harbor token (2:1 or 3:1); used for dock art and pier lines. */
 function collectCoastalDocks(
@@ -30,44 +33,44 @@ function collectCoastalDocks(
   size: number,
   centers: { x: number; y: number }[],
 ): CoastalDock[] {
-  let islandCx = 0
-  let islandCy = 0
+  let islandCx = 0;
+  let islandCy = 0;
   for (const c of centers) {
-    islandCx += c.x
-    islandCy += c.y
+    islandCx += c.x;
+    islandCy += c.y;
   }
-  islandCx /= Math.max(1, centers.length)
-  islandCy /= Math.max(1, centers.length)
+  islandCx /= Math.max(1, centers.length);
+  islandCy /= Math.max(1, centers.length);
 
-  const badgeOffset = size * 1.4
+  const badgeOffset = size * 1.4;
 
-  const list: CoastalDock[] = []
+  const list: CoastalDock[] = [];
   for (let eid = 0; eid < graph.edgeCount; eid++) {
-    const harbor = graph.edgeHarbor[eid]
-    if (!harbor) continue
-    const [ha, hb] = graph.edgeHexes[eid]!
-    if (ha < 0 && hb < 0) continue
-    const m = edgeMidpoint(graph, eid, size)
-    const mx = m.x
-    const my = m.y
-    const [v0, v1] = graph.edgeVertices[eid]!
-    const p0 = vertexPixel(graph, v0, size)
-    const p1 = vertexPixel(graph, v1, size)
-    const dx = p1.x - p0.x
-    const dy = p1.y - p0.y
-    const L = Math.hypot(dx, dy) || 1
-    const tx = dx / L
-    const ty = dy / L
-    let ox = -ty
-    let oy = tx
-    const rdx = mx - islandCx
-    const rdy = my - islandCy
+    const harbor = graph.edgeHarbor[eid];
+    if (!harbor) continue;
+    const [ha, hb] = graph.edgeHexes[eid]!;
+    if (ha < 0 && hb < 0) continue;
+    const m = edgeMidpoint(graph, eid, size);
+    const mx = m.x;
+    const my = m.y;
+    const [v0, v1] = graph.edgeVertices[eid]!;
+    const p0 = vertexPixel(graph, v0, size);
+    const p1 = vertexPixel(graph, v1, size);
+    const dx = p1.x - p0.x;
+    const dy = p1.y - p0.y;
+    const L = Math.hypot(dx, dy) || 1;
+    const tx = dx / L;
+    const ty = dy / L;
+    let ox = -ty;
+    let oy = tx;
+    const rdx = mx - islandCx;
+    const rdy = my - islandCy;
     if (ox * rdx + oy * rdy < 0) {
-      ox = ty
-      oy = -tx
+      ox = ty;
+      oy = -tx;
     }
-    const bx = mx + ox * badgeOffset
-    const by = my + oy * badgeOffset
+    const bx = mx + ox * badgeOffset;
+    const by = my + oy * badgeOffset;
     list.push({
       eid,
       mx,
@@ -79,49 +82,49 @@ function collectCoastalDocks(
       v1x: p1.x,
       v1y: p1.y,
       harbor,
-    })
+    });
   }
-  return list
+  return list;
 }
 
 /** Board scale — vertices/edges/chits derive from this via engine helpers. */
-const HEX_SIZE = 72
+const HEX_SIZE = 72;
 
 /** Pointy-top hex: image box (circumradius R) for `preserveAspectRatio="xMidYMid slice"` + clip. */
 function hexTileImageRect(cx: number, cy: number, R: number) {
-  const w = R * Math.sqrt(3)
-  const h = 2 * R
-  return { x: cx - w / 2, y: cy - h / 2, width: w, height: h }
+  const w = R * Math.sqrt(3);
+  const h = 2 * R;
+  return { x: cx - w / 2, y: cy - h / 2, width: w, height: h };
 }
 
 function DockResourceIcon({ resource }: { resource: Resource }) {
   return (
     <foreignObject x={-28} y={-12} width={24} height={24} pointerEvents="none">
       {createElement(
-        'div',
+        "div",
         {
-          xmlns: 'http://www.w3.org/1999/xhtml',
-          className: 'board-dock-res-fo-inner',
+          xmlns: "http://www.w3.org/1999/xhtml",
+          className: "board-dock-res-fo-inner",
         },
         <ResourceGlyph resource={resource} size={22} strokeWidth={2.2} />,
       )}
     </foreignObject>
-  )
+  );
 }
 
 type Props = {
-  state: GameState
-  highlightVertices: Set<number>
-  highlightEdges: Set<number>
-  highlightHexes: Set<number>
-  onPickVertex: (v: number) => void
-  onPickEdge: (e: number) => void
-  onPickHex: (h: number) => void
-  playerColorIndices?: PlayerColorIndex[]
+  state: GameState;
+  highlightVertices: Set<number>;
+  highlightEdges: Set<number>;
+  highlightHexes: Set<number>;
+  onPickVertex: (v: number) => void;
+  onPickEdge: (e: number) => void;
+  onPickHex: (h: number) => void;
+  playerColorIndices?: PlayerColorIndex[];
   /** Set by `BoardCanvas` so we can rematch backing-store size when map zoom changes. */
-  boardCanvasZoom?: number
-  visualDeltas?: GameVisualDeltas
-}
+  boardCanvasZoom?: number;
+  visualDeltas?: GameVisualDeltas;
+};
 
 export default function Board({
   state,
@@ -135,127 +138,118 @@ export default function Board({
   boardCanvasZoom = 1,
   visualDeltas: visualDeltasProp,
 }: Props) {
-  const visualDeltas = visualDeltasProp ?? emptyGameVisualDeltas()
-  const {
-    graph,
-    terrain,
-    number: pip,
-    robberHex,
-    roads,
-    settlements,
-    cities,
-  } = state
+  const visualDeltas = visualDeltasProp ?? emptyGameVisualDeltas();
+  const { graph, terrain, number: pip, robberHex, roads, settlements, cities } = state;
   const centers = Array.from({ length: graph.hexCount }, (_, h) =>
     hexCenterPixel(graph, h, HEX_SIZE),
-  )
+  );
   let minX = Infinity,
     minY = Infinity,
     maxX = -Infinity,
-    maxY = -Infinity
+    maxY = -Infinity;
   for (const c of centers) {
-    minX = Math.min(minX, c.x - HEX_SIZE)
-    maxX = Math.max(maxX, c.x + HEX_SIZE)
-    minY = Math.min(minY, c.y - HEX_SIZE)
-    maxY = Math.max(maxY, c.y + HEX_SIZE)
+    minX = Math.min(minX, c.x - HEX_SIZE);
+    maxX = Math.max(maxX, c.x + HEX_SIZE);
+    minY = Math.min(minY, c.y - HEX_SIZE);
+    maxY = Math.max(maxY, c.y + HEX_SIZE);
   }
-  const pad = Math.round(HEX_SIZE * 1.6)
-  const coastalDocks = collectCoastalDocks(graph, HEX_SIZE, centers)
-  const tradeDocks = coastalDocks.filter((d) => d.harbor)
-  const dockMargin = Math.round(HEX_SIZE * 1.35)
-  let vx0 = minX - pad
-  let vy0 = minY - pad
-  let vx1 = maxX + pad
-  let vy1 = maxY + pad
+  const pad = Math.round(HEX_SIZE * 1.6);
+  const coastalDocks = collectCoastalDocks(graph, HEX_SIZE, centers);
+  const tradeDocks = coastalDocks.filter((d) => d.harbor);
+  const dockMargin = Math.round(HEX_SIZE * 1.35);
+  let vx0 = minX - pad;
+  let vy0 = minY - pad;
+  let vx1 = maxX + pad;
+  let vy1 = maxY + pad;
   for (const d of tradeDocks) {
-    vx0 = Math.min(vx0, d.bx - dockMargin, d.v0x, d.v1x)
-    vx1 = Math.max(vx1, d.bx + dockMargin, d.v0x, d.v1x)
-    vy0 = Math.min(vy0, d.by - dockMargin, d.v0y, d.v1y)
-    vy1 = Math.max(vy1, d.by + dockMargin, d.v0y, d.v1y)
+    vx0 = Math.min(vx0, d.bx - dockMargin, d.v0x, d.v1x);
+    vx1 = Math.max(vx1, d.bx + dockMargin, d.v0x, d.v1x);
+    vy0 = Math.min(vy0, d.by - dockMargin, d.v0y, d.v1y);
+    vy1 = Math.max(vy1, d.by + dockMargin, d.v0y, d.v1y);
   }
-  const vb = `${vx0} ${vy0} ${vx1 - vx0} ${vy1 - vy0}`
+  const vb = `${vx0} ${vy0} ${vx1 - vx0} ${vy1 - vy0}`;
 
   function hexPolygon(h: number, radius = HEX_SIZE): string {
-    const c = centers[h]!
-    const pts: string[] = []
+    const c = centers[h]!;
+    const pts: string[] = [];
     for (let i = 0; i < 6; i++) {
-      const ang = (Math.PI / 3) * i - Math.PI / 6
-      const x = c.x + radius * Math.cos(ang)
-      const y = c.y + radius * Math.sin(ang)
-      pts.push(`${x},${y}`)
+      const ang = (Math.PI / 3) * i - Math.PI / 6;
+      const x = c.x + radius * Math.cos(ang);
+      const y = c.y + radius * Math.sin(ang);
+      pts.push(`${x},${y}`);
     }
-    return pts.join(' ')
+    return pts.join(" ");
   }
 
-  const chitR = Math.round(HEX_SIZE * 0.36)
-  const edgeHit = Math.round(HEX_SIZE * 0.22)
+  const chitR = Math.round(HEX_SIZE * 0.36);
+  const edgeHit = Math.round(HEX_SIZE * 0.22);
 
-  const spriteHref = (t: string) =>
-    TERRAIN_TILE_SPRITES[t] ?? TERRAIN_TILE_SPRITES.desert!
+  const spriteHref = (t: string) => TERRAIN_TILE_SPRITES[t] ?? TERRAIN_TILE_SPRITES.desert!;
 
-  const { theme } = useTheme()
-  const isDark = theme === 'dark'
-  const prefersReduced = usePrefersReducedMotion()
-  const prevRobberRef = useRef<number | null>(null)
-  const [robberSlide, setRobberSlide] = useState<{ x: number; y: number; id: number } | null>(null)
-  const [robberPeek, setRobberPeek] = useState(false)
-  const robberSlideId = useRef(0)
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
+  const prefersReduced = usePrefersReducedMotion();
+  const prevRobberRef = useRef<number | null>(null);
+  const [robberSlide, setRobberSlide] = useState<{ x: number; y: number; id: number } | null>(null);
+  const [robberPeek, setRobberPeek] = useState(false);
+  const robberSlideId = useRef(0);
 
   useLayoutEffect(() => {
     if (prevRobberRef.current === null) {
-      prevRobberRef.current = robberHex
-      return
+      prevRobberRef.current = robberHex;
+      return;
     }
-    if (prevRobberRef.current === robberHex) return
-    const g = state.graph
-    const fromH = prevRobberRef.current
+    if (prevRobberRef.current === robberHex) return;
+    const g = state.graph;
+    const fromH = prevRobberRef.current;
     if (fromH < 0 || fromH >= g.hexCount || robberHex < 0 || robberHex >= g.hexCount) {
-      prevRobberRef.current = robberHex
-      return
+      prevRobberRef.current = robberHex;
+      return;
     }
-    const cTo = hexCenterPixel(g, robberHex, HEX_SIZE)
-    const cFrom = hexCenterPixel(g, fromH, HEX_SIZE)
-    prevRobberRef.current = robberHex
-    if (prefersReduced) return
-    const x = cFrom.x - cTo.x
-    const y = cFrom.y - cTo.y
-    robberSlideId.current += 1
-    setRobberSlide({ x, y, id: robberSlideId.current })
-  }, [state.graph, robberHex, prefersReduced])
+    const cTo = hexCenterPixel(g, robberHex, HEX_SIZE);
+    const cFrom = hexCenterPixel(g, fromH, HEX_SIZE);
+    prevRobberRef.current = robberHex;
+    if (prefersReduced) return;
+    const x = cFrom.x - cTo.x;
+    const y = cFrom.y - cTo.y;
+    robberSlideId.current += 1;
+    setRobberSlide({ x, y, id: robberSlideId.current });
+  }, [state.graph, robberHex, prefersReduced]);
 
-  const wrapRef = useRef<HTMLDivElement>(null)
+  const wrapRef = useRef<HTMLDivElement>(null);
   const [backing, setBacking] = useState<{
-    rw: number
-    rh: number
-    cw: number
-    ch: number
-  } | null>(null)
+    rw: number;
+    rh: number;
+    cw: number;
+    ch: number;
+  } | null>(null);
 
   useLayoutEffect(() => {
-    const el = wrapRef.current
-    if (!el) return
+    const el = wrapRef.current;
+    if (!el) return;
     const sync = () => {
-      const r = el.getBoundingClientRect()
-      const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1))
-      const cw = Math.max(1, r.width)
-      const ch = Math.max(1, r.height)
+      const r = el.getBoundingClientRect();
+      const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+      const cw = Math.max(1, r.width);
+      const ch = Math.max(1, r.height);
       setBacking({
         rw: Math.round(cw * dpr),
         rh: Math.round(ch * dpr),
         cw,
         ch,
-      })
-    }
-    sync()
-    const ro = new ResizeObserver(sync)
-    ro.observe(el)
-    window.addEventListener('resize', sync)
+      });
+    };
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    window.addEventListener("resize", sync);
     return () => {
-      ro.disconnect()
-      window.removeEventListener('resize', sync)
-    }
-  }, [boardCanvasZoom])
+      ro.disconnect();
+      window.removeEventListener("resize", sync);
+    };
+  }, [boardCanvasZoom]);
 
-  const useHiResBacking = backing && backing.rw > 0 && backing.rh > 0
+  const useHiResBacking = backing && backing.rw > 0 && backing.rh > 0;
 
   return (
     <div ref={wrapRef} className="board-svg-measure">
@@ -271,9 +265,9 @@ export default function Board({
             ? {
                 width: `${backing.cw}px`,
                 height: `${backing.ch}px`,
-                display: 'block',
+                display: "block",
               }
-            : { width: '100%', height: '100%', display: 'block' }
+            : { width: "100%", height: "100%", display: "block" }
         }
       >
         <defs>
@@ -322,31 +316,13 @@ export default function Board({
             </clipPath>
           ))}
 
-          <filter
-            id="beachBlurOuter"
-            x="-20%"
-            y="-20%"
-            width="140%"
-            height="140%"
-          >
+          <filter id="beachBlurOuter" x="-20%" y="-20%" width="140%" height="140%">
             <feGaussianBlur stdDeviation="10" />
           </filter>
-          <filter
-            id="beachBlurMid"
-            x="-20%"
-            y="-20%"
-            width="140%"
-            height="140%"
-          >
+          <filter id="beachBlurMid" x="-20%" y="-20%" width="140%" height="140%">
             <feGaussianBlur stdDeviation="5" />
           </filter>
-          <filter
-            id="beachBlurInner"
-            x="-20%"
-            y="-20%"
-            width="140%"
-            height="140%"
-          >
+          <filter id="beachBlurInner" x="-20%" y="-20%" width="140%" height="140%">
             <feGaussianBlur stdDeviation="4" />
           </filter>
           <pattern
@@ -425,15 +401,49 @@ export default function Board({
               repeatCount="indefinite"
             />
           </pattern>
-          <filter
-            id="tileEdgeFade"
-            x="-20%"
-            y="-20%"
-            width="140%"
-            height="140%"
-          >
+          <filter id="tileEdgeFade" x="-20%" y="-20%" width="140%" height="140%">
             <feGaussianBlur stdDeviation="3.5" />
           </filter>
+          <filter id="roadBridgeDropShadow" x="-40%" y="-40%" width="180%" height="180%">
+            <feDropShadow dx="0" dy="2" stdDeviation="2.1" floodColor="#000000" floodOpacity="0.2" />
+          </filter>
+          <filter id="roadWallInnerShadow" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="-0.35" dy="0.65" stdDeviation="0.55" floodOpacity="0.18" />
+          </filter>
+          <pattern id="roadBrickBond" patternUnits="userSpaceOnUse" width={26} height={10} x={0} y={0}>
+            <rect width={26} height={10} fill="#c8c0b2" opacity={0.38} />
+            <rect x={1} y={1} width={11} height={3.5} rx={0.65} fill="#dcc8b4" />
+            <rect x={13} y={1} width={11} height={3.5} rx={0.65} fill="#d8caba" />
+            <rect x={7} y={5.1} width={11} height={3.5} rx={0.65} fill="#d9c4ae" />
+            <rect x={19} y={5.1} width={11} height={3.5} rx={0.65} fill="#d3bfaa" />
+            <line x1={0} y1={4.65} x2={26} y2={4.65} stroke="#a89888" strokeWidth={0.35} opacity={0.42} />
+          </pattern>
+          <pattern id="roadBrickBondDark" patternUnits="userSpaceOnUse" width={26} height={10} x={0} y={0}>
+            <rect width={26} height={10} fill="#353028" opacity={0.55} />
+            <rect x={1} y={1} width={11} height={3.5} rx={0.65} fill="#5c5248" />
+            <rect x={13} y={1} width={11} height={3.5} rx={0.65} fill="#565048" />
+            <rect x={7} y={5.1} width={11} height={3.5} rx={0.65} fill="#5e5448" />
+            <rect x={19} y={5.1} width={11} height={3.5} rx={0.65} fill="#584e44" />
+            <line x1={0} y1={4.65} x2={26} y2={4.65} stroke="#242018" strokeWidth={0.38} opacity={0.55} />
+          </pattern>
+          <linearGradient id="roadWallStone" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#cfc4b6" />
+            <stop offset="100%" stopColor="#b8aea2" />
+          </linearGradient>
+          <linearGradient id="roadWallStoneDark" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#7e7a76" />
+            <stop offset="100%" stopColor="#454240" />
+          </linearGradient>
+          <linearGradient id="roadDeckShadeLight" x1="1" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#c4b8a8" stopOpacity={0.14} />
+            <stop offset="48%" stopColor="#000000" stopOpacity={0} />
+            <stop offset="100%" stopColor="#2a2018" stopOpacity={0.09} />
+          </linearGradient>
+          <linearGradient id="roadDeckShadeDark" x1="1" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#7a7068" stopOpacity={0.08} />
+            <stop offset="50%" stopColor="#000000" stopOpacity={0} />
+            <stop offset="100%" stopColor="#1a1410" stopOpacity={0.07} />
+          </linearGradient>
         </defs>
 
         {/* Animated water — a large transparent rect filled with the
@@ -446,7 +456,7 @@ export default function Board({
           y={vy0 - 4000}
           width={vx1 - vx0 + 8000}
           height={vy1 - vy0 + 8000}
-          fill={isDark ? 'url(#waterWavesNight)' : 'url(#waterWaves)'}
+          fill={isDark ? "url(#waterWavesNight)" : "url(#waterWaves)"}
           pointerEvents="none"
         />
 
@@ -460,7 +470,7 @@ export default function Board({
               <polygon
                 key={`beach-outer-${h}`}
                 points={hexPolygon(h, HEX_SIZE + 44)}
-                fill={isDark ? '#243542' : '#9ed7ea'}
+                fill={isDark ? "#243542" : "#9ed7ea"}
                 opacity={isDark ? 0.48 : 0.7}
               />
             ))}
@@ -470,7 +480,7 @@ export default function Board({
               <polygon
                 key={`beach-mid-${h}`}
                 points={hexPolygon(h, HEX_SIZE + 28)}
-                fill={isDark ? '#3d3628' : '#efdca2'}
+                fill={isDark ? "#3d3628" : "#efdca2"}
                 opacity={isDark ? 0.68 : 0.95}
               />
             ))}
@@ -480,19 +490,19 @@ export default function Board({
               <polygon
                 key={`beach-inner-${h}`}
                 points={hexPolygon(h, HEX_SIZE + 4)}
-                fill={isDark ? '#1f1912' : '#b08a4a'}
+                fill={isDark ? "#1f1912" : "#b08a4a"}
               />
             ))}
           </g>
         </g>
 
         {Array.from({ length: graph.hexCount }, (_, h) => {
-          const hi = highlightHexes.has(h)
-          const prodFlash = visualDeltas.productionHexes.has(h)
-          const t = terrain[h] ?? 'desert'
-          const skinR = HEX_SIZE - 4
-          const c = centers[h]!
-          const img = hexTileImageRect(c.x, c.y, skinR)
+          const hi = highlightHexes.has(h);
+          const prodFlash = visualDeltas.productionHexes.has(h);
+          const t = terrain[h] ?? "desert";
+          const skinR = HEX_SIZE - 4;
+          const c = centers[h]!;
+          const img = hexTileImageRect(c.x, c.y, skinR);
           return (
             <g key={`h${h}`}>
               <g clipPath={`url(#boardHexClip${h})`}>
@@ -523,7 +533,7 @@ export default function Board({
               </g>
               <polygon
                 points={hexPolygon(h, skinR)}
-                fill={isDark ? 'url(#paperTileDark)' : 'url(#paperTile)'}
+                fill={isDark ? "url(#paperTileDark)" : "url(#paperTile)"}
                 stroke="none"
                 pointerEvents="none"
                 opacity={isDark ? 0.12 : 0.2}
@@ -543,7 +553,7 @@ export default function Board({
                     points={hexPolygon(h, skinR)}
                     fill="transparent"
                     stroke="none"
-                    style={{ cursor: 'pointer' }}
+                    style={{ cursor: "pointer" }}
                     onClick={() => onPickHex(h)}
                   />
                 </>
@@ -561,7 +571,7 @@ export default function Board({
                 />
               ) : null}
             </g>
-          )
+          );
         })}
 
         {/* Pier lines from open water to both settlement corners of the coastal hex edge */}
@@ -593,13 +603,13 @@ export default function Board({
         {/* Nine harbor docks (2:1 / 3:1); fixed perimeter placement from engine (Colonist-style). */}
         <g aria-label="Coastal docks" pointerEvents="none">
           {tradeDocks.map((d) => {
-            const hk = d.harbor!
-            const isGeneric = hk.type === 'generic'
+            const hk = d.harbor!;
+            const isGeneric = hk.type === "generic";
             const a11y =
-              hk.type === 'generic'
-                ? 'Generic port: trade three of one resource for one from the bank'
-                : `Two-for-one ${hk.resource} port`
-            const res = hk.type === 'specific' ? hk.resource : null
+              hk.type === "generic"
+                ? "Generic port: trade three of one resource for one from the bank"
+                : `Two-for-one ${hk.resource} port`;
+            const res = hk.type === "specific" ? hk.resource : null;
             return (
               <g key={`dock-${d.eid}`} transform={`translate(${d.bx},${d.by})`}>
                 <title>{a11y}</title>
@@ -654,67 +664,63 @@ export default function Board({
                   </>
                 )}
               </g>
-            )
+            );
           })}
         </g>
 
         {/* Placed roads */}
         <g aria-label="Roads">
           {roads.size > 0
-            ? [...roads.entries()].map(([eid, pl]) => {
-                const [v0, v1] = graph.edgeVertices[eid]!
-                const px0 = vertexPixel(graph, v0, HEX_SIZE)
-                const px1 = vertexPixel(graph, v1, HEX_SIZE)
-                const fromV = visualDeltas.roadBuildFromByEdge.get(eid)
-                const fromA = fromV === v0 ? px0 : fromV === v1 ? px1 : null
-                const pStart = fromA ? fromA : px0
-                const pEnd = fromA ? (fromV === v0 ? px1 : px0) : px1
-                const roadLen = Math.hypot(pEnd.x - pStart.x, pEnd.y - pStart.y) || 1
-                const spawnR = visualDeltas.spawningRoadEdgeIds.has(eid)
-                const slot = colorSlotForPlayer(pl, playerColorIndices)
-                const fill = PLAYER_FILL[slot]!
-                const stroke = PLAYER_STROKE[slot]!
+            ? (() => {
+                const items = layoutBoardRoads(
+                  graph,
+                  roads,
+                  HEX_SIZE,
+                  visualDeltas,
+                  playerColorIndices,
+                );
                 return (
-                  <g key={`road-${eid}`}>
-                    <line
-                      x1={pStart.x}
-                      y1={pStart.y}
-                      x2={pEnd.x}
-                      y2={pEnd.y}
-                      stroke="#0a1628"
-                      strokeWidth={11}
-                      strokeLinecap="round"
-                      opacity={0.45}
-                      pointerEvents="none"
-                    />
-                    <line
-                      className={spawnR ? 'board-road--enter' : undefined}
-                      x1={pStart.x}
-                      y1={pStart.y}
-                      x2={pEnd.x}
-                      y2={pEnd.y}
-                      stroke={fill}
-                      strokeWidth={7}
-                      strokeLinecap="round"
-                      pointerEvents="none"
-                      pathLength={roadLen}
-                      strokeDasharray={spawnR ? roadLen : undefined}
-                      strokeDashoffset={spawnR ? roadLen : undefined}
-                    />
-                    <line
-                      x1={pStart.x}
-                      y1={pStart.y}
-                      x2={pEnd.x}
-                      y2={pEnd.y}
-                      stroke={stroke}
-                      strokeWidth={1.5}
-                      strokeLinecap="round"
-                      opacity={0.85}
-                      pointerEvents="none"
-                    />
-                  </g>
-                )
-              })
+                  <>
+                    {items.map(
+                      ({
+                        eid,
+                        renderLength,
+                        fill,
+                        stroke,
+                        mx,
+                        my,
+                        ang,
+                        spawnR,
+                      }) => (
+                        <g key={`road-${eid}`}>
+                          <g transform={`translate(${mx},${my}) rotate(${ang})`}>
+                            <BoardRoadClipped
+                              clipId={`roadClip-${eid}`}
+                              length={renderLength}
+                              spawnR={spawnR}
+                              prefersReduced={prefersReduced}
+                            >
+                              <BoardRoadSegment
+                                length={renderLength}
+                                accent={fill}
+                                accentStroke={stroke}
+                                brickPatternId={isDark ? "roadBrickBondDark" : "roadBrickBond"}
+                                wallGradientId={isDark ? "roadWallStoneDark" : "roadWallStone"}
+                                deckShadeGradientId={
+                                  isDark ? "roadDeckShadeDark" : "roadDeckShadeLight"
+                                }
+                                pillarBodyFill={isDark ? "#7a4838" : "#a86858"}
+                                pillarCapFill={isDark ? "#7d7874" : "#c9c0b6"}
+                                isDark={isDark}
+                              />
+                            </BoardRoadClipped>
+                          </g>
+                        </g>
+                      ),
+                    )}
+                  </>
+                );
+              })()
             : null}
         </g>
 
@@ -723,45 +729,74 @@ export default function Board({
           {[...settlements.entries()]
             .filter(([vid]) => !cities.has(vid))
             .map(([vid, pl]) => {
-              const p = vertexPixel(graph, vid, HEX_SIZE)
-              const sp = visualDeltas.spawningSettlementVertices.has(vid)
-              const slot = colorSlotForPlayer(pl, playerColorIndices)
-              const str = PLAYER_STROKE[slot]!
-              const roof = PLAYER_ROOF[slot]!
+              const p = vertexPixel(graph, vid, HEX_SIZE);
+              const sp = visualDeltas.spawningSettlementVertices.has(vid);
+              const slot = colorSlotForPlayer(pl, playerColorIndices);
+              const str = PLAYER_STROKE[slot]!;
+              const roof = PLAYER_ROOF[slot]!;
               return (
-                <g
-                  key={`set-${vid}`}
-                  transform={`translate(${p.x},${p.y})`}
-                  pointerEvents="none"
-                >
+                <g key={`set-${vid}`} transform={`translate(${p.x},${p.y})`} pointerEvents="none">
                   <g className={sp ? "board-building-drop" : undefined}>
+                    <ellipse cx={0} cy={11.5} rx={10.5} ry={2.2} fill="#1a120e" opacity={0.2} />
+                    <rect
+                      x={-9}
+                      y={8.5}
+                      width={18}
+                      height={3.5}
+                      rx={1.2}
+                      fill="#2d1f1a"
+                      stroke={str}
+                      strokeWidth={1}
+                      opacity={0.95}
+                    />
                     <rect
                       x={-8}
-                      y={-1}
+                      y={0.5}
                       width={16}
-                      height={11}
-                      rx={1}
+                      height={8}
+                      rx={1.1}
                       fill="#5d4037"
                       stroke={str}
-                      strokeWidth={1.2}
+                      strokeWidth={1.25}
                     />
+                    <rect x={-8} y={0.5} width={4} height={8} fill="#4a3428" opacity={0.38} />
+                    <rect x={4} y={0.5} width={4} height={8} fill="#4a3428" opacity={0.38} />
+                    <line
+                      x1={-8}
+                      y1={0.5}
+                      x2={8}
+                      y2={0.5}
+                      stroke="#3e2723"
+                      strokeWidth={1.15}
+                      opacity={0.55}
+                    />
+                    <rect x={-7.5} y={-10} width={3.4} height={10.5} rx={0.35} fill="#4e342e" stroke={str} strokeWidth={0.85} />
+                    <rect x={-8} y={-11.2} width={4.2} height={2.1} rx={0.45} fill="#3e2723" stroke={str} strokeWidth={0.7} />
                     <polygon
-                      points="-10,-1 0,-11 10,-1"
+                      points="-10,0.5 0,-9.5 10,0.5"
                       fill={roof}
                       stroke={str}
-                      strokeWidth={1.2}
+                      strokeWidth={1.15}
+                      strokeLinejoin="round"
                     />
-                    <rect
-                      x={-6}
-                      y={2}
-                      width={5}
-                      height={6}
-                      fill="#3e2723"
-                      opacity={0.5}
+                    <line x1={-3.5} y1={-7.8} x2={3.5} y2={-7.8} stroke="#2d1f1a" strokeWidth={0.85} opacity={0.32} />
+                    <rect x={-5.5} y={2.6} width={3} height={3.3} rx={0.35} fill="#3e2723" opacity={0.62} />
+                    <line x1={-4} y1={2.6} x2={-4} y2={5.9} stroke="#1a120e" strokeWidth={0.5} opacity={0.5} />
+                    <line x1={-5.5} y1={4.25} x2={-2.5} y2={4.25} stroke="#1a120e" strokeWidth={0.5} opacity={0.5} />
+                    <rect x={3} y={3.2} width={2.4} height={2.4} rx={0.28} fill="#3e2723" opacity={0.55} />
+                    <line x1={4.2} y1={3.2} x2={4.2} y2={5.6} stroke="#1a120e" strokeWidth={0.45} opacity={0.48} />
+                    <line x1={3} y1={4.4} x2={5.4} y2={4.4} stroke="#1a120e" strokeWidth={0.45} opacity={0.48} />
+                    <path
+                      d="M -2.8 8.5 Q 0 5.6 2.8 8.5 L 2.8 8.5 L -2.8 8.5 Z"
+                      fill="#2d1f1a"
+                      stroke={str}
+                      strokeWidth={0.75}
+                      opacity={0.9}
                     />
+                    <line x1={0} y1={6.4} x2={0} y2={8.5} stroke="#1a120e" strokeWidth={0.55} opacity={0.42} />
                   </g>
                 </g>
-              )
+              );
             })}
         </g>
 
@@ -769,14 +804,15 @@ export default function Board({
         <g aria-label="Cities">
           {cities.size > 0
             ? [...cities.entries()].map(([vid, pl]) => {
-                const p = vertexPixel(graph, vid, HEX_SIZE)
+                const p = vertexPixel(graph, vid, HEX_SIZE);
                 const up =
-                  visualDeltas.cityUpgradedAtVertex === vid || visualDeltas.newCityAtVertices.has(vid)
+                  visualDeltas.cityUpgradedAtVertex === vid ||
+                  visualDeltas.newCityAtVertices.has(vid)
                     ? "board-building-drop board-building-drop--city"
-                    : undefined
-                const slot = colorSlotForPlayer(pl, playerColorIndices)
-                const str = PLAYER_STROKE[slot]!
-                const roof = PLAYER_ROOF[slot]!
+                    : undefined;
+                const slot = colorSlotForPlayer(pl, playerColorIndices);
+                const str = PLAYER_STROKE[slot]!;
+                const roof = PLAYER_ROOF[slot]!;
                 return (
                   <g
                     key={`city-${vid}`}
@@ -784,48 +820,87 @@ export default function Board({
                     pointerEvents="none"
                   >
                     <g className={up}>
+                      <ellipse cx={0} cy={15.5} rx={19} ry={2.8} fill="#1a120e" opacity={0.22} />
                       <rect
-                        x={-14}
-                        y={0}
-                        width={28}
-                        height={14}
+                        x={-17}
+                        y={11}
+                        width={34}
+                        height={5}
                         rx={1.5}
-                        fill="#4e342e"
+                        fill="#2d1f1a"
                         stroke={str}
-                        strokeWidth={1.5}
-                      />
-                      <polygon
-                        points="-16,0 -4,-14 8,0"
-                        fill={roof}
-                        stroke={str}
-                        strokeWidth={1.2}
-                      />
-                      <polygon
-                        points="-2,0 10,-14 22,0"
-                        fill={roof}
-                        stroke={str}
-                        strokeWidth={1.2}
+                        strokeWidth={1.1}
                         opacity={0.95}
                       />
                       <rect
-                        x={-10}
-                        y={4}
-                        width={5}
-                        height={8}
-                        fill="#3e2723"
-                        opacity={0.55}
+                        x={-16}
+                        y={2}
+                        width={32}
+                        height={9}
+                        rx={1.2}
+                        fill="#5d4037"
+                        stroke={str}
+                        strokeWidth={1.35}
                       />
-                      <rect
-                        x={2}
-                        y={4}
-                        width={5}
-                        height={8}
-                        fill="#3e2723"
-                        opacity={0.55}
+                      <rect x={-16} y={2} width={6} height={9} fill="#4a3428" opacity={0.42} />
+                      <rect x={10} y={2} width={6} height={9} fill="#4a3428" opacity={0.42} />
+                      {[-14.5, -10.5, -6.5, -2.5, 1.5, 5.5, 9.5].map((mx, i) => (
+                        <rect
+                          key={i}
+                          x={mx}
+                          y={0}
+                          width={3}
+                          height={2}
+                          rx={0.2}
+                          fill="#6d4c41"
+                          stroke={str}
+                          strokeWidth={0.75}
+                        />
+                      ))}
+                      <rect x={-13} y={-9} width={4.5} height={11} rx={0.4} fill="#4e342e" stroke={str} strokeWidth={0.9} />
+                      <rect x={-13.75} y={-11} width={6} height={2.5} rx={0.5} fill="#3e2723" stroke={str} strokeWidth={0.75} />
+                      <polygon
+                        points="-17,2 -6,-12 5,2"
+                        fill={roof}
+                        stroke={str}
+                        strokeWidth={1.25}
+                        strokeLinejoin="round"
                       />
+                      <polygon
+                        points="-4,2 7,-12 18,2"
+                        fill={roof}
+                        stroke={str}
+                        strokeWidth={1.25}
+                        strokeLinejoin="round"
+                        opacity={0.97}
+                      />
+                      <line x1={-6} y1={-11} x2={0.5} y2={-2} stroke="#2d1f1a" strokeWidth={1.2} opacity={0.35} />
+                      <line x1={7} y1={-11} x2={0.5} y2={-2} stroke="#2d1f1a" strokeWidth={1.2} opacity={0.35} />
+                      <rect x={-2.5} y={-7} width={5} height={9} rx={0.5} fill="#5d4037" stroke={str} strokeWidth={1.1} />
+                      <polygon
+                        points="-3.5,-7 0,-14 3.5,-7"
+                        fill={roof}
+                        stroke={str}
+                        strokeWidth={1.15}
+                        strokeLinejoin="round"
+                      />
+                      <rect x={-10.5} y={5} width={3.2} height={3.6} rx={0.35} fill="#3e2723" opacity={0.65} />
+                      <line x1={-8.9} y1={5} x2={-8.9} y2={8.6} stroke="#1a120e" strokeWidth={0.55} opacity={0.55} />
+                      <line x1={-10.5} y1={6.8} x2={-7.3} y2={6.8} stroke="#1a120e" strokeWidth={0.55} opacity={0.55} />
+                      <rect x={7.3} y={5} width={3.2} height={3.6} rx={0.35} fill="#3e2723" opacity={0.65} />
+                      <line x1={8.9} y1={5} x2={8.9} y2={8.6} stroke="#1a120e" strokeWidth={0.55} opacity={0.55} />
+                      <line x1={7.3} y1={6.8} x2={10.5} y2={6.8} stroke="#1a120e" strokeWidth={0.55} opacity={0.55} />
+                      <path
+                        d="M -3.5 11.5 Q 0 8.5 3.5 11.5 L 3.5 14 L -3.5 14 Z"
+                        fill="#2d1f1a"
+                        stroke={str}
+                        strokeWidth={0.9}
+                        opacity={0.9}
+                      />
+                      <line x1={0} y1={9.2} x2={0} y2={14} stroke="#1a120e" strokeWidth={0.65} opacity={0.45} />
                     </g>
                   </g>
-                )
+                );
               })
             : null}
         </g>
@@ -859,7 +934,7 @@ export default function Board({
           <g key={`t${h}`} pointerEvents="none">
             {pip[h] != null && (
               <text
-                className={`board-hex-pip-num ${pip[h] === 6 || pip[h] === 8 ? 'board-hex-pip-num--red' : ''}`}
+                className={`board-hex-pip-num ${pip[h] === 6 || pip[h] === 8 ? "board-hex-pip-num--red" : ""}`}
                 x={c.x}
                 y={c.y + HEX_SIZE * 0.115}
                 textAnchor="middle"
@@ -871,8 +946,8 @@ export default function Board({
                 fontWeight="800"
                 fontFamily="DM Sans, system-ui, sans-serif"
                 style={{
-                  paintOrder: 'stroke fill',
-                  stroke: 'rgba(255,255,255,0.92)',
+                  paintOrder: "stroke fill",
+                  stroke: "rgba(255,255,255,0.92)",
                   strokeWidth: Math.max(3, HEX_SIZE * 0.055),
                 }}
               >
@@ -883,8 +958,8 @@ export default function Board({
         ))}
 
         {Array.from({ length: graph.edgeCount }, (_, e) => {
-          const m = edgeMidpoint(graph, e, HEX_SIZE)
-          const hi = highlightEdges.has(e)
+          const m = edgeMidpoint(graph, e, HEX_SIZE);
+          const hi = highlightEdges.has(e);
           return (
             <g key={`e${e}`}>
               <rect
@@ -897,8 +972,8 @@ export default function Board({
                 fill="transparent"
                 stroke="none"
                 style={{
-                  cursor: hi ? 'pointer' : 'default',
-                  pointerEvents: hi ? 'auto' : 'none',
+                  cursor: hi ? "pointer" : "default",
+                  pointerEvents: hi ? "auto" : "none",
                 }}
                 onClick={() => hi && onPickEdge(e)}
               />
@@ -918,13 +993,13 @@ export default function Board({
                 />
               )}
             </g>
-          )
+          );
         })}
 
         {Array.from({ length: graph.vertexCount }, (_, v) => {
-          const p = vertexPixel(graph, v, HEX_SIZE)
-          const hi = highlightVertices.has(v)
-          const hitR = Math.round(HEX_SIZE * 0.22)
+          const p = vertexPixel(graph, v, HEX_SIZE);
+          const hi = highlightVertices.has(v);
+          const hitR = Math.round(HEX_SIZE * 0.22);
           return (
             <g key={`v${v}`}>
               <circle
@@ -934,8 +1009,8 @@ export default function Board({
                 fill="transparent"
                 stroke="none"
                 style={{
-                  cursor: hi ? 'pointer' : 'default',
-                  pointerEvents: hi ? 'auto' : 'none',
+                  cursor: hi ? "pointer" : "default",
+                  pointerEvents: hi ? "auto" : "none",
                 }}
                 onClick={() => hi && onPickVertex(v)}
               />
@@ -952,22 +1027,18 @@ export default function Board({
                 />
               )}
             </g>
-          )
+          );
         })}
 
         {(() => {
-          const c = centers[robberHex]!
-          const y0 = c.y - 8
-          const doneId = robberSlide?.id
-          const pickThisHex = highlightHexes.has(robberHex)
+          const c = centers[robberHex]!;
+          const y0 = c.y - 8;
+          const doneId = robberSlide?.id;
+          const pickThisHex = highlightHexes.has(robberHex);
           return (
-            <g
-              key="robber"
-              transform={`translate(${c.x},${y0})`}
-              aria-label="Robber"
-            >
+            <g key="robber" transform={`translate(${c.x},${y0})`} aria-label="Robber">
               <motion.g
-                key={robberSlide != null ? `r${robberSlide.id}` : 'r0'}
+                key={robberSlide != null ? `r${robberSlide.id}` : "r0"}
                 initial={robberSlide != null ? { x: robberSlide.x, y: robberSlide.y } : false}
                 animate={{ x: 0, y: 0 }}
                 transition={{
@@ -975,15 +1046,13 @@ export default function Board({
                   ease: [0.4, 0, 0.2, 1],
                 }}
                 onAnimationComplete={() => {
-                  if (doneId == null) return
-                  setRobberSlide((s) => (s?.id === doneId ? null : s))
+                  if (doneId == null) return;
+                  setRobberSlide((s) => (s?.id === doneId ? null : s));
                 }}
-                style={pickThisHex ? { cursor: 'pointer' } : undefined}
+                style={pickThisHex ? { cursor: "pointer" } : undefined}
               >
                 <g
-                  className={
-                    `board-robber-figure${robberPeek ? ' board-robber-figure--peek' : ''}`
-                  }
+                  className={`board-robber-figure${robberPeek ? " board-robber-figure--peek" : ""}`}
                 >
                   <ellipse cx={0} cy={18} rx={14} ry={8} fill="rgba(0,0,0,0.35)" />
                   <path
@@ -992,14 +1061,7 @@ export default function Board({
                     stroke="#0d0814"
                     strokeWidth={1.5}
                   />
-                  <circle
-                    cx={0}
-                    cy={-16}
-                    r={7}
-                    fill="#d4a574"
-                    stroke="#3d2918"
-                    strokeWidth={1.2}
-                  />
+                  <circle cx={0} cy={-16} r={7} fill="#d4a574" stroke="#3d2918" strokeWidth={1.2} />
                   <path d="M-8 -20 L8 -20 L6 -14 L-6 -14 Z" fill="#1a1424" />
                 </g>
                 <circle
@@ -1014,9 +1076,9 @@ export default function Board({
                 />
               </motion.g>
             </g>
-          )
+          );
         })()}
       </svg>
     </div>
-  )
+  );
 }

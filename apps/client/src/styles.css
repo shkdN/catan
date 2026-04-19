@@ -4614,16 +4614,6 @@ code {
   }
 }
 
-.board-road--enter {
-  animation: board-road-draw 0.45s ease-out forwards;
-}
-
-@keyframes board-road-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
 .board-building-drop {
   transform-origin: 0 0;
   transform-box: fill-box;
@@ -4793,11 +4783,6 @@ code {
 
   .player-roster-card.is-turn {
     animation: none;
-  }
-
-  .board-road--enter {
-    animation: none;
-    stroke-dashoffset: 0 !important;
   }
 
   .board-building-drop,
