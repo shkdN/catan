@@ -3,17 +3,27 @@ import type { Resource } from "@catan/shared";
 
 export type ResourceBag = Record<Resource, number>;
 
+export type BankTradeTake = {
+  resource: Resource;
+  amount: number;
+};
+
 export type BankTradeResolution = {
   give: Resource;
   giveAmount: number;
-  take: Resource;
-  takeAmount: number;
+  takes: BankTradeTake[];
+  totalTake: number;
   rate: 2 | 3 | 4;
 };
 
 export type TradePartnerOption = {
   value: number;
   label: string;
+};
+
+export type PlayerTradeDocksProps = {
+  twoForOne: ReadonlyArray<Resource>;
+  threeForOne: boolean;
 };
 
 export type TradePopoverProps = {

@@ -1,30 +1,45 @@
+import { ArrowDown, ArrowUp } from "lucide-react";
+import { playerHarborPrivileges } from "@catan/engine";
 import { RESOURCES } from "@catan/shared";
 import type { Resource } from "@catan/shared";
+import { useMemo } from "react";
 import { ResourceStack } from "../ResourceStack";
 import { Select } from "../Select";
 import type { BankTradeResolution, TradePopoverProps } from "./types";
+import { PlayerTradeDocks } from "./PlayerTradeDocks";
 
 function bagTotal(bag: Record<Resource, number>): number {
   return RESOURCES.reduce((s, r) => s + (bag[r] ?? 0), 0);
 }
 
 function bankButtonLabel(b: BankTradeResolution): string {
-  return `Bank ${b.giveAmount}:${b.takeAmount}`;
+  return `Bank ${b.giveAmount}:${b.totalTake}`;
 }
 
 type PileRowProps = {
   bag: Record<Resource, number>;
-  label: string;
+  variant: "give" | "receive";
   emptyHint: string;
   onClickItem: ((r: Resource) => void) | null;
   disabled: boolean;
 };
 
-function PileRow({ bag, label, emptyHint, onClickItem, disabled }: PileRowProps) {
+function PileRow({ bag, variant, emptyHint, onClickItem, disabled }: PileRowProps) {
   const items = RESOURCES.filter((r) => (bag[r] ?? 0) > 0);
+  const aria = variant === "give" ? "Cards you give" : "Cards you want to receive";
   return (
-    <div className="trade-pop-row">
-      <span className="trade-pop-row-label">{label}</span>
+    <div className="trade-pop-row" aria-label={aria}>
+      <span
+        className={`trade-pop-row-arrow${variant === "give" ? " trade-pop-row-arrow--receive" : " trade-pop-row-arrow--give"}`}
+        aria-hidden
+        title={aria}
+      >
+        {variant === "give" ? (
+          <ArrowUp size={22} strokeWidth={2.6} />
+        ) : (
+          <ArrowDown size={22} strokeWidth={2.6} />
+        )}
+      </span>
       {items.length === 0 ? (
         <span className="trade-pop-row-empty card-muted">{emptyHint}</span>
       ) : (
@@ -57,6 +72,8 @@ function PileRow({ bag, label, emptyHint, onClickItem, disabled }: PileRowProps)
 
 export function TradePopover(props: TradePopoverProps) {
   const {
+    game,
+    playerIndex,
     tradeGive,
     tradeWant,
     partner,
@@ -71,6 +88,12 @@ export function TradePopover(props: TradePopoverProps) {
     onBankTrade,
     onClose,
   } = props;
+
+  const ownedDocks = useMemo(() => {
+    const h = playerHarborPrivileges(game.graph, game.settlements, game.cities, playerIndex);
+    const twoForOne = RESOURCES.filter((r) => h.twoForOne.has(r));
+    return { twoForOne, threeForOne: h.threeForOne };
+  }, [game, playerIndex]);
 
   const giveTotal = bagTotal(tradeGive);
   const wantTotal = bagTotal(tradeWant);
@@ -115,25 +138,28 @@ export function TradePopover(props: TradePopoverProps) {
         </Select>
       </div>
 
-      <div className="trade-pop-want-adders" aria-label="Add resource to receive">
-        {RESOURCES.map((r) => (
-          <button
-            key={r}
-            type="button"
-            className="trade-pop-want-add"
-            onClick={() => onIncrementWant(r)}
-            disabled={!canUse}
-            title={canUse ? `Add 1 ${r} to receive` : "Only during your turn in the main phase"}
-            aria-label={`Add 1 ${r} to receive`}
-          >
-            <ResourceStack resource={r} count={1} size="sm" showBadge={false} />
-          </button>
-        ))}
+      <div className="trade-pop-bank-row">
+        <div className="trade-pop-want-adders" aria-label="Add resource to receive">
+          {RESOURCES.map((r) => (
+            <button
+              key={r}
+              type="button"
+              className="trade-pop-want-add"
+              onClick={() => onIncrementWant(r)}
+              disabled={!canUse}
+              title={canUse ? `Add 1 ${r} to receive` : "Only during your turn in the main phase"}
+              aria-label={`Add 1 ${r} to receive`}
+            >
+              <ResourceStack resource={r} count={1} size="sm" showBadge={false} />
+            </button>
+          ))}
+        </div>
+        <PlayerTradeDocks twoForOne={ownedDocks.twoForOne} threeForOne={ownedDocks.threeForOne} />
       </div>
 
       <PileRow
         bag={tradeWant}
-        label="You receive"
+        variant="receive"
         emptyHint="Pick what you want above"
         onClickItem={onDecrementWant}
         disabled={!canUse}
@@ -141,7 +167,7 @@ export function TradePopover(props: TradePopoverProps) {
 
       <PileRow
         bag={tradeGive}
-        label="You give"
+        variant="give"
         emptyHint="Click cards in your hand to give"
         onClickItem={onDecrementGive}
         disabled={!canUse}
@@ -166,7 +192,7 @@ export function TradePopover(props: TradePopoverProps) {
             !canUse
               ? "Only during your turn in the main phase"
               : bankResolution
-                ? `Trade with the bank at ${bankResolution.giveAmount}:${bankResolution.takeAmount}`
+                ? `Trade with the bank at ${bankResolution.giveAmount}:${bankResolution.totalTake}`
                 : "Pick a bank-eligible give/receive combination (2:1 harbor, 3:1 harbor, or 4:1)"
           }
         >

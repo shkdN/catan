@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   canPay,
   COST_CITY,
@@ -293,6 +293,14 @@ export function GameDockBottomBar({
     setTradeOpen(false);
   };
 
+  useEffect(() => {
+    if (!canUseTrade) {
+      setTradeGive(emptyResourceBag());
+      setTradeWant(emptyResourceBag());
+      setTradeOpen(false);
+    }
+  }, [canUseTrade, setTradeGive, setTradeWant]);
+
   const handlePropose = () => {
     if (!canUseTrade) return;
     if (bagTotal(tradeGive) < 1 || bagTotal(tradeWant) < 1) return;
@@ -316,13 +324,15 @@ export function GameDockBottomBar({
 
   const handleBankTrade = () => {
     if (!canUseTrade || !bankResolution) return;
-    send({
-      type: "MARITIME_TRADE",
-      give: bankResolution.give,
-      giveAmount: bankResolution.giveAmount,
-      take: bankResolution.take,
-      takeAmount: bankResolution.takeAmount,
-    });
+    for (const t of bankResolution.takes) {
+      send({
+        type: "MARITIME_TRADE",
+        give: bankResolution.give,
+        giveAmount: t.amount * bankResolution.rate,
+        take: t.resource,
+        takeAmount: t.amount,
+      });
+    }
     clearTradeDraft();
     setTradeOpen(false);
   };
@@ -696,6 +706,7 @@ export function GameDockBottomBar({
                 title={endTurnTitle}
                 onClick={() => {
                   if (!endTurnAllowed) return;
+                  handleCloseTrade();
                   send({ type: "END_TURN" });
                 }}
               >

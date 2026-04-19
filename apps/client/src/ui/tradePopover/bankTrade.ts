@@ -1,7 +1,12 @@
 import { playerHarborPrivileges } from "@catan/engine";
 import type { Resource } from "@catan/shared";
 import { RESOURCES } from "@catan/shared";
-import type { BankTradeResolution, ResolveBankTradeArgs, ResourceBag } from "./types";
+import type {
+  BankTradeResolution,
+  BankTradeTake,
+  ResolveBankTradeArgs,
+  ResourceBag,
+} from "./types";
 
 function pickSingleResource(bag: ResourceBag): { r: Resource; n: number } | null {
   let found: { r: Resource; n: number } | null = null;
@@ -12,6 +17,15 @@ function pickSingleResource(bag: ResourceBag): { r: Resource; n: number } | null
     found = { r, n };
   }
   return found;
+}
+
+function listNonZero(bag: ResourceBag): BankTradeTake[] {
+  const out: BankTradeTake[] = [];
+  for (const r of RESOURCES) {
+    const n = bag[r] ?? 0;
+    if (n > 0) out.push({ resource: r, amount: n });
+  }
+  return out;
 }
 
 function bestRateFor(
@@ -30,9 +44,11 @@ export function resolveBankTrade({
   want,
 }: ResolveBankTradeArgs): BankTradeResolution | null {
   const giveOne = pickSingleResource(give);
-  const wantOne = pickSingleResource(want);
-  if (!giveOne || !wantOne) return null;
-  if (giveOne.r === wantOne.r) return null;
+  if (!giveOne) return null;
+
+  const takes = listNonZero(want);
+  if (takes.length === 0) return null;
+  if (takes.some((t) => t.resource === giveOne.r)) return null;
 
   const playerRes = game.resources[playerIndex];
   if (!playerRes) return null;
@@ -46,17 +62,20 @@ export function resolveBankTrade({
   );
   const rate = bestRateFor(giveOne.r, privileges);
 
-  const takeAmount = wantOne.n;
-  if (takeAmount < 1) return null;
-  const requiredGive = takeAmount * rate;
+  const totalTake = takes.reduce((s, t) => s + t.amount, 0);
+  if (totalTake < 1) return null;
+  const requiredGive = totalTake * rate;
   if (giveOne.n < requiredGive) return null;
-  if ((game.bank[wantOne.r] ?? 0) < takeAmount) return null;
+
+  for (const t of takes) {
+    if ((game.bank[t.resource] ?? 0) < t.amount) return null;
+  }
 
   return {
     give: giveOne.r,
     giveAmount: requiredGive,
-    take: wantOne.r,
-    takeAmount,
+    takes,
+    totalTake,
     rate,
   };
 }
