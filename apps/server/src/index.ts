@@ -965,6 +965,38 @@ io.on("connection", (socket) => {
       return;
     }
 
+    if (raw.type === "CHAT") {
+      const sp = socketPlayer.get(socket.id);
+      if (!sp) {
+        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        return;
+      }
+      const room = rooms.get(sp.roomCode);
+      if (!room) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "That room no longer exists.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      const playerIndex = findPlayerIndex(room, sp.secret);
+      if (playerIndex < 0) return;
+      const textRaw = typeof raw.text === "string" ? raw.text : "";
+      const text = textRaw.replace(/\r\n/g, "\n").trim().slice(0, 500);
+      if (!text) return;
+      const playerName = room.players[playerIndex]!.name.trim() || `Player ${playerIndex}`;
+      const at = Date.now();
+      io.to(room.code).emit("msg", {
+        type: "CHAT_MESSAGE",
+        playerIndex,
+        playerName,
+        text,
+        at,
+      } satisfies WireServerMessage);
+      return;
+    }
+
     if (raw.type === "COMMAND") {
       const sp = socketPlayer.get(socket.id);
       if (!sp) {

@@ -121,7 +121,8 @@ export type WireServerMessage =
   | { type: "PUBLIC_ROOMS"; rooms: PublicRoomSummary[] }
   | { type: "ROOM_STATUS"; roomCode: string; status: RoomInviteStatus }
   | { type: "KICKED"; message?: string }
-  | { type: "ERROR"; code: WireErrorCode; message: string };
+  | { type: "ERROR"; code: WireErrorCode; message: string }
+  | { type: "CHAT_MESSAGE"; playerIndex: number; playerName: string; text: string; at: number };
 
 export type WireClientMessage =
   | { type: "CREATE_ROOM"; playerName: string; isPublic?: boolean }
@@ -142,4 +143,5 @@ export type WireClientMessage =
   | { type: "RETURN_TO_LOBBY" }
   | { type: "KICK_PLAYER"; playerIndex: number }
   | { type: "SET_PLAYER_COLOR"; colorIndex: PlayerColorIndex }
-  | { type: "COMMAND"; command: GameCommand };
+  | { type: "COMMAND"; command: GameCommand }
+  | { type: "CHAT"; text: string };

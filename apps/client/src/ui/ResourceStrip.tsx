@@ -1,6 +1,6 @@
 import type { Resource } from '@catan/shared'
 import { RESOURCES } from '@catan/shared'
-import { ResourceGlyph } from './ResourceGlyph'
+import { ResourceStack } from './ResourceStack'
 import { SPRITES } from './spriteAssets'
 
 type Props = {
@@ -8,66 +8,36 @@ type Props = {
   total: number
   /** Compact horizontal strip for the bottom action bar */
   layout?: 'panel' | 'bar'
+  /** Bar layout only: called when the user clicks a resource stack. Makes stacks buttons. */
+  onResourceClick?: (r: Resource) => void
 }
 
-export function ResourceStrip({ counts, total, layout = 'panel' }: Props) {
-  function ResourceStack({ r, n }: { r: Resource; n: number }) {
-    const visible = Math.max(1, Math.min(n, 6))
+export function ResourceStrip({ counts, total, layout = 'panel', onResourceClick }: Props) {
+  const interactive = layout === 'bar' && typeof onResourceClick === 'function'
+
+  function renderBarItem(r: Resource, n: number) {
+    const stack = <ResourceStack resource={r} count={n} size="bar" />
+    if (!interactive) return <div key={r}>{stack}</div>
     return (
-      <div
-        className={`resource-stack resource-stack--${r}${
-          layout === 'bar' ? ' resource-stack--bar' : ''
-        }`}
-        style={{ ['--stack' as any]: visible } as any}
-        title={r}
+      <button
+        key={r}
+        type="button"
+        className="resource-stack-btn"
+        onClick={() => onResourceClick?.(r)}
+        title={`Add 1 ${r} to trade`}
       >
-        {Array.from({ length: visible }, (_, i) => (
-          <span
-            key={i}
-            className="resource-stack-card"
-            style={{ ['--i' as any]: i } as any}
-            aria-hidden
-          />
-        ))}
-        <span className="resource-stack-top" aria-hidden>
-          <ResourceGlyph
-            resource={r}
-            size={layout === 'bar' ? 22 : 20}
-            strokeWidth={2}
-          />
-          <span className="resource-stack-badge">{n}</span>
-        </span>
-      </div>
+        {stack}
+      </button>
     )
   }
-
-  const strip = (
-    <div
-      className={`resource-strip${layout === 'bar' ? ' resource-strip--bar' : ''}`}
-    >
-      {layout === 'bar'
-        ? RESOURCES.filter((r) => (counts[r] ?? 0) > 0).map((r) => (
-            <ResourceStack key={r} r={r} n={counts[r] ?? 0} />
-          ))
-        : RESOURCES.map((r) => {
-            const n = counts[r] ?? 0
-            return (
-              <div key={r} className="resource-chip" title={r}>
-                <ResourceStack r={r} n={n} />
-                <span className="name">{r}</span>
-              </div>
-            )
-          })}
-    </div>
-  )
 
   if (layout === 'bar') {
     return (
       <div className="resource-strip-bar-wrap">
         <div className="resource-strip resource-strip--bar">
-          {RESOURCES.filter((r) => (counts[r] ?? 0) > 0).map((r) => (
-            <ResourceStack key={r} r={r} n={counts[r] ?? 0} />
-          ))}
+          {RESOURCES.filter((r) => (counts[r] ?? 0) > 0).map((r) =>
+            renderBarItem(r, counts[r] ?? 0),
+          )}
           <span className="resource-strip-bar-total" title="Total cards">
             <img
               className="resource-strip-bar-total-icon"
@@ -87,7 +57,17 @@ export function ResourceStrip({ counts, total, layout = 'panel' }: Props) {
   return (
     <div className="card">
       <h3>Hand</h3>
-      {strip}
+      <div className="resource-strip">
+        {RESOURCES.map((r) => {
+          const n = counts[r] ?? 0
+          return (
+            <div key={r} className="resource-chip" title={r}>
+              <ResourceStack resource={r} count={n} />
+              <span className="name">{r}</span>
+            </div>
+          )
+        })}
+      </div>
       <div className="divider" />
       <div className="card-muted" style={{ fontWeight: 600 }}>
         Total cards: {total}

@@ -7,7 +7,6 @@ import {
   COST_SETTLEMENT,
   legalRoadEdges,
   legalSettlementVertices,
-  totalCards,
 } from "@catan/engine";
 import { RESOURCES } from "@catan/shared";
 import type { DevCardKind, Resource } from "@catan/shared";
@@ -18,10 +17,14 @@ import {
   settlementPiecesRemaining,
 } from "../buildingPieceLimits";
 import type { GameDockSharedProps } from "../gameDockProps";
+import { bagTotal, emptyResourceBag, toPartialOffer } from "../tradeDraft";
 import { BuildCostTooltip } from "./BuildCostTooltip";
 import { ResourceStrip } from "./ResourceStrip";
 import { SPRITES } from "./spriteAssets";
 import { TurnTimerPill } from "./TurnTimerPill";
+import { resolveBankTrade } from "./tradePopover/bankTrade";
+import { TradePopover } from "./tradePopover/TradePopover";
+import type { TradePartnerOption } from "./tradePopover/types";
 
 type Props = GameDockSharedProps;
 
@@ -43,8 +46,15 @@ export function GameDockBottomBar({
   mainTimerDeadlineMs,
   mainTimerPausedLeftMs,
   playerNames,
+  tradeTo,
+  setTradeTo,
+  tradeGive,
+  setTradeGive,
+  tradeWant,
+  setTradeWant,
 }: Props) {
   const [openDevKind, setOpenDevKind] = useState<DevCardKind | null>(null);
+  const [tradeOpen, setTradeOpen] = useState(false);
   const myRes = game.resources[playerIndex]!;
   const affordRoad = canPay(myRes, COST_ROAD);
   const affordSettlement = canPay(myRes, COST_SETTLEMENT);
@@ -213,11 +223,151 @@ export function GameDockBottomBar({
   const cityLocked = mustBeActive || preRoll || rb || (cityBtnDisabled && actionMode !== "city");
   const devLocked = mustBeActive || preRoll || devBtnDisabled;
 
+  const canUseTrade = active && game.phase === "MAIN";
+  const tradeDraftSize = bagTotal(tradeGive) + bagTotal(tradeWant);
+  const showTradePopover = tradeOpen || tradeDraftSize > 0;
+
+  const remainingHand = useMemo(() => {
+    const out = {} as Record<Resource, number>;
+    for (const r of RESOURCES) {
+      out[r] = Math.max(0, (myRes[r] ?? 0) - (tradeGive[r] ?? 0));
+    }
+    return out;
+  }, [myRes, tradeGive]);
+  const remainingHandTotal = RESOURCES.reduce((s, r) => s + (remainingHand[r] ?? 0), 0);
+
+  const tradePartnerOptions = useMemo<TradePartnerOption[]>(() => {
+    const opts: TradePartnerOption[] = [{ value: -1, label: "Everyone (broadcast)" }];
+    for (let p = 0; p < game.playerCount; p++) {
+      if (p === playerIndex) continue;
+      opts.push({ value: p, label: playerNames[p] ?? `Player ${p}` });
+    }
+    return opts;
+  }, [game.playerCount, playerIndex, playerNames]);
+
+  const bankResolution = useMemo(
+    () => resolveBankTrade({ game, playerIndex, give: tradeGive, want: tradeWant }),
+    [game, playerIndex, tradeGive, tradeWant],
+  );
+
+  const clearTradeDraft = () => {
+    setTradeGive(emptyResourceBag());
+    setTradeWant(emptyResourceBag());
+  };
+
+  const handleHandCardClick = (r: Resource) => {
+    if (!canUseTrade) return;
+    const available = myRes[r] ?? 0;
+    setTradeGive((prev) => {
+      const current = prev[r] ?? 0;
+      if (current >= available) return prev;
+      return { ...prev, [r]: current + 1 };
+    });
+    setTradeOpen(true);
+  };
+
+  const handleDecrementGive = (r: Resource) => {
+    setTradeGive((prev) => {
+      const current = prev[r] ?? 0;
+      if (current <= 0) return prev;
+      return { ...prev, [r]: current - 1 };
+    });
+  };
+
+  const handleIncrementWant = (r: Resource) => {
+    if (!canUseTrade) return;
+    setTradeWant((prev) => ({ ...prev, [r]: (prev[r] ?? 0) + 1 }));
+    setTradeOpen(true);
+  };
+
+  const handleDecrementWant = (r: Resource) => {
+    setTradeWant((prev) => {
+      const current = prev[r] ?? 0;
+      if (current <= 0) return prev;
+      return { ...prev, [r]: current - 1 };
+    });
+  };
+
+  const handleCloseTrade = () => {
+    clearTradeDraft();
+    setTradeOpen(false);
+  };
+
+  const handlePropose = () => {
+    if (!canUseTrade) return;
+    if (bagTotal(tradeGive) < 1 || bagTotal(tradeWant) < 1) return;
+    if (tradeTo === -1) {
+      send({
+        type: "OFFER_BROADCAST_TRADE",
+        give: toPartialOffer(tradeGive),
+        want: toPartialOffer(tradeWant),
+      });
+    } else {
+      send({
+        type: "OFFER_TRADE",
+        to: tradeTo,
+        give: toPartialOffer(tradeGive),
+        want: toPartialOffer(tradeWant),
+      });
+    }
+    clearTradeDraft();
+    setTradeOpen(false);
+  };
+
+  const handleBankTrade = () => {
+    if (!canUseTrade || !bankResolution) return;
+    send({
+      type: "MARITIME_TRADE",
+      give: bankResolution.give,
+      giveAmount: bankResolution.giveAmount,
+      take: bankResolution.take,
+      takeAmount: bankResolution.takeAmount,
+    });
+    clearTradeDraft();
+    setTradeOpen(false);
+  };
+
   return (
     <div className="bottom-bar">
       <div className="bottom-bar-hand">
+        {showTradePopover ? (
+          <TradePopover
+            game={game}
+            playerIndex={playerIndex}
+            myRes={myRes}
+            tradeGive={tradeGive}
+            tradeWant={tradeWant}
+            partner={tradeTo}
+            partnerOptions={tradePartnerOptions}
+            canUse={canUseTrade}
+            bankResolution={bankResolution}
+            onPartnerChange={setTradeTo}
+            onDecrementGive={handleDecrementGive}
+            onIncrementWant={handleIncrementWant}
+            onDecrementWant={handleDecrementWant}
+            onPropose={handlePropose}
+            onBankTrade={handleBankTrade}
+            onClose={handleCloseTrade}
+          />
+        ) : null}
         <div className="bottom-bar-hand-row">
-          <ResourceStrip counts={myRes} total={totalCards(myRes)} layout="bar" />
+          <ResourceStrip
+            counts={remainingHand}
+            total={remainingHandTotal}
+            layout="bar"
+            onResourceClick={canUseTrade ? handleHandCardClick : undefined}
+          />
+          {canUseTrade && !showTradePopover ? (
+            <button
+              type="button"
+              className="bottom-bar-trade-toggle"
+              onClick={() => setTradeOpen(true)}
+              title="Open trade"
+              aria-label="Open trade"
+            >
+              Trade
+            </button>
+          ) : null}
           <div className="bottom-bar-dev-strip" aria-label="Development cards">
             <span className="bottom-bar-dev-label">Dev</span>
             {devHand.length === 0 ? (

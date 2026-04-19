@@ -29,7 +29,6 @@ import { emptyResourceBag } from "./tradeDraft";
 import { AppShell } from "./ui/AppShell";
 import { BankSupplyStrip } from "./ui/BankSupplyStrip";
 import { GameDockBottomBar } from "./ui/GameDockBottomBar";
-import { GameDockSidebar } from "./ui/GameDockSidebar";
 import { GameEventLog } from "./ui/GameEventLog";
 import { AppToast } from "./ui/AppToast";
 import { MapGameToast, type MapToast } from "./ui/MapGameToast";
@@ -46,6 +45,8 @@ import { ThemeToggle } from "./ui/ThemeToggle";
 import { generateRandomName } from "./randomName";
 import { computeGameVisualDeltas } from "./hooks/gameVisualDeltas/computeGameVisualDeltas";
 import { emptyGameVisualDeltas, type GameVisualDeltas } from "./hooks/gameVisualDeltas/types";
+import type { ChatEntry } from "./chat/types";
+import { GameChatPanel } from "./ui/GameChatPanel";
 
 const envSocket = import.meta.env.VITE_SOCKET_URL;
 const SOCKET_URL =
@@ -122,6 +123,7 @@ export default function PlayApp() {
   const [tradeWant, setTradeWant] = useState(emptyResourceBag);
   const [yop, setYop] = useState<[Resource, Resource]>(["wheat", "wheat"]);
   const [gameLog, setGameLog] = useState<LogEntry[]>([]);
+  const [chatMessages, setChatMessages] = useState<ChatEntry[]>([]);
   const [mapToasts, setMapToasts] = useState<MapToast[]>([]);
   const [winEndModalDismissed, setWinEndModalDismissed] = useState(false);
   const mapToastTimersRef = useRef<Map<string, number>>(new Map());
@@ -219,6 +221,7 @@ export default function PlayApp() {
     setDiscardTimerDeadlineMs(null);
     setDiscardTimerPausedLeftMs(null);
     setGameLog([]);
+    setChatMessages([]);
     setActionMode(null);
     setLobbyError(null);
   }, [dismissMapToast]);
@@ -275,6 +278,16 @@ export default function PlayApp() {
     (colorIndex: PlayerColorIndex) => {
       if (!socket) return;
       socket.emit("msg", { type: "SET_PLAYER_COLOR", colorIndex });
+    },
+    [socket],
+  );
+
+  const sendChat = useCallback(
+    (text: string) => {
+      if (!socket) return;
+      const t = text.trim();
+      if (!t) return;
+      socket.emit("msg", { type: "CHAT", text: t.slice(0, 500) });
     },
     [socket],
   );
@@ -413,10 +426,6 @@ export default function PlayApp() {
   }, [game, playerIndex, tradeTo]);
 
   useEffect(() => {
-    setTradeWant(emptyResourceBag());
-  }, [tradeTo]);
-
-  useEffect(() => {
     const s = io(SOCKET_URL ?? window.location.origin, { transports: ["websocket", "polling"] });
     socketRef.current = s;
     setSocket(s);
@@ -520,6 +529,21 @@ export default function PlayApp() {
       }
       if (m.type === "PUBLIC_ROOMS") {
         setPublicRooms(m.rooms);
+        return;
+      }
+      if (m.type === "CHAT_MESSAGE") {
+        setChatMessages((prev) =>
+          [
+            ...prev,
+            {
+              id: `chat-${m.at}-${Math.random().toString(36).slice(2, 10)}`,
+              playerIndex: m.playerIndex,
+              playerName: m.playerName,
+              text: m.text,
+              at: m.at,
+            },
+          ].slice(-120),
+        );
         return;
       }
       if (m.type === "STATE") {
@@ -1201,6 +1225,15 @@ export default function PlayApp() {
             }
             sidebar={
               <div className="game-sidebar-inner">
+                <section className="game-chat-panel" aria-label="Room chat">
+                  <h3 className="sidebar-section-title">Chat</h3>
+                  <GameChatPanel
+                    messages={chatMessages}
+                    viewerIndex={playerIndex}
+                    playerColorIndices={playerColorIndices}
+                    onSend={sendChat}
+                  />
+                </section>
                 <section className="game-event-log-panel" aria-label="Game log">
                   <h3 className="sidebar-section-title">Game log</h3>
                   <GameEventLog entries={gameLog} />
@@ -1221,7 +1254,6 @@ export default function PlayApp() {
                     orientation="column"
                   />
                 </div>
-                {dockProps ? <GameDockSidebar {...dockProps} /> : null}
               </div>
             }
             bottomBar={dockProps ? <GameDockBottomBar {...dockProps} /> : null}
