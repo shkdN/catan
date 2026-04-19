@@ -1239,6 +1239,10 @@ export default function PlayApp() {
             }
             sidebar={
               <div className="game-sidebar-inner">
+                <section className="game-event-log-panel" aria-label="Game log">
+                  <h3 className="sidebar-section-title">Game log</h3>
+                  <GameEventLog entries={gameLog} />
+                </section>
                 <section className="game-chat-panel" aria-label="Room chat">
                   <h3 className="sidebar-section-title">Chat</h3>
                   <GameChatPanel
@@ -1247,10 +1251,6 @@ export default function PlayApp() {
                     playerColorIndices={playerColorIndices}
                     onSend={sendChat}
                   />
-                </section>
-                <section className="game-event-log-panel" aria-label="Game log">
-                  <h3 className="sidebar-section-title">Game log</h3>
-                  <GameEventLog entries={gameLog} />
                 </section>
                 <BankSupplyStrip
                   bank={game.bank}
