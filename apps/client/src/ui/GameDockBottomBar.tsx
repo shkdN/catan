@@ -25,6 +25,8 @@ import { TurnTimerPill } from "./TurnTimerPill";
 import { resolveBankTrade } from "./tradePopover/bankTrade";
 import { TradePopover } from "./tradePopover/TradePopover";
 import type { TradePartnerOption } from "./tradePopover/types";
+import { DevPlayPanel } from "./devStrip/DevPlayPanel";
+import { devKindLabel } from "./devStrip/devKindLabel";
 
 type Props = GameDockSharedProps;
 
@@ -52,8 +54,12 @@ export function GameDockBottomBar({
   setTradeGive,
   tradeWant,
   setTradeWant,
+  discardDraft,
+  setDiscardDraft,
+  discardNeed,
 }: Props) {
   const [openDevKind, setOpenDevKind] = useState<DevCardKind | null>(null);
+  const [devListOpen, setDevListOpen] = useState(false);
   const [tradeOpen, setTradeOpen] = useState(false);
   const myRes = game.resources[playerIndex]!;
   const affordRoad = canPay(myRes, COST_ROAD);
@@ -161,6 +167,24 @@ export function GameDockBottomBar({
     });
   }, [devHand, canUseDev, game.devPlayedThisTurn, game.turnNumber]);
 
+  const groupedDevForList = useMemo(() => {
+    const list = [...groupedDev];
+    list.sort((a, b) => {
+      const aVp = a.kind === "vp";
+      const bVp = b.kind === "vp";
+      if (aVp !== bVp) return aVp ? 1 : -1;
+      return a.kind.localeCompare(b.kind);
+    });
+    return list;
+  }, [groupedDev]);
+
+  useEffect(() => {
+    if (devHand.length <= 1) setDevListOpen(false);
+  }, [devHand.length]);
+
+  const selectedDevGroup =
+    openDevKind == null ? null : groupedDev.find((g) => g.kind === openDevKind) ?? null;
+
   const phaseBlock = useMemo(() => {
     if (mustBeActive) return "Not your turn.";
     if (preRoll) return "Roll the dice first.";
@@ -224,16 +248,19 @@ export function GameDockBottomBar({
   const devLocked = mustBeActive || preRoll || devBtnDisabled;
 
   const canUseTrade = active && game.phase === "MAIN";
+  const isDiscarding = game.phase === "DISCARD" && discardNeed != null;
+  const discardSelectedTotal = bagTotal(discardDraft);
+  const canAddToDiscard = isDiscarding && discardSelectedTotal < (discardNeed ?? 0);
   const tradeDraftSize = bagTotal(tradeGive) + bagTotal(tradeWant);
   const showTradePopover = tradeOpen || tradeDraftSize > 0;
 
   const remainingHand = useMemo(() => {
     const out = {} as Record<Resource, number>;
     for (const r of RESOURCES) {
-      out[r] = Math.max(0, (myRes[r] ?? 0) - (tradeGive[r] ?? 0));
+      out[r] = Math.max(0, (myRes[r] ?? 0) - (tradeGive[r] ?? 0) - (discardDraft[r] ?? 0));
     }
     return out;
-  }, [myRes, tradeGive]);
+  }, [myRes, tradeGive, discardDraft]);
   const remainingHandTotal = RESOURCES.reduce((s, r) => s + (remainingHand[r] ?? 0), 0);
 
   const tradePartnerOptions = useMemo<TradePartnerOption[]>(() => {
@@ -256,6 +283,16 @@ export function GameDockBottomBar({
   };
 
   const handleHandCardClick = (r: Resource) => {
+    if (isDiscarding) {
+      if (!canAddToDiscard) return;
+      const available = myRes[r] ?? 0;
+      setDiscardDraft((prev) => {
+        const current = prev[r] ?? 0;
+        if (current >= available) return prev;
+        return { ...prev, [r]: current + 1 };
+      });
+      return;
+    }
     if (!canUseTrade) return;
     const available = myRes[r] ?? 0;
     setTradeGive((prev) => {
@@ -365,40 +402,144 @@ export function GameDockBottomBar({
             counts={remainingHand}
             total={remainingHandTotal}
             layout="bar"
-            onResourceClick={canUseTrade ? handleHandCardClick : undefined}
+            onResourceClick={
+              isDiscarding
+                ? canAddToDiscard
+                  ? handleHandCardClick
+                  : undefined
+                : canUseTrade
+                  ? handleHandCardClick
+                  : undefined
+            }
+            clickTitle={isDiscarding ? (r) => `Discard 1 ${r}` : (r) => `Add 1 ${r} to trade`}
           />
-          {canUseTrade && !showTradePopover ? (
-            <button
-              type="button"
-              className="bottom-bar-trade-toggle"
-              onClick={() => setTradeOpen(true)}
-              title="Open trade"
-              aria-label="Open trade"
-            >
-              Trade
-            </button>
-          ) : null}
+          <button
+            type="button"
+            className={`bottom-bar-trade-toggle${showTradePopover && canUseTrade ? " bottom-bar-trade-toggle--active" : ""}`}
+            disabled={!canUseTrade}
+            aria-pressed={canUseTrade && showTradePopover}
+            onClick={() => {
+              if (!canUseTrade) return;
+              if (showTradePopover) handleCloseTrade();
+              else setTradeOpen(true);
+            }}
+            title={
+              !canUseTrade
+                ? !active
+                  ? "Not your turn"
+                  : "Only during trade & build"
+                : showTradePopover
+                  ? "Close trade"
+                  : "Open trade"
+            }
+            aria-label={
+              !canUseTrade
+                ? !active
+                  ? "Trade — not your turn"
+                  : "Trade — only during main phase"
+                : showTradePopover
+                  ? "Close trade"
+                  : "Open trade"
+            }
+          >
+            Trade
+          </button>
           <div className="bottom-bar-dev-strip" aria-label="Development cards">
             <span className="bottom-bar-dev-label">Dev</span>
             {devHand.length === 0 ? (
               <span className="bottom-bar-dev-empty card-muted">—</span>
+            ) : devHand.length > 1 ? (
+              <div className="bottom-bar-dev-cards">
+                <div className="bottom-bar-dev-pop">
+                  <button
+                    type="button"
+                    className="bottom-bar-dev-card"
+                    aria-expanded={devListOpen}
+                    aria-haspopup="dialog"
+                    title="Your development cards"
+                    onClick={() => {
+                      setDevListOpen((v) => {
+                        const next = !v;
+                        if (next) setOpenDevKind(null);
+                        return next;
+                      });
+                    }}
+                  >
+                    <img
+                      className="bottom-bar-dev-icon"
+                      src={SPRITES.developmentCard}
+                      alt=""
+                      aria-hidden
+                    />
+                    <span className="bottom-bar-dev-kind">
+                      Cards ({devHand.length})
+                    </span>
+                  </button>
+                  {devListOpen ? (
+                    <div
+                      className="bottom-bar-dev-panel bottom-bar-dev-list-panel"
+                      role="dialog"
+                      aria-label="Your development cards"
+                    >
+                      <div className="bottom-bar-dev-list-rows">
+                        {groupedDevForList.map((g) => {
+                          const rowBlocked = g.playableHandIndex === null || g.kind === "vp";
+                          const rowLabel = `${devKindLabel(g.kind)}${g.count > 1 ? ` x${g.count}` : ""}`;
+                          return (
+                            <button
+                              key={g.kind}
+                              type="button"
+                              className={`bottom-bar-dev-list-row${
+                                g.kind === "vp" ? " bottom-bar-dev-list-row--vp" : ""
+                              }${rowBlocked ? " is-locked" : ""}`}
+                              disabled={rowBlocked}
+                              title={
+                                g.kind === "vp"
+                                  ? "Victory points are counted automatically."
+                                  : rowBlocked
+                                    ? "No playable card of this type right now."
+                                    : rowLabel
+                              }
+                              onClick={() => {
+                                if (rowBlocked) return;
+                                setDevListOpen(false);
+                                setOpenDevKind(g.kind);
+                              }}
+                            >
+                              {rowLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
+                  {selectedDevGroup ? (
+                    <div
+                      className="bottom-bar-dev-panel"
+                      role="dialog"
+                      aria-label={`${devKindLabel(selectedDevGroup.kind)} actions`}
+                    >
+                      <DevPlayPanel
+                        g={selectedDevGroup}
+                        game={game}
+                        mustBeActive={mustBeActive}
+                        send={send}
+                        monoPick={monoPick}
+                        setMonoPick={setMonoPick}
+                        yop={yop}
+                        setYop={setYop}
+                        onClose={() => setOpenDevKind(null)}
+                      />
+                    </div>
+                  ) : null}
+                </div>
+              </div>
             ) : (
               <div className="bottom-bar-dev-cards">
                 {groupedDev.map((g) => {
                   const blocked = g.playableHandIndex === null || g.kind === "vp";
                   const isOpen = openDevKind === g.kind;
-                  const kindLabel =
-                    g.kind === "knight"
-                      ? "Knight"
-                      : g.kind === "road_building"
-                        ? "Road Building"
-                        : g.kind === "monopoly"
-                          ? "Monopoly"
-                          : g.kind === "year_of_plenty"
-                            ? "Year of Plenty"
-                            : g.kind === "vp"
-                              ? "Victory Point"
-                              : g.kind;
+                  const kindLabel = devKindLabel(g.kind);
 
                   return (
                     <div
@@ -432,140 +573,25 @@ export function GameDockBottomBar({
                           {g.count > 1 ? ` x${g.count}` : ""}
                         </span>
                       </button>
-                      {isOpen && (
+                      {isOpen ? (
                         <div
                           className="bottom-bar-dev-panel"
                           role="dialog"
                           aria-label={`${kindLabel} actions`}
                         >
-                          {g.kind === "vp" ? (
-                            <p className="card-muted bottom-bar-dev-blocked" style={{ margin: 0 }}>
-                              Victory points are counted automatically.
-                            </p>
-                          ) : blocked ? (
-                            <p className="card-muted bottom-bar-dev-blocked">
-                              {mustBeActive
-                                ? "Not your turn."
-                                : game.phase !== "MAIN"
-                                  ? "Playable only during the main phase."
-                                  : game.devPlayedThisTurn
-                                    ? "You already played a development card this turn."
-                                    : g.allBoughtThisTurn
-                                      ? "You can’t play a development card on the same turn you bought it."
-                                      : "No playable card of this type right now."}
-                            </p>
-                          ) : g.kind === "knight" ? (
-                            <button
-                              type="button"
-                              className="btn-primary"
-                              onClick={() => {
-                                send({ type: "PLAY_KNIGHT", handIndex: g.playableHandIndex! });
-                                setOpenDevKind(null);
-                              }}
-                            >
-                              Play Knight
-                            </button>
-                          ) : g.kind === "road_building" ? (
-                            <button
-                              type="button"
-                              className="btn-primary"
-                              onClick={() => {
-                                send({
-                                  type: "PLAY_ROAD_BUILDING",
-                                  handIndex: g.playableHandIndex!,
-                                });
-                                setOpenDevKind(null);
-                              }}
-                            >
-                              Play Road Building
-                            </button>
-                          ) : g.kind === "monopoly" ? (
-                            <div className="bottom-bar-dev-actions">
-                              <label className="field">
-                                <span>Resource</span>
-                                <select
-                                  value={monoPick}
-                                  onChange={(e) => setMonoPick(e.target.value as Resource)}
-                                >
-                                  {RESOURCES.map((r) => (
-                                    <option key={r} value={r}>
-                                      {r}
-                                    </option>
-                                  ))}
-                                </select>
-                              </label>
-                              <button
-                                type="button"
-                                className="btn-primary"
-                                onClick={() => {
-                                  send({
-                                    type: "PLAY_MONOPOLY",
-                                    handIndex: g.playableHandIndex!,
-                                    resource: monoPick,
-                                  });
-                                  setOpenDevKind(null);
-                                }}
-                              >
-                                Play Monopoly
-                              </button>
-                            </div>
-                          ) : g.kind === "year_of_plenty" ? (
-                            <div className="bottom-bar-dev-actions">
-                              <label className="field">
-                                <span>Pick 1</span>
-                                <select
-                                  value={yop[0]}
-                                  onChange={(e) => setYop([e.target.value as Resource, yop[1]])}
-                                >
-                                  {RESOURCES.map((r) => (
-                                    <option key={r} value={r}>
-                                      {r}
-                                    </option>
-                                  ))}
-                                </select>
-                              </label>
-                              <label className="field">
-                                <span>Pick 2</span>
-                                <select
-                                  value={yop[1]}
-                                  onChange={(e) => setYop([yop[0], e.target.value as Resource])}
-                                >
-                                  {RESOURCES.map((r) => (
-                                    <option key={`b-${r}`} value={r}>
-                                      {r}
-                                    </option>
-                                  ))}
-                                </select>
-                              </label>
-                              <button
-                                type="button"
-                                className="btn-primary"
-                                onClick={() => {
-                                  send({
-                                    type: "PLAY_YEAR_OF_PLENTY",
-                                    handIndex: g.playableHandIndex!,
-                                    picks: yop,
-                                  });
-                                  setOpenDevKind(null);
-                                }}
-                              >
-                                Play Year of Plenty
-                              </button>
-                            </div>
-                          ) : (
-                            <p className="card-muted bottom-bar-dev-blocked" style={{ margin: 0 }}>
-                              No actions available.
-                            </p>
-                          )}
-                          <button
-                            type="button"
-                            className="btn-ghost bottom-bar-dev-close"
-                            onClick={() => setOpenDevKind(null)}
-                          >
-                            Close
-                          </button>
+                          <DevPlayPanel
+                            g={g}
+                            game={game}
+                            mustBeActive={mustBeActive}
+                            send={send}
+                            monoPick={monoPick}
+                            setMonoPick={setMonoPick}
+                            yop={yop}
+                            setYop={setYop}
+                            onClose={() => setOpenDevKind(null)}
+                          />
                         </div>
-                      )}
+                      ) : null}
                     </div>
                   );
                 })}

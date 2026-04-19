@@ -10,9 +10,17 @@ type Props = {
   layout?: 'panel' | 'bar'
   /** Bar layout only: called when the user clicks a resource stack. Makes stacks buttons. */
   onResourceClick?: (r: Resource) => void
+  /** Bar layout only: per-resource tooltip text shown when clickable. */
+  clickTitle?: (r: Resource) => string
 }
 
-export function ResourceStrip({ counts, total, layout = 'panel', onResourceClick }: Props) {
+export function ResourceStrip({
+  counts,
+  total,
+  layout = 'panel',
+  onResourceClick,
+  clickTitle,
+}: Props) {
   const interactive = layout === 'bar' && typeof onResourceClick === 'function'
 
   function renderBarItem(r: Resource, n: number) {
@@ -24,7 +32,7 @@ export function ResourceStrip({ counts, total, layout = 'panel', onResourceClick
         type="button"
         className="resource-stack-btn"
         onClick={() => onResourceClick?.(r)}
-        title={`Add 1 ${r} to trade`}
+        title={clickTitle ? clickTitle(r) : `Add 1 ${r} to trade`}
       >
         {stack}
       </button>

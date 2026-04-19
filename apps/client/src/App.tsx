@@ -121,6 +121,7 @@ export default function PlayApp() {
   const [tradeTo, setTradeTo] = useState<number>(-1);
   const [tradeGive, setTradeGive] = useState(emptyResourceBag);
   const [tradeWant, setTradeWant] = useState(emptyResourceBag);
+  const [discardDraft, setDiscardDraft] = useState(emptyResourceBag);
   const [yop, setYop] = useState<[Resource, Resource]>(["wheat", "wheat"]);
   const [gameLog, setGameLog] = useState<LogEntry[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatEntry[]>([]);
@@ -722,6 +723,12 @@ export default function PlayApp() {
       ? game.discardRequired.get(playerIndex)
       : undefined;
 
+  useEffect(() => {
+    if (discardNeed === undefined) {
+      setDiscardDraft(emptyResourceBag());
+    }
+  }, [discardNeed]);
+
   const namesForRoster = useMemo(() => {
     if (!game) return [];
     return Array.from({ length: game.playerCount }, (_, i) => playerNames[i] ?? `Player ${i}`);
@@ -924,6 +931,9 @@ export default function PlayApp() {
       setTradeGive,
       tradeWant,
       setTradeWant,
+      discardDraft,
+      setDiscardDraft,
+      discardNeed,
       playerNames: namesForRoster,
       roomRollPhaseSecondsPerTurn,
       roomMainPhaseSecondsPerTurn,
@@ -943,6 +953,8 @@ export default function PlayApp() {
     tradeTo,
     tradeGive,
     tradeWant,
+    discardDraft,
+    discardNeed,
     namesForRoster,
     roomRollPhaseSecondsPerTurn,
     roomMainPhaseSecondsPerTurn,
@@ -1203,6 +1215,8 @@ export default function PlayApp() {
                       game={game}
                       playerIndex={playerIndex}
                       discardNeed={discardNeed}
+                      draft={discardDraft}
+                      setDraft={setDiscardDraft}
                       send={send}
                       roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
                       discardTimerDeadlineMs={discardTimerDeadlineMs}

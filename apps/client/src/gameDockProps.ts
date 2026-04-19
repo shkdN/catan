@@ -20,6 +20,10 @@ export type GameDockSharedProps = {
   setTradeGive: Dispatch<SetStateAction<Record<Resource, number>>>;
   tradeWant: Record<Resource, number>;
   setTradeWant: Dispatch<SetStateAction<Record<Resource, number>>>;
+  discardDraft: Record<Resource, number>;
+  setDiscardDraft: Dispatch<SetStateAction<Record<Resource, number>>>;
+  /** Number of cards the player must discard, or undefined if not in DISCARD phase. */
+  discardNeed: number | undefined;
   playerNames: string[];
   roomRollPhaseSecondsPerTurn: number | null;
   roomMainPhaseSecondsPerTurn: number | null;

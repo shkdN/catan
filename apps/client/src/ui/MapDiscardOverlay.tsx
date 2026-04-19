@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import type { Dispatch, SetStateAction } from "react";
+import { useMemo } from "react";
 import { motion } from "framer-motion";
 import type { GameCommand, Resource } from "@catan/shared";
 import { RESOURCES } from "@catan/shared";
@@ -13,40 +14,35 @@ type Props = {
   game: GameState;
   playerIndex: number;
   discardNeed: number | undefined;
+  draft: Record<Resource, number>;
+  setDraft: Dispatch<SetStateAction<Record<Resource, number>>>;
   send: (c: GameCommand) => void;
   roomDiscardPhaseSecondsPerTurn: number | null;
   discardTimerDeadlineMs: number | null;
   discardTimerPausedLeftMs: number | null;
 };
 
-function emptyDraft(): Record<Resource, number> {
-  return { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 };
-}
+type DiscardCard = { resource: Resource; count: number };
 
 function DiscardStackButton({
   resource,
   count,
   onClick,
-  disabled,
   title,
-  variant,
 }: {
   resource: Resource;
   count: number;
   onClick: () => void;
-  disabled?: boolean;
   title: string;
-  variant: "hand" | "discard";
 }) {
   const visible = Math.max(1, Math.min(count, 6));
   return (
     <button
       type="button"
-      className={`map-discard-stack map-discard-stack--${resource} ${variant === "hand" ? "map-discard-stack--hand" : ""}`}
+      className={`map-discard-stack map-discard-stack--${resource}`}
       style={{ ["--stack" as any]: visible } as any}
       data-count={count}
       onClick={onClick}
-      disabled={disabled}
       title={title}
     >
       {Array.from({ length: visible }, (_, i) => (
@@ -67,8 +63,10 @@ function DiscardStackButton({
 
 export function MapDiscardOverlay({
   game,
-  playerIndex,
+  playerIndex: _playerIndex,
   discardNeed,
+  draft,
+  setDraft,
   send,
   roomDiscardPhaseSecondsPerTurn,
   discardTimerDeadlineMs,
@@ -76,7 +74,6 @@ export function MapDiscardOverlay({
 }: Props) {
   const reduced = usePrefersReducedMotion();
   const dur = motionDurations(reduced);
-  const [draft, setDraft] = useState<Record<Resource, number>>(emptyDraft);
   const discardSecondsLeft = useSharedDiscardCountdown(
     game.phase,
     roomDiscardPhaseSecondsPerTurn,
@@ -84,38 +81,16 @@ export function MapDiscardOverlay({
     discardTimerPausedLeftMs,
   );
 
-  useEffect(() => {
-    if (discardNeed === undefined) {
-      setDraft(emptyDraft());
-      return;
-    }
-    setDraft(emptyDraft());
-  }, [discardNeed]);
+  const selectedTotal = useMemo(() => RESOURCES.reduce((s, r) => s + (draft[r] ?? 0), 0), [draft]);
 
-  const hand = game.resources[playerIndex]!;
-
-  const remaining = useMemo(() => {
-    const out = {} as Record<Resource, number>;
-    for (const r of RESOURCES) {
-      out[r] = Math.max(0, (hand[r] ?? 0) - (draft[r] ?? 0));
-    }
-    return out;
-  }, [hand, draft]);
-
-  const selectedTotal = useMemo(
-    () => RESOURCES.reduce((s, r) => s + (draft[r] ?? 0), 0),
+  const selectedCards = useMemo<DiscardCard[]>(
+    () =>
+      RESOURCES.filter((r) => (draft[r] ?? 0) > 0).map((r) => ({
+        resource: r,
+        count: draft[r] ?? 0,
+      })),
     [draft],
   );
-
-  if (discardNeed === undefined) return null;
-
-  const canAdd = selectedTotal < discardNeed;
-
-  function addOne(r: Resource) {
-    if (!canAdd) return;
-    if ((remaining[r] ?? 0) <= 0) return;
-    setDraft((d) => ({ ...d, [r]: (d[r] ?? 0) + 1 }));
-  }
 
   function removeOne(r: Resource) {
     setDraft((d) => {
@@ -124,6 +99,8 @@ export function MapDiscardOverlay({
       return { ...d, [r]: cur - 1 };
     });
   }
+
+  if (discardNeed === undefined) return null;
 
   const canConfirm = selectedTotal === discardNeed;
   const discardTimerCap = roomDiscardPhaseSecondsPerTurn ?? 0;
@@ -156,7 +133,11 @@ export function MapDiscardOverlay({
           <div className="map-discard-header-main">
             <h2 id="map-discard-title" className="map-discard-title">
               Discard cards{" "}
-              <span className={canConfirm ? "map-discard-count map-discard-count--ready" : "map-discard-count"}>
+              <span
+                className={
+                  canConfirm ? "map-discard-count map-discard-count--ready" : "map-discard-count"
+                }
+              >
                 ({selectedTotal}/{discardNeed})
               </span>
             </h2>
@@ -193,45 +174,26 @@ export function MapDiscardOverlay({
         </header>
 
         <p className="map-discard-sub">
-          7 was rolled! You have more than 7 cards. You need to discard <strong>{discardNeed}</strong>.
+          7 was rolled! You have more than 7 cards. You need to discard{" "}
+          <strong>{discardNeed}</strong>.
         </p>
 
         <section className="map-discard-row" aria-label="Cards selected to discard">
-          {RESOURCES.map((r) => {
-            const n = draft[r] ?? 0;
-            if (n <= 0) return null;
-            return (
+          {selectedCards.length === 0 ? (
+            <span className="map-discard-row-hint">
+              Tap cards in your hand below to choose discards.
+            </span>
+          ) : (
+            selectedCards.map(({ resource, count }) => (
               <DiscardStackButton
-                key={r}
-                resource={r}
-                count={n}
-                variant="discard"
-                onClick={() => removeOne(r)}
-                title={`Remove one ${r} from discard`}
+                key={resource}
+                resource={resource}
+                count={count}
+                onClick={() => removeOne(resource)}
+                title={`Remove one ${resource} from discard`}
               />
-            )
-          })}
-          {RESOURCES.every((r) => (draft[r] ?? 0) === 0) ? (
-            <span className="map-discard-row-hint">Tap cards below to choose discards.</span>
-          ) : null}
-        </section>
-
-        <section className="map-discard-row map-discard-row--hand" aria-label="Your hand">
-          {RESOURCES.map((r) => {
-            const n = remaining[r] ?? 0;
-            if (n <= 0) return null;
-            return (
-              <DiscardStackButton
-                key={r}
-                resource={r}
-                count={n}
-                variant="hand"
-                onClick={() => addOne(r)}
-                disabled={!canAdd}
-                title={canAdd ? `Discard ${r}` : "Enough cards selected"}
-              />
-            )
-          })}
+            ))
+          )}
         </section>
       </motion.div>
     </motion.div>
