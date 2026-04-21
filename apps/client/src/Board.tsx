@@ -2,7 +2,6 @@ import { createElement, useLayoutEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import type { PlayerColorIndex, Resource } from "@catan/shared";
 import { colorSlotForPlayer, PLAYER_ROOF, PLAYER_STROKE } from "./playerColorTheme";
-import { useTheme } from "./hooks/useTheme";
 import { TERRAIN_TILE_SPRITES } from "./tileAssets";
 import type { BoardGraph, GameState, HarborKind } from "@catan/engine";
 import { edgeMidpoint, hexCenterPixel, vertexPixel } from "@catan/engine";
@@ -186,8 +185,7 @@ export default function Board({
 
   const spriteHref = (t: string) => TERRAIN_TILE_SPRITES[t] ?? TERRAIN_TILE_SPRITES.desert!;
 
-  const { theme } = useTheme();
-  const isDark = theme === "dark";
+  const isDark = true;
   const prefersReduced = usePrefersReducedMotion();
   const prevRobberRef = useRef<number | null>(null);
   const [robberSlide, setRobberSlide] = useState<{ x: number; y: number; id: number } | null>(null);
@@ -325,6 +323,90 @@ export default function Board({
           <filter id="beachBlurInner" x="-20%" y="-20%" width="140%" height="140%">
             <feGaussianBlur stdDeviation="4" />
           </filter>
+          <radialGradient
+            id="oceanDepth"
+            cx={(minX + maxX) / 2}
+            cy={(minY + maxY) / 2}
+            r={Math.max(maxX - minX, maxY - minY) * 0.75}
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop offset="0%" stopColor="#1f5b78" />
+            <stop offset="35%" stopColor="#164a66" />
+            <stop offset="70%" stopColor="#0c2a3a" />
+            <stop offset="100%" stopColor="#04121a" />
+          </radialGradient>
+          <radialGradient
+            id="oceanDepthNight"
+            cx={(minX + maxX) / 2}
+            cy={(minY + maxY) / 2}
+            r={Math.max(maxX - minX, maxY - minY) * 0.75}
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop offset="0%" stopColor="#15384d" />
+            <stop offset="40%" stopColor="#0c2638" />
+            <stop offset="75%" stopColor="#061622" />
+            <stop offset="100%" stopColor="#02080e" />
+          </radialGradient>
+          <filter
+            id="oceanCaustic"
+            x="0%"
+            y="0%"
+            width="100%"
+            height="100%"
+            filterUnits="objectBoundingBox"
+            primitiveUnits="userSpaceOnUse"
+          >
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.012 0.018"
+              numOctaves="2"
+              seed="7"
+              result="noise"
+            />
+            <feColorMatrix
+              in="noise"
+              values="0 0 0 0 0.73
+                      0 0 0 0 0.88
+                      0 0 0 0 0.95
+                      0 0 0 0.5 0"
+              result="tinted"
+            />
+          </filter>
+          <filter
+            id="oceanGrain"
+            x="0%"
+            y="0%"
+            width="100%"
+            height="100%"
+            filterUnits="objectBoundingBox"
+            primitiveUnits="userSpaceOnUse"
+          >
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.9 0.9"
+              numOctaves="1"
+              seed="2"
+              result="grain"
+            />
+            <feColorMatrix
+              in="grain"
+              values="0 0 0 0 0.08
+                      0 0 0 0 0.14
+                      0 0 0 0 0.20
+                      0 0 0 0.4 0"
+            />
+          </filter>
+          <radialGradient
+            id="oceanGodRays"
+            cx={(minX + maxX) / 2}
+            cy={minY - HEX_SIZE * 1.5}
+            r={Math.max(maxX - minX, maxY - minY) * 0.9}
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop offset="0%" stopColor="#f2c173" stopOpacity="0.18" />
+            <stop offset="45%" stopColor="#b58c3f" stopOpacity="0.06" />
+            <stop offset="100%" stopColor="#000000" stopOpacity="0" />
+          </radialGradient>
           <pattern
             id="waterWaves"
             patternUnits="userSpaceOnUse"
@@ -444,8 +526,91 @@ export default function Board({
             <stop offset="50%" stopColor="#000000" stopOpacity={0} />
             <stop offset="100%" stopColor="#1a1410" stopOpacity={0.07} />
           </linearGradient>
+          <filter
+            id="paintedPieceDropShadow"
+            x="-30%"
+            y="-30%"
+            width="160%"
+            height="160%"
+          >
+            <feDropShadow
+              dx="0"
+              dy="1.2"
+              stdDeviation="1.3"
+              floodColor="#1a0f08"
+              floodOpacity="0.45"
+            />
+          </filter>
+          <filter
+            id="paintedRobberShadow"
+            x="-40%"
+            y="-40%"
+            width="180%"
+            height="180%"
+          >
+            <feDropShadow
+              dx="0"
+              dy="2"
+              stdDeviation="2.5"
+              floodColor="#1a0f08"
+              floodOpacity="0.6"
+            />
+          </filter>
+          <radialGradient id="paintedRobberCloak" cx="50%" cy="35%" r="70%">
+            <stop offset="0%" stopColor="#4a3a5a" />
+            <stop offset="55%" stopColor="#2a1f3d" />
+            <stop offset="100%" stopColor="#0d0814" />
+          </radialGradient>
+          <radialGradient id="paintedRobberFace" cx="50%" cy="35%" r="65%">
+            <stop offset="0%" stopColor="#e8c39a" />
+            <stop offset="70%" stopColor="#c08a52" />
+            <stop offset="100%" stopColor="#6b4424" />
+          </radialGradient>
+          <radialGradient id="paintedChitWood" cx="35%" cy="30%" r="75%">
+            <stop offset="0%" stopColor="#fff6dc" />
+            <stop offset="45%" stopColor="#f3e4c4" />
+            <stop offset="85%" stopColor="#d9c49a" />
+            <stop offset="100%" stopColor="#b5a07a" />
+          </radialGradient>
+          <filter id="paintedChitShadow" x="-40%" y="-40%" width="180%" height="180%">
+            <feDropShadow dx="0" dy="1.2" stdDeviation="1.3" floodColor="#3b2416" floodOpacity="0.55" />
+          </filter>
         </defs>
 
+        {/* Deep-sea radial gradient behind the waves — gives the ocean
+            painterly depth (brighter teal near the island, fading to
+            near-black at the edges). */}
+        <rect
+          className="board-svg-ocean-depth"
+          x={vx0 - 4000}
+          y={vy0 - 4000}
+          width={vx1 - vx0 + 8000}
+          height={vy1 - vy0 + 8000}
+          fill={isDark ? "url(#oceanDepthNight)" : "url(#oceanDepth)"}
+          pointerEvents="none"
+        />
+        {/* Painterly noise wash — breaks up the flat gradient */}
+        <rect
+          className="board-svg-ocean-grain"
+          x={vx0 - 4000}
+          y={vy0 - 4000}
+          width={vx1 - vx0 + 8000}
+          height={vy1 - vy0 + 8000}
+          fill="#0c2a3a"
+          opacity={0.18}
+          filter="url(#oceanGrain)"
+          pointerEvents="none"
+        />
+        {/* Soft warm light leak from above (sunset / torch glow) */}
+        <rect
+          className="board-svg-godrays"
+          x={vx0 - 4000}
+          y={vy0 - 4000}
+          width={vx1 - vx0 + 8000}
+          height={vy1 - vy0 + 8000}
+          fill="url(#oceanGodRays)"
+          pointerEvents="none"
+        />
         {/* Animated water — a large transparent rect filled with the
             drifting wave pattern. Extends far beyond the viewBox so it
             covers the letterboxed area inside the SVG element, and since
@@ -458,6 +623,7 @@ export default function Board({
           height={vy1 - vy0 + 8000}
           fill={isDark ? "url(#waterWavesNight)" : "url(#waterWaves)"}
           pointerEvents="none"
+          opacity={0.55}
         />
 
         {/* Beach halo — three concentric rings behind each hex. Only the
@@ -736,7 +902,10 @@ export default function Board({
               const roof = PLAYER_ROOF[slot]!;
               return (
                 <g key={`set-${vid}`} transform={`translate(${p.x},${p.y})`} pointerEvents="none">
-                  <g className={sp ? "board-building-drop" : undefined}>
+                  <g
+                    className={sp ? "board-building-drop" : undefined}
+                    filter="url(#paintedPieceDropShadow)"
+                  >
                     <ellipse cx={0} cy={11.5} rx={10.5} ry={2.2} fill="#1a120e" opacity={0.2} />
                     <rect
                       x={-9}
@@ -819,7 +988,7 @@ export default function Board({
                     transform={`translate(${p.x},${p.y})`}
                     pointerEvents="none"
                   >
-                    <g className={up}>
+                    <g className={up} filter="url(#paintedPieceDropShadow)">
                       <ellipse cx={0} cy={15.5} rx={19} ry={2.8} fill="#1a120e" opacity={0.22} />
                       <rect
                         x={-17}
@@ -906,23 +1075,32 @@ export default function Board({
         </g>
 
         {centers.map((c, h) => (
-          <g key={`chit${h}`} pointerEvents="none">
+          <g key={`chit${h}`} pointerEvents="none" filter="url(#paintedChitShadow)">
             {pip[h] != null && (
               <>
                 <circle
                   cx={c.x}
                   cy={c.y}
                   r={chitR}
-                  fill="#f7f0e4"
-                  stroke="#7d5e32"
-                  strokeWidth={Math.max(1.5, HEX_SIZE * 0.028)}
+                  fill="url(#paintedChitWood)"
+                  stroke="#3b2416"
+                  strokeWidth={Math.max(1.5, HEX_SIZE * 0.032)}
                 />
                 <circle
                   cx={c.x}
                   cy={c.y}
-                  r={chitR - Math.round(HEX_SIZE * 0.058)}
+                  r={chitR - Math.round(HEX_SIZE * 0.045)}
                   fill="none"
-                  stroke="rgba(125,94,50,0.2)"
+                  stroke="#b58c3f"
+                  strokeOpacity={0.7}
+                  strokeWidth={Math.max(1, HEX_SIZE * 0.018)}
+                />
+                <circle
+                  cx={c.x}
+                  cy={c.y}
+                  r={chitR - Math.round(HEX_SIZE * 0.075)}
+                  fill="none"
+                  stroke="rgba(91, 58, 34, 0.28)"
                   strokeWidth={1}
                 />
               </>
@@ -943,12 +1121,13 @@ export default function Board({
                     ? Math.round(HEX_SIZE * 0.36)
                     : Math.round(HEX_SIZE * 0.31)
                 }
-                fontWeight="800"
-                fontFamily="DM Sans, system-ui, sans-serif"
+                fontWeight="700"
+                fontFamily='Cinzel, "DM Sans", system-ui, serif'
                 style={{
                   paintOrder: "stroke fill",
-                  stroke: "rgba(255,255,255,0.92)",
+                  stroke: "rgba(255, 246, 220, 0.88)",
                   strokeWidth: Math.max(3, HEX_SIZE * 0.055),
+                  letterSpacing: "0.02em",
                 }}
               >
                 {pip[h]}
@@ -1053,16 +1232,36 @@ export default function Board({
               >
                 <g
                   className={`board-robber-figure${robberPeek ? " board-robber-figure--peek" : ""}`}
+                  filter="url(#paintedRobberShadow)"
                 >
-                  <ellipse cx={0} cy={18} rx={14} ry={8} fill="rgba(0,0,0,0.35)" />
+                  <ellipse cx={0} cy={18} rx={15} ry={4.5} fill="rgba(6,14,22,0.55)" />
                   <path
-                    d="M-10 14 Q-12 -2 0 -14 Q12 -2 10 14 Z"
-                    fill="#2a1f3d"
+                    d="M-11 15 Q-13 -1 0 -15 Q13 -1 11 15 Z"
+                    fill="url(#paintedRobberCloak)"
                     stroke="#0d0814"
-                    strokeWidth={1.5}
+                    strokeWidth={1.4}
                   />
-                  <circle cx={0} cy={-16} r={7} fill="#d4a574" stroke="#3d2918" strokeWidth={1.2} />
-                  <path d="M-8 -20 L8 -20 L6 -14 L-6 -14 Z" fill="#1a1424" />
+                  <path
+                    d="M-6 -6 Q-10 4 -8 13 L-11 15 L0 15 Q-2 4 -3 -4 Z"
+                    fill="#0d0814"
+                    opacity={0.35}
+                  />
+                  <circle
+                    cx={0}
+                    cy={-16}
+                    r={7}
+                    fill="url(#paintedRobberFace)"
+                    stroke="#3d2918"
+                    strokeWidth={1.1}
+                  />
+                  <path
+                    d="M-8.5 -20.5 L8.5 -20.5 Q7 -13 6 -14 L-6 -14 Q-7 -13 -8.5 -20.5 Z"
+                    fill="#0d0814"
+                    stroke="#2a1f3d"
+                    strokeWidth={0.8}
+                  />
+                  <circle cx={-2.4} cy={-16.5} r={0.9} fill="#8b2a1f" />
+                  <circle cx={2.4} cy={-16.5} r={0.9} fill="#8b2a1f" />
                 </g>
                 <circle
                   className="board-robber-hit"

@@ -12,9 +12,10 @@ function DieFace({ value, label }: { value: number | null; label: string }) {
   if (value == null) {
     return (
       <div className="die-face die-face--empty" role="img" aria-label={label}>
-        <span className="die-empty-glyph" aria-hidden>
-          ?
-        </span>
+        <svg className="die-empty-rune" viewBox="0 0 24 24" aria-hidden>
+          <circle cx="12" cy="12" r="6.5" fill="none" strokeWidth="1.3" />
+          <circle cx="12" cy="12" r="1.8" />
+        </svg>
       </div>
     );
   }

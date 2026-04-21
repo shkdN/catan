@@ -3,22 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Island Match</title>
-    <script>
-      (function () {
-        try {
-          var k = "islandMatchTheme";
-          var t = localStorage.getItem(k);
-          var dark =
-            t === "dark" || (t !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-          document.documentElement.dataset.theme = dark ? "dark" : "light";
-        } catch (e) {
-          document.documentElement.dataset.theme = "light";
-        }
-      })();
-    </script>
+    <title>Catan</title>
   </head>
-  <body>
+  <body class="app-body-cinematic">
     <div id="root"></div>
     <script type="module" src="/src/bootstrapTiles.ts"></script>
     <script type="module" src="/src/main.tsx"></script>

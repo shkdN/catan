@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import { totalVp, type GameState } from "@catan/engine";
 import { usePrefersReducedMotion, motionDurations } from "../hooks/usePrefersReducedMotion";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { ThemeToggle } from "./ThemeToggle";
 
 type Props = {
   game: GameState;
@@ -122,7 +121,6 @@ export function PhaseBanner({
               Leave
             </button>
           ) : null}
-          <ThemeToggle variant="inline" />
         </div>
       </div>
       {onLeave ? (

@@ -41,7 +41,6 @@ import { PhaseBanner } from "./ui/PhaseBanner";
 import { WinCelebrationModal } from "./ui/WinCelebrationModal";
 import { PlayerRoster } from "./ui/PlayerRoster";
 import { RoomJoinView } from "./ui/RoomJoinView";
-import { ThemeToggle } from "./ui/ThemeToggle";
 import { generateRandomName } from "./randomName";
 import { computeGameVisualDeltas } from "./hooks/gameVisualDeltas/computeGameVisualDeltas";
 import { emptyGameVisualDeltas, type GameVisualDeltas } from "./hooks/gameVisualDeltas/types";
@@ -1010,7 +1009,6 @@ export default function PlayApp() {
   if (!socket) {
     return (
       <>
-        <ThemeToggle />
         <AppShell>
           <p className="connecting">Connecting…</p>
         </AppShell>
@@ -1021,7 +1019,6 @@ export default function PlayApp() {
 
   return (
     <>
-      {!game ? <ThemeToggle /> : null}
       <AppShell playMode={!!game}>
         {!game && (
           <>
