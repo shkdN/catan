@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   canPay,
   COST_CITY,
@@ -60,6 +60,7 @@ export function GameDockBottomBar({
 }: Props) {
   const [openDevKind, setOpenDevKind] = useState<DevCardKind | null>(null);
   const [devListOpen, setDevListOpen] = useState(false);
+  const devPopoverRootRef = useRef<HTMLDivElement>(null);
   const [tradeOpen, setTradeOpen] = useState(false);
   const myRes = game.resources[playerIndex]!;
   const affordRoad = canPay(myRes, COST_ROAD);
@@ -105,14 +106,28 @@ export function GameDockBottomBar({
   const cityBtnDisabled = !affordCity || citiesFull || !hasSettlementToUpgrade;
   const devBtnDisabled = game.phase !== "MAIN" || !affordDev || game.devDeck.length === 0;
 
+  const remainingHand = useMemo(() => {
+    const out = {} as Record<Resource, number>;
+    for (const r of RESOURCES) {
+      out[r] = Math.max(0, (myRes[r] ?? 0) - (tradeGive[r] ?? 0) - (discardDraft[r] ?? 0));
+    }
+    return out;
+  }, [myRes, tradeGive, discardDraft]);
+
+  const discardPhase = game.phase === "DISCARD";
+  const rob = game.phase === "ROBBER_MOVE" || game.phase === "ROBBER_STEAL";
   const showBuildBar =
-    game.phase === "MAIN" || game.phase === "ROAD_BUILDING" || game.phase === "PRE_ROLL";
+    game.phase === "MAIN" ||
+    game.phase === "ROAD_BUILDING" ||
+    game.phase === "PRE_ROLL" ||
+    discardPhase ||
+    rob;
+  const buildCostHand = discardPhase ? remainingHand : myRes;
   const mustBeActive = !active;
 
   const preRoll = game.phase === "PRE_ROLL";
   const main = game.phase === "MAIN";
   const rb = game.phase === "ROAD_BUILDING";
-  const rob = game.phase === "ROBBER_MOVE" || game.phase === "ROBBER_STEAL";
   const rollTimerOn = roomRollPhaseSecondsPerTurn != null && roomRollPhaseSecondsPerTurn > 0;
   const mainTimerOn = roomMainPhaseSecondsPerTurn != null && roomMainPhaseSecondsPerTurn > 0;
   const rollSecondsLeft = useTurnCountdown(
@@ -182,14 +197,33 @@ export function GameDockBottomBar({
     if (devHand.length <= 1) setDevListOpen(false);
   }, [devHand.length]);
 
+  useEffect(() => {
+    const popOpen = devListOpen || openDevKind !== null;
+    if (!popOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const root = devPopoverRootRef.current;
+      if (!root?.contains(e.target as Node)) {
+        setDevListOpen(false);
+        setOpenDevKind(null);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [devListOpen, openDevKind]);
+
   const selectedDevGroup =
     openDevKind == null ? null : groupedDev.find((g) => g.kind === openDevKind) ?? null;
 
   const phaseBlock = useMemo(() => {
+    if (discardPhase) {
+      if (discardNeed != null) return "Finish discarding first.";
+      return "Waiting for players to finish discarding.";
+    }
     if (mustBeActive) return "Not your turn.";
     if (preRoll) return "Roll the dice first.";
+    if (rob && active) return "Finish the robber step first.";
     return null;
-  }, [mustBeActive, preRoll]);
+  }, [discardPhase, discardNeed, mustBeActive, preRoll, rob, active]);
 
   const roadHint = useMemo(() => {
     if (phaseBlock) return phaseBlock;
@@ -241,11 +275,26 @@ export function GameDockBottomBar({
   }, [phaseBlock, game.phase, game.devDeck.length]);
 
   const roadLocked =
-    mustBeActive || preRoll || (rb ? roadLimit : roadBtnDisabled && actionMode !== "road");
+    mustBeActive ||
+    preRoll ||
+    discardPhase ||
+    rob ||
+    (rb ? roadLimit : roadBtnDisabled && actionMode !== "road");
   const settlementLocked =
-    mustBeActive || preRoll || rb || (settleBtnDisabled && actionMode !== "settlement");
-  const cityLocked = mustBeActive || preRoll || rb || (cityBtnDisabled && actionMode !== "city");
-  const devLocked = mustBeActive || preRoll || devBtnDisabled;
+    mustBeActive ||
+    preRoll ||
+    rb ||
+    discardPhase ||
+    rob ||
+    (settleBtnDisabled && actionMode !== "settlement");
+  const cityLocked =
+    mustBeActive ||
+    preRoll ||
+    rb ||
+    discardPhase ||
+    rob ||
+    (cityBtnDisabled && actionMode !== "city");
+  const devLocked = mustBeActive || preRoll || discardPhase || rob || devBtnDisabled;
 
   const canUseTrade = active && game.phase === "MAIN";
   const isDiscarding = game.phase === "DISCARD" && discardNeed != null;
@@ -254,13 +303,6 @@ export function GameDockBottomBar({
   const tradeDraftSize = bagTotal(tradeGive) + bagTotal(tradeWant);
   const showTradePopover = tradeOpen || tradeDraftSize > 0;
 
-  const remainingHand = useMemo(() => {
-    const out = {} as Record<Resource, number>;
-    for (const r of RESOURCES) {
-      out[r] = Math.max(0, (myRes[r] ?? 0) - (tradeGive[r] ?? 0) - (discardDraft[r] ?? 0));
-    }
-    return out;
-  }, [myRes, tradeGive, discardDraft]);
   const remainingHandTotal = RESOURCES.reduce((s, r) => s + (remainingHand[r] ?? 0), 0);
 
   const tradePartnerOptions = useMemo<TradePartnerOption[]>(() => {
@@ -446,6 +488,7 @@ export function GameDockBottomBar({
           </button>
           <div className="bottom-bar-dev-strip" aria-label="Development cards">
             <span className="bottom-bar-dev-label">Dev</span>
+            <div ref={devPopoverRootRef} className="bottom-bar-dev-popover-root">
             {devHand.length === 0 ? (
               <span className="bottom-bar-dev-empty card-muted">—</span>
             ) : devHand.length > 1 ? (
@@ -453,7 +496,7 @@ export function GameDockBottomBar({
                 <div className="bottom-bar-dev-pop">
                   <button
                     type="button"
-                    className="bottom-bar-dev-card"
+                    className={`bottom-bar-dev-card${devListOpen ? " bottom-bar-dev-card--open" : ""}`}
                     aria-expanded={devListOpen}
                     aria-haspopup="dialog"
                     title="Your development cards"
@@ -481,6 +524,7 @@ export function GameDockBottomBar({
                       role="dialog"
                       aria-label="Your development cards"
                     >
+                      <div className="bottom-bar-dev-panel-title">Your development cards</div>
                       <div className="bottom-bar-dev-list-rows">
                         {groupedDevForList.map((g) => {
                           const rowBlocked = g.playableHandIndex === null || g.kind === "vp";
@@ -515,10 +559,13 @@ export function GameDockBottomBar({
                   ) : null}
                   {selectedDevGroup ? (
                     <div
-                      className="bottom-bar-dev-panel"
+                      className="bottom-bar-dev-panel bottom-bar-dev-panel--play"
                       role="dialog"
                       aria-label={`${devKindLabel(selectedDevGroup.kind)} actions`}
                     >
+                      <div className="bottom-bar-dev-panel-title">
+                        {devKindLabel(selectedDevGroup.kind)}
+                      </div>
                       <DevPlayPanel
                         g={selectedDevGroup}
                         game={game}
@@ -548,7 +595,7 @@ export function GameDockBottomBar({
                     >
                       <button
                         type="button"
-                        className="bottom-bar-dev-card"
+                        className={`bottom-bar-dev-card${isOpen ? " bottom-bar-dev-card--open" : ""}`}
                         aria-disabled={blocked}
                         title={
                           g.kind === "vp"
@@ -575,10 +622,11 @@ export function GameDockBottomBar({
                       </button>
                       {isOpen ? (
                         <div
-                          className="bottom-bar-dev-panel"
+                          className="bottom-bar-dev-panel bottom-bar-dev-panel--play"
                           role="dialog"
                           aria-label={`${kindLabel} actions`}
                         >
+                          <div className="bottom-bar-dev-panel-title">{kindLabel}</div>
                           <DevPlayPanel
                             g={g}
                             game={game}
@@ -597,6 +645,7 @@ export function GameDockBottomBar({
                 })}
               </div>
             )}
+            </div>
           </div>
         </div>
       </div>
@@ -604,7 +653,7 @@ export function GameDockBottomBar({
         <div className="bottom-bar-actions">
           {showBuildBar ? (
             <div className="bottom-bar-build">
-              <BuildCostTooltip cost={COST_ROAD} hand={myRes} label="Road" hint={roadHint}>
+              <BuildCostTooltip cost={COST_ROAD} hand={buildCostHand} label="Road" hint={roadHint}>
                 <button
                   type="button"
                   className={`bottom-bar-build-btn${actionMode === "road" || rb ? " btn-primary" : ""}${
@@ -628,7 +677,7 @@ export function GameDockBottomBar({
               </BuildCostTooltip>
               <BuildCostTooltip
                 cost={COST_SETTLEMENT}
-                hand={myRes}
+                hand={buildCostHand}
                 label="Settlement"
                 hint={settlementHint}
               >
@@ -652,7 +701,7 @@ export function GameDockBottomBar({
                   Settlement
                 </button>
               </BuildCostTooltip>
-              <BuildCostTooltip cost={COST_CITY} hand={myRes} label="City" hint={cityHint}>
+              <BuildCostTooltip cost={COST_CITY} hand={buildCostHand} label="City" hint={cityHint}>
                 <button
                   type="button"
                   className={`bottom-bar-build-btn${actionMode === "city" ? " btn-primary" : ""}${
@@ -675,7 +724,7 @@ export function GameDockBottomBar({
               </BuildCostTooltip>
               <BuildCostTooltip
                 cost={COST_DEV}
-                hand={myRes}
+                hand={buildCostHand}
                 label="Development card"
                 hint={devHint}
               >
@@ -695,7 +744,7 @@ export function GameDockBottomBar({
               </BuildCostTooltip>
             </div>
           ) : null}
-          {showBottomActionsRow ? (
+          {showBottomActionsRow && !discardPhase ? (
             <div className="bottom-bar-end-group">
               {showRollTimerPill ? (
                 <div

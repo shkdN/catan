@@ -14,6 +14,7 @@ export type LogEntry = {
   tone?: 'info' | 'you-gain' | 'you-lose' | 'error'
   /** Also show as a short-lived banner on the board (game log still receives the line). */
   mapToast?: true
+  mapToastStickyUntilDiscardDone?: true
 }
 
 const RES_LABEL: Record<Resource, string> = {
@@ -92,13 +93,19 @@ export function deriveGameLogEvents(
 ): LogEntry[] {
   const out: LogEntry[] = []
   const stamp = next.version
-  const push = (parts: LogPart[], tone?: LogEntry['tone'], mapToast?: boolean) => {
+  const push = (
+    parts: LogPart[],
+    tone?: LogEntry['tone'],
+    mapToast?: boolean,
+    mapToastStickyUntilDiscardDone?: boolean,
+  ) => {
     out.push({
       id: `v${stamp}-${out.length}`,
       at: Date.now(),
       parts,
       tone,
       ...(mapToast ? { mapToast: true as const } : {}),
+      ...(mapToastStickyUntilDiscardDone ? { mapToastStickyUntilDiscardDone: true as const } : {}),
     })
   }
 
@@ -199,6 +206,7 @@ export function deriveGameLogEvents(
               },
             ],
             'info',
+            true,
             true,
           )
         }
