@@ -1,4 +1,4 @@
-import type { GameCommand, Resource } from "@catan/shared";
+import type { DevCardKind, GameCommand, Resource } from "@catan/shared";
 import { RESOURCES } from "@catan/shared";
 import { canMaritime } from "./board-gen.js";
 import type { ApplyResult, GameState } from "./game-types.js";
@@ -21,6 +21,10 @@ import { computeLargestArmyHolder, computeLongestRoadHolder } from "./scoring.js
 
 function cloneState(s: GameState): GameState {
   return structuredClone(s);
+}
+
+function bumpDevPlayed(s: GameState, p: number, kind: DevCardKind): void {
+  s.devPlayedByKind[p]![kind]++;
 }
 
 function rnd(s: GameState): number {
@@ -209,6 +213,7 @@ export function applyCommand(
     if (card.boughtOnTurn === s.turnNumber) return { ok: false, error: "Cannot play bought card" };
     s.devHands[playerIndex].splice(cmd.handIndex, 1);
     s.devDiscard.push("knight");
+    bumpDevPlayed(s, playerIndex, "knight");
     s.playedKnights[playerIndex]++;
     s.devPlayedThisTurn = true;
     recomputeAwards(s);
@@ -228,6 +233,7 @@ export function applyCommand(
     const d2 = 1 + Math.floor(rnd(s) * 6);
     s.dice = [d1, d2];
     const sum = d1 + d2;
+    s.diceSumCounts[sum]++;
     if (sum === 7) {
       s.discardRequired.clear();
       for (let p = 0; p < s.playerCount; p++) {
@@ -429,6 +435,7 @@ export function applyCommand(
     if (card.boughtOnTurn === s.turnNumber) return { ok: false, error: "Cannot play bought card" };
     s.devHands[playerIndex].splice(cmd.handIndex, 1);
     s.devDiscard.push("knight");
+    bumpDevPlayed(s, playerIndex, "knight");
     s.playedKnights[playerIndex]++;
     s.devPlayedThisTurn = true;
     recomputeAwards(s);
@@ -447,6 +454,7 @@ export function applyCommand(
     if (card.boughtOnTurn === s.turnNumber) return { ok: false, error: "Cannot play bought card" };
     s.devHands[playerIndex].splice(cmd.handIndex, 1);
     s.devDiscard.push("monopoly");
+    bumpDevPlayed(s, playerIndex, "monopoly");
     s.devPlayedThisTurn = true;
     const r = cmd.resource;
     for (let p = 0; p < s.playerCount; p++) {
@@ -473,6 +481,7 @@ export function applyCommand(
     } else if (s.bank[a] < 1 || s.bank[b] < 1) return { ok: false, error: "Bank empty" };
     s.devHands[playerIndex].splice(cmd.handIndex, 1);
     s.devDiscard.push("year_of_plenty");
+    bumpDevPlayed(s, playerIndex, "year_of_plenty");
     s.devPlayedThisTurn = true;
     if (a === b) {
       s.bank[a] -= 2;
@@ -497,6 +506,7 @@ export function applyCommand(
     if (card.boughtOnTurn === s.turnNumber) return { ok: false, error: "Cannot play bought card" };
     s.devHands[playerIndex].splice(cmd.handIndex, 1);
     s.devDiscard.push("road_building");
+    bumpDevPlayed(s, playerIndex, "road_building");
     s.devPlayedThisTurn = true;
     s.roadBuildingRemaining = 2;
     s.phase = "ROAD_BUILDING";

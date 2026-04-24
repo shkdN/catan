@@ -12,7 +12,15 @@ export type { BoardGraph, HarborKind } from "./board-graph.js";
 export { canMaritime, generateBoard, harborRatesForVertex, hexVisitOrder, playerHarborPrivileges } from "./board-gen.js";
 export type { GeneratedBoard } from "./board-gen.js";
 export { createGameState } from "./create-game.js";
-export type { ApplyResult, DevHandCard, GamePhase, GameState, Result, TradeOffer } from "./game-types.js";
+export type {
+  ApplyResult,
+  DevHandCard,
+  DevPlayedByKind,
+  GamePhase,
+  GameState,
+  Result,
+  TradeOffer,
+} from "./game-types.js";
 export type { GameCommand } from "@catan/shared";
 export {
   canPay,

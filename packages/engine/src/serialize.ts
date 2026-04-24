@@ -1,4 +1,8 @@
-import type { GameState } from "./game-types.js";
+import type { DevPlayedByKind, GameState } from "./game-types.js";
+
+function emptyDevPlayedRow(): DevPlayedByKind {
+  return { knight: 0, vp: 0, monopoly: 0, year_of_plenty: 0, road_building: 0 };
+}
 
 export type SerializedGameState = Omit<
   GameState,
@@ -27,9 +31,20 @@ export function gameStateToJson(s: GameState): SerializedGameState {
 }
 
 export function gameStateFromJson(raw: SerializedGameState): GameState {
+  const n = raw.playerCount;
+  const diceSumCounts =
+    raw.diceSumCounts && raw.diceSumCounts.length === 13
+      ? [...raw.diceSumCounts]
+      : Array.from({ length: 13 }, () => 0);
+  const devPlayedByKind =
+    raw.devPlayedByKind && raw.devPlayedByKind.length === n
+      ? raw.devPlayedByKind.map((row) => ({ ...emptyDevPlayedRow(), ...row }))
+      : Array.from({ length: n }, () => emptyDevPlayedRow());
   return {
     ...raw,
     firstPlayer: raw.firstPlayer ?? 0,
+    diceSumCounts,
+    devPlayedByKind,
     settlements: new Map(raw.settlements),
     cities: new Map(raw.cities),
     roads: new Map(raw.roads),
