@@ -23,6 +23,7 @@ export type {
 } from "./game-types.js";
 export type { GameCommand } from "@catan/shared";
 export {
+  adjacentVertices,
   canPay,
   COST_CITY,
   COST_DEV,

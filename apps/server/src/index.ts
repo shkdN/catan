@@ -1206,11 +1206,18 @@ io.on("connection", (socket) => {
 
       const result = applyCommand(room.game, playerIndex, raw.command);
       if (!result.ok) {
-        socket.emit("msg", {
-          type: "ERROR",
-          code: "ILLEGAL_MOVE",
-          message: result.error,
-        } satisfies WireServerMessage);
+        const cmd = raw.command;
+        const staleTradeResponse =
+          result.error === "No trade" &&
+          (cmd.type === "ACCEPT_TRADE" || cmd.type === "REJECT_TRADE");
+        if (!staleTradeResponse) {
+          socket.emit("msg", {
+            type: "ERROR",
+            code: "ILLEGAL_MOVE",
+            message: result.error,
+          } satisfies WireServerMessage);
+        }
+        drainBotTurns(room, io, emitRoomState);
         return;
       }
       room.game = result.value.state;

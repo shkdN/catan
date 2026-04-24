@@ -5,47 +5,47 @@ import type { Server } from "socket.io";
 import { chooseBotCommand } from "./bot-policy.js";
 import { chooseBotTradeResponse, needsTradeResponse } from "./bot-trade.js";
 
-export const BOT_INITIAL_DELAY_MS = 700;
-export const BOT_STEP_DELAY_MS = 900;
-export const BOT_TRADE_WAIT_MS = 5000;
+export const BOT_INITIAL_DELAY_MS = 1550;
+export const BOT_STEP_DELAY_MS = 1200;
+export const BOT_TRADE_WAIT_MS = 6500;
 
 export function botPostCommandDelayMs(cmd: GameCommand): number {
   switch (cmd.type) {
     case "ROLL_DICE":
-      return 2200;
+      return 2900;
     case "BUILD_SETTLEMENT":
     case "BUILD_CITY":
     case "BUILD_ROAD":
     case "PLACE_SETUP_SETTLEMENT":
     case "PLACE_SETUP_ROAD":
-      return 1300;
+      return 1750;
     case "BUY_DEV_CARD":
-      return 1100;
+      return 1450;
     case "MOVE_ROBBER":
     case "CHOOSE_STEAL_TARGET":
-      return 1100;
+      return 1450;
     case "PLAY_KNIGHT":
     case "PLAY_DEV_BEFORE_ROLL":
     case "PLAY_MONOPOLY":
     case "PLAY_YEAR_OF_PLENTY":
     case "PLAY_ROAD_BUILDING":
-      return 1400;
+      return 1850;
     case "MARITIME_TRADE":
-      return 900;
+      return 1200;
     case "OFFER_TRADE":
     case "OFFER_BROADCAST_TRADE":
-      return 700;
+      return 950;
     case "ACCEPT_TRADE":
     case "REJECT_TRADE":
-      return 500;
+      return 700;
     case "COMPLETE_TRADE_WITH":
-      return 1200;
+      return 1600;
     case "CANCEL_TRADE":
-      return 500;
+      return 700;
     case "END_TURN":
-      return 1000;
+      return 1350;
     case "DISCARD":
-      return 900;
+      return 1200;
     default:
       return BOT_STEP_DELAY_MS;
   }

@@ -1,6 +1,6 @@
 import type { Terrain } from "@catan/shared";
 import type { GameState } from "./game-types.js";
-import { playersAdjacentToHex } from "./rules-helpers.js";
+import { playersAdjacentToHex, totalCards } from "./rules-helpers.js";
 
 function gameRnd(s: GameState): number {
   let a = (s.rngState + 0x6d2b79f5) >>> 0;
@@ -21,6 +21,25 @@ function numberHitWeight(n: number | null, terrain: Terrain): number {
 }
 
 type HexStats = { distinctOpponents: number; settlements: number; cities: number };
+
+function thiefProductionWeightOnHex(
+  s: GameState,
+  hex: number,
+  thief: number,
+  nw: number,
+): number {
+  let settlements = 0;
+  let cities = 0;
+  for (const v of s.graph.hexVertices[hex] ?? []) {
+    const cp = s.cities.get(v);
+    const sp = s.settlements.get(v);
+    const p = cp !== undefined ? cp : sp;
+    if (p !== thief) continue;
+    if (cp !== undefined) cities++;
+    else settlements++;
+  }
+  return (settlements + cities * 4) * nw * nw;
+}
 
 function hexOpponentStats(s: GameState, hex: number, thief: number): HexStats | null {
   const players = new Set<number>();
@@ -63,17 +82,21 @@ export function pickAutoRobberHex(s: GameState, thief: number): number | null {
     const terr = s.terrain[h]!;
     const nw = numberHitWeight(s.number[h] ?? null, terr);
     const stats = hexOpponentStats(s, h, thief);
+    const selfW = thiefProductionWeightOnHex(s, h, thief, nw);
     if (stats) {
-      const w =
+      const baseW =
         (1 + stats.distinctOpponents) *
         (1 + stats.settlements + stats.cities * 4) *
         nw *
         nw;
+      const w = baseW / (1 + selfW * 0.42);
       if (terr !== "desert") withOppNonDesert.push({ hex: h, weight: w });
       else withOppDesert.push({ hex: h, weight: w });
     } else {
-      if (terr !== "desert") anyNonDesert.push({ hex: h, weight: nw });
-      anyHex.push({ hex: h, weight: Math.max(1, nw) });
+      let w = nw;
+      if (selfW > 0) w = nw / (1 + selfW * 0.55);
+      if (terr !== "desert") anyNonDesert.push({ hex: h, weight: w });
+      anyHex.push({ hex: h, weight: Math.max(0.08, selfW > 0 ? w : Math.max(1, nw)) });
     }
   }
 
@@ -89,6 +112,16 @@ export function pickAutoStealVictim(s: GameState, thief: number): number | null 
   const hex = s.robberMovedTo ?? s.robberHex;
   const victims = playersAdjacentToHex(s.graph, hex, s.settlements, s.cities, thief);
   if (victims.length === 0) return null;
-  const i = Math.floor(gameRnd(s) * victims.length);
-  return victims[i]!;
+  if (victims.length === 1) return victims[0]!;
+  const weights = victims.map((v) => {
+    const c = totalCards(s.resources[v]!);
+    return 1 + c * c;
+  });
+  const total = weights.reduce((a, c) => a + c, 0);
+  let r = gameRnd(s) * total;
+  for (let i = 0; i < victims.length; i++) {
+    r -= weights[i]!;
+    if (r <= 0) return victims[i]!;
+  }
+  return victims[victims.length - 1]!;
 }
