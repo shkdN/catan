@@ -905,6 +905,81 @@ io.on("connection", (socket) => {
       return;
     }
 
+    if (raw.type === "SET_BOT_LOBBY") {
+      const sp = socketPlayer.get(socket.id);
+      if (!sp) {
+        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        return;
+      }
+      const room = rooms.get(sp.roomCode);
+      if (!room) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "That room no longer exists.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      if (sp.secret !== room.hostSecret) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        return;
+      }
+      if (room.game) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        return;
+      }
+      const idx = raw.botPlayerIndex;
+      if (typeof idx !== "number" || idx !== Math.floor(idx) || idx < 0 || idx >= room.players.length) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ILLEGAL_MOVE",
+          message: "Invalid player.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      const target = room.players[idx]!;
+      if (!target.isBot) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ILLEGAL_MOVE",
+          message: "That seat is not a bot.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      const trimmedName = typeof raw.name === "string" ? raw.name.trim().slice(0, 48) : "";
+      if (!trimmedName) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ILLEGAL_MOVE",
+          message: "Name cannot be empty.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      const c = raw.colorIndex;
+      if (typeof c !== "number" || c !== Math.floor(c) || !PLAYER_COLOR_SLOTS.includes(c as PlayerColorIndex)) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ILLEGAL_MOVE",
+          message: "Invalid color.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      const taken = room.players.some((p, i) => i !== idx && p.colorIndex === c);
+      if (taken) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ILLEGAL_MOVE",
+          message: "That color is taken.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      target.name = trimmedName;
+      target.colorIndex = c as PlayerColorIndex;
+      room.version += 1;
+      broadcastRoom(room, io);
+      return;
+    }
+
     if (raw.type === "ADD_BOT") {
       const sp = socketPlayer.get(socket.id);
       if (!sp) {

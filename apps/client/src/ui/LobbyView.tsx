@@ -1,103 +1,9 @@
 import { useCallback, useEffect, useId, useMemo, useState, type ChangeEvent } from "react";
-import { PLAYER_COLOR_SLOT_COUNT, type PlayerColorIndex, type PublicRoomSummary } from "@catan/shared";
-import { PLAYER_ACCENT, PLAYER_COLOR_LABELS } from "../playerColorTheme";
-import { ColorPickerDialog } from "./ColorPickerDialog";
-import { slotsTakenByOtherPlayers } from "./colorPickerLogic";
+import { type PlayerColorIndex, type PublicRoomSummary } from "@catan/shared";
 import { ToggleSwitch } from "./ToggleSwitch";
 import { generateRandomName } from "../randomName";
 import { Select } from "./Select";
-
-function LobbyPlayerRoster({
-  lobbyPlayerNames,
-  lobbyPlayerColorIndices,
-  lobbyPlayerIsBot,
-  viewerPlayerIndex,
-  isHost,
-  onKickPlayer,
-  onSetPlayerColor,
-}: {
-  lobbyPlayerNames: string[];
-  lobbyPlayerColorIndices: PlayerColorIndex[];
-  lobbyPlayerIsBot: boolean[];
-  viewerPlayerIndex: number | null;
-  isHost?: boolean;
-  onKickPlayer?: (playerIndex: number) => void;
-  onSetPlayerColor?: (colorIndex: PlayerColorIndex) => void;
-}) {
-  const [colorPickerOpen, setColorPickerOpen] = useState(false);
-
-  const slotsOtherThanViewer = useMemo(() => {
-    if (viewerPlayerIndex == null) return new Set() as Set<PlayerColorIndex>;
-    return slotsTakenByOtherPlayers(lobbyPlayerColorIndices, viewerPlayerIndex);
-  }, [lobbyPlayerColorIndices, viewerPlayerIndex]);
-
-  const viewerCurrentColor: PlayerColorIndex = useMemo(() => {
-    if (viewerPlayerIndex == null) return 0;
-    return (
-      lobbyPlayerColorIndices[viewerPlayerIndex] ??
-      ((viewerPlayerIndex % PLAYER_COLOR_SLOT_COUNT) as PlayerColorIndex)
-    );
-  }, [lobbyPlayerColorIndices, viewerPlayerIndex]);
-
-  if (lobbyPlayerNames.length === 0) return null;
-  return (
-    <div className="lobby-players-block">
-      <p className="lobby-roster-title">In this room</p>
-      {viewerPlayerIndex != null && onSetPlayerColor ? (
-        <ColorPickerDialog
-          open={colorPickerOpen}
-          onClose={() => setColorPickerOpen(false)}
-          currentColor={viewerCurrentColor}
-          slotsTakenByOthers={slotsOtherThanViewer}
-          onPick={onSetPlayerColor}
-        />
-      ) : null}
-      <ul className="lobby-roster">
-        {lobbyPlayerNames.map((playerName, i) => {
-          const myColor =
-            lobbyPlayerColorIndices[i] ?? ((i % PLAYER_COLOR_SLOT_COUNT) as PlayerColorIndex);
-          return (
-            <li key={`${i}-${playerName}`} className="lobby-roster-item">
-              <span className="lobby-player-name">{playerName}</span>
-              {i === 0 ? <span className="lobby-player-badge">Host</span> : null}
-              {lobbyPlayerIsBot[i] ? <span className="lobby-player-badge">Bot</span> : null}
-              {viewerPlayerIndex === i ? (
-                <span className="lobby-player-badge lobby-player-badge--you">You</span>
-              ) : null}
-              <div className="lobby-color-row">
-                <span
-                  className="lobby-color-preview"
-                  style={{ backgroundColor: PLAYER_ACCENT[myColor] }}
-                  title={PLAYER_COLOR_LABELS[myColor]}
-                />
-                {viewerPlayerIndex === i && onSetPlayerColor ? (
-                  <button
-                    type="button"
-                    className="btn-ghost btn-compact lobby-choose-color-btn"
-                    onClick={() => setColorPickerOpen(true)}
-                  >
-                    Choose color
-                  </button>
-                ) : null}
-              </div>
-              {isHost && i !== 0 ? (
-                <button
-                  type="button"
-                  className="btn-ghost btn-compact lobby-kick-btn"
-                  onClick={() => onKickPlayer?.(i)}
-                  aria-label={`Remove ${playerName} from room`}
-                  title="Remove player"
-                >
-                  Remove
-                </button>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
+import { LobbyPlayerRoster } from "./LobbyPlayerRoster";
 
 function RoomCodeHeading({ roomCode, onLeave }: { roomCode: string; onLeave?: () => void }) {
   const inviteUrl = useMemo(() => `${window.location.origin}/room/${roomCode}`, [roomCode]);
@@ -379,6 +285,7 @@ type Props = {
   lobbyPlayerColorIndices: PlayerColorIndex[];
   lobbyPlayerIsBot: boolean[];
   onSetPlayerColor: (colorIndex: PlayerColorIndex) => void;
+  onSetBotLobby?: (playerIndex: number, name: string, colorIndex: PlayerColorIndex) => void;
   viewerPlayerIndex: number | null;
   onAddBot?: () => void;
 };
@@ -407,11 +314,14 @@ function InRoomLobbyCard({
   lobbyPlayerColorIndices,
   lobbyPlayerIsBot,
   onSetPlayerColor,
+  onSetBotLobby,
   viewerPlayerIndex,
   onAddBot,
+  version,
 }: Pick<
   Props,
   | "roomCode"
+  | "version"
   | "isHost"
   | "roomPublic"
   | "onSetRoomPublic"
@@ -434,6 +344,7 @@ function InRoomLobbyCard({
   | "lobbyPlayerColorIndices"
   | "lobbyPlayerIsBot"
   | "onSetPlayerColor"
+  | "onSetBotLobby"
   | "viewerPlayerIndex"
   | "onAddBot"
 >) {
@@ -446,6 +357,7 @@ function InRoomLobbyCard({
           Share the code or link with your group. Everyone appears below as they join.
         </p>
         <LobbyPlayerRoster
+          roomVersion={version}
           lobbyPlayerNames={lobbyPlayerNames}
           lobbyPlayerColorIndices={lobbyPlayerColorIndices}
           lobbyPlayerIsBot={lobbyPlayerIsBot}
@@ -453,6 +365,7 @@ function InRoomLobbyCard({
           isHost={isHost}
           onKickPlayer={onKickPlayer}
           onSetPlayerColor={onSetPlayerColor}
+          onSetBotLobby={onSetBotLobby}
         />
         {isHost && onAddBot && lobbyPlayerNames.length < startCount ? (
           <div className="lobby-add-bot-row">
@@ -506,6 +419,7 @@ function LobbyHomePanel({
   joinCode,
   setJoinCode,
   roomCode,
+  version,
   isHost,
   roomPublic,
   createAsPublic,
@@ -534,6 +448,7 @@ function LobbyHomePanel({
   lobbyPlayerColorIndices,
   lobbyPlayerIsBot,
   onSetPlayerColor,
+  onSetBotLobby,
   viewerPlayerIndex,
   onAddBot,
 }: Omit<Props, "roomCardOnly">) {
@@ -602,6 +517,7 @@ function LobbyHomePanel({
             Share the code or link with your group. Everyone appears below as they join.
           </p>
           <LobbyPlayerRoster
+            roomVersion={version}
             lobbyPlayerNames={lobbyPlayerNames}
             lobbyPlayerColorIndices={lobbyPlayerColorIndices}
             lobbyPlayerIsBot={lobbyPlayerIsBot}
@@ -609,6 +525,7 @@ function LobbyHomePanel({
             isHost={isHost}
             onKickPlayer={onKickPlayer}
             onSetPlayerColor={onSetPlayerColor}
+            onSetBotLobby={onSetBotLobby}
           />
           {isHost && onAddBot && lobbyPlayerNames.length < startCount ? (
             <div className="lobby-add-bot-row">
@@ -722,8 +639,10 @@ export function LobbyView({ roomCardOnly = false, ...rest }: Props) {
         lobbyPlayerColorIndices={rest.lobbyPlayerColorIndices}
         lobbyPlayerIsBot={rest.lobbyPlayerIsBot}
         onSetPlayerColor={rest.onSetPlayerColor}
+        onSetBotLobby={rest.onSetBotLobby}
         viewerPlayerIndex={rest.viewerPlayerIndex}
         onAddBot={rest.onAddBot}
+        version={rest.version}
       />
     );
   }

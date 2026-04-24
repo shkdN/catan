@@ -387,6 +387,21 @@ export default function PlayApp() {
     socket.emit("msg", { type: "ADD_BOT" });
   }, [socket]);
 
+  const emitSetBotLobby = useCallback(
+    (botPlayerIndex: number, name: string, colorIndex: PlayerColorIndex) => {
+      if (!socket) return;
+      const n = name.trim().slice(0, 48);
+      if (!n) return;
+      socket.emit("msg", {
+        type: "SET_BOT_LOBBY",
+        botPlayerIndex,
+        name: n,
+        colorIndex,
+      });
+    },
+    [socket],
+  );
+
   const sendChat = useCallback(
     (text: string) => {
       if (!socket) return;
@@ -1215,6 +1230,7 @@ export default function PlayApp() {
                 lobbyPlayerColorIndices={playerColorIndices}
                 lobbyPlayerIsBot={lobbyPlayerIsBotPadded}
                 onSetPlayerColor={emitSetPlayerColor}
+                onSetBotLobby={isHost ? emitSetBotLobby : undefined}
                 viewerPlayerIndex={playerIndex}
                 onAddBot={isHost ? emitAddBot : undefined}
               />
@@ -1267,6 +1283,7 @@ export default function PlayApp() {
                 lobbyPlayerColorIndices={playerColorIndices}
                 lobbyPlayerIsBot={lobbyPlayerIsBotPadded}
                 onSetPlayerColor={emitSetPlayerColor}
+                onSetBotLobby={isHost ? emitSetBotLobby : undefined}
                 viewerPlayerIndex={playerIndex}
                 onAddBot={isHost ? emitAddBot : undefined}
               />

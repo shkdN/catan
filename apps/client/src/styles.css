@@ -5444,6 +5444,19 @@ code {
   font-weight: 600;
 }
 
+.lobby-bot-name-input {
+  flex: 1 1 7rem;
+  min-width: 0;
+  max-width: 14rem;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.2rem 0.35rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--panel-border);
+  background: var(--panel);
+  color: inherit;
+}
+
 .lobby-player-badge {
   font-size: 0.72rem;
   font-weight: 700;
