@@ -119,10 +119,14 @@ export function deriveGameLogEvents(
     if (p === viewerIndex) {
       push([{ kind: 'text', text: 'Your turn — roll the dice.' }], 'info', true)
     } else {
-      push([
-        { kind: 'text', text: name(names, p) },
-        { kind: 'text', text: "'s turn." },
-      ])
+      push(
+        [
+          { kind: 'text', text: name(names, p) },
+          { kind: 'text', text: "'s turn." },
+        ],
+        undefined,
+        true,
+      )
     }
   }
 
@@ -139,7 +143,7 @@ export function deriveGameLogEvents(
         },
       ],
       undefined,
-      !isSetup,
+      true,
     )
     if (
       prev.phase === 'SETUP_R2_SETTLEMENT' &&
@@ -174,10 +178,14 @@ export function deriveGameLogEvents(
   }
   const nr = findNewRoad(prev, next)
   if (nr && !ns && prev.phase.startsWith('SETUP')) {
-    push([
-      { kind: 'text', text: name(names, nr.p) },
-      { kind: 'text', text: ' placed a road.' },
-    ])
+    push(
+      [
+        { kind: 'text', text: name(names, nr.p) },
+        { kind: 'text', text: ' placed a road.' },
+      ],
+      undefined,
+      true,
+    )
   }
 
   /* --- Dice --- */
@@ -191,12 +199,16 @@ export function deriveGameLogEvents(
     ])
     if (sum === 7) {
       if (next.discardRequired.size > 0) {
-        push([
-          {
-            kind: 'text',
-            text: 'A 7 was rolled — players holding more than 7 cards must discard half (rounded down).',
-          },
-        ])
+        push(
+          [
+            {
+              kind: 'text',
+              text: 'A 7 was rolled — players holding more than 7 cards must discard half (rounded down).',
+            },
+          ],
+          undefined,
+          next.discardRequired.has(viewerIndex) ? true : undefined,
+        )
         if (!next.discardRequired.has(viewerIndex)) {
           push(
             [
@@ -211,7 +223,11 @@ export function deriveGameLogEvents(
           )
         }
       } else {
-        push([{ kind: 'text', text: 'A 7 was rolled — the robber will move.' }])
+        push(
+          [{ kind: 'text', text: 'A 7 was rolled — the robber will move.' }],
+          undefined,
+          true,
+        )
       }
     } else {
       const viewerDelta = resDelta(
@@ -341,10 +357,14 @@ export function deriveGameLogEvents(
 
   /* --- Robber hex moved --- */
   if (prev.robberHex !== next.robberHex) {
-    push([
-      { kind: 'text', text: name(names, next.activePlayer) },
-      { kind: 'text', text: ' moved the robber.' },
-    ])
+    push(
+      [
+        { kind: 'text', text: name(names, next.activePlayer) },
+        { kind: 'text', text: ' moved the robber.' },
+      ],
+      undefined,
+      true,
+    )
   }
 
   /* --- Discard --- */
@@ -369,13 +389,17 @@ export function deriveGameLogEvents(
           push(parts, 'you-lose')
         } else {
           const n = lost.reduce((s, r) => s - (d[r] ?? 0), 0)
-          push([
-            { kind: 'text', text: name(names, p) },
-            {
-              kind: 'text',
-              text: ` discarded ${n} card${n === 1 ? '' : 's'}.`,
-            },
-          ])
+          push(
+            [
+              { kind: 'text', text: name(names, p) },
+              {
+                kind: 'text',
+                text: ` discarded ${n} card${n === 1 ? '' : 's'}.`,
+              },
+            ],
+            undefined,
+            true,
+          )
         }
       }
     }
@@ -532,17 +556,25 @@ export function deriveGameLogEvents(
       RESOURCES.some((r) => (gaveFrom[r] ?? 0) > 0 || (gavePartner[r] ?? 0) > 0) &&
       RESOURCES.some((r) => (gaveFrom[r] ?? 0) < 0 || (gavePartner[r] ?? 0) < 0)
     if (traded) {
-      push([
-        {
-          kind: 'text',
-          text:
-            partner === null
-              ? `${name(names, from)} completed a trade.`
-              : `${name(names, from)} and ${name(names, partner)} completed a trade.`,
-        },
-      ])
+      push(
+        [
+          {
+            kind: 'text',
+            text:
+              partner === null
+                ? `${name(names, from)} completed a trade.`
+                : `${name(names, from)} and ${name(names, partner)} completed a trade.`,
+          },
+        ],
+        undefined,
+        true,
+      )
     } else {
-      push([{ kind: 'text', text: 'A trade offer was withdrawn or rejected.' }])
+      push(
+        [{ kind: 'text', text: 'A trade offer was withdrawn or rejected.' }],
+        undefined,
+        true,
+      )
     }
   }
 
@@ -551,33 +583,52 @@ export function deriveGameLogEvents(
     const { from, kind } = next.tradeOffer
     const to = kind === 'direct' ? next.tradeOffer.to : undefined
     if (kind === 'broadcast') {
-      push([
-        {
-          kind: 'text',
-          text: from === viewerIndex ? 'You broadcast a trade offer.' : `${name(names, from)} broadcast a trade offer.`,
-        },
-      ])
+      push(
+        [
+          {
+            kind: 'text',
+            text:
+              from === viewerIndex
+                ? 'You broadcast a trade offer.'
+                : `${name(names, from)} broadcast a trade offer.`,
+          },
+        ],
+        undefined,
+        true,
+      )
     } else if (to === viewerIndex) {
-      push([
-        {
-          kind: 'text',
-          text: `${name(names, from)} offered you a trade.`,
-        },
-      ])
+      push(
+        [
+          {
+            kind: 'text',
+            text: `${name(names, from)} offered you a trade.`,
+          },
+        ],
+        undefined,
+        true,
+      )
     } else if (from === viewerIndex) {
-      push([
-        {
-          kind: 'text',
-          text: `You offered a trade to ${name(names, to as number)}.`,
-        },
-      ])
+      push(
+        [
+          {
+            kind: 'text',
+            text: `You offered a trade to ${name(names, to as number)}.`,
+          },
+        ],
+        undefined,
+        true,
+      )
     } else {
-      push([
-        {
-          kind: 'text',
-          text: `${name(names, from)} offered a trade to ${name(names, to as number)}.`,
-        },
-      ])
+      push(
+        [
+          {
+            kind: 'text',
+            text: `${name(names, from)} offered a trade to ${name(names, to as number)}.`,
+          },
+        ],
+        undefined,
+        true,
+      )
     }
   }
 

@@ -10,6 +10,7 @@ import { Select } from "./Select";
 function LobbyPlayerRoster({
   lobbyPlayerNames,
   lobbyPlayerColorIndices,
+  lobbyPlayerIsBot,
   viewerPlayerIndex,
   isHost,
   onKickPlayer,
@@ -17,6 +18,7 @@ function LobbyPlayerRoster({
 }: {
   lobbyPlayerNames: string[];
   lobbyPlayerColorIndices: PlayerColorIndex[];
+  lobbyPlayerIsBot: boolean[];
   viewerPlayerIndex: number | null;
   isHost?: boolean;
   onKickPlayer?: (playerIndex: number) => void;
@@ -58,6 +60,7 @@ function LobbyPlayerRoster({
             <li key={`${i}-${playerName}`} className="lobby-roster-item">
               <span className="lobby-player-name">{playerName}</span>
               {i === 0 ? <span className="lobby-player-badge">Host</span> : null}
+              {lobbyPlayerIsBot[i] ? <span className="lobby-player-badge">Bot</span> : null}
               {viewerPlayerIndex === i ? (
                 <span className="lobby-player-badge lobby-player-badge--you">You</span>
               ) : null}
@@ -374,8 +377,10 @@ type Props = {
   roomCardOnly?: boolean;
   lobbyPlayerNames: string[];
   lobbyPlayerColorIndices: PlayerColorIndex[];
+  lobbyPlayerIsBot: boolean[];
   onSetPlayerColor: (colorIndex: PlayerColorIndex) => void;
   viewerPlayerIndex: number | null;
+  onAddBot?: () => void;
 };
 
 function InRoomLobbyCard({
@@ -400,8 +405,10 @@ function InRoomLobbyCard({
   onRoomDiscardPhaseSecondsPerTurn,
   lobbyPlayerNames,
   lobbyPlayerColorIndices,
+  lobbyPlayerIsBot,
   onSetPlayerColor,
   viewerPlayerIndex,
+  onAddBot,
 }: Pick<
   Props,
   | "roomCode"
@@ -425,8 +432,10 @@ function InRoomLobbyCard({
   | "onStartGame"
   | "lobbyPlayerNames"
   | "lobbyPlayerColorIndices"
+  | "lobbyPlayerIsBot"
   | "onSetPlayerColor"
   | "viewerPlayerIndex"
+  | "onAddBot"
 >) {
   const ids = useId();
   return (
@@ -439,11 +448,19 @@ function InRoomLobbyCard({
         <LobbyPlayerRoster
           lobbyPlayerNames={lobbyPlayerNames}
           lobbyPlayerColorIndices={lobbyPlayerColorIndices}
+          lobbyPlayerIsBot={lobbyPlayerIsBot}
           viewerPlayerIndex={viewerPlayerIndex}
           isHost={isHost}
           onKickPlayer={onKickPlayer}
           onSetPlayerColor={onSetPlayerColor}
         />
+        {isHost && onAddBot && lobbyPlayerNames.length < startCount ? (
+          <div className="lobby-add-bot-row">
+            <button type="button" className="btn-ghost btn-compact" onClick={onAddBot}>
+              Add bot
+            </button>
+          </div>
+        ) : null}
         {!isHost && (
           <p className="lobby-wait-note">
             You are in the room. Sit tight until the host starts the match.
@@ -515,8 +532,10 @@ function LobbyHomePanel({
   onJoinRoomByCode,
   lobbyPlayerNames,
   lobbyPlayerColorIndices,
+  lobbyPlayerIsBot,
   onSetPlayerColor,
   viewerPlayerIndex,
+  onAddBot,
 }: Omit<Props, "roomCardOnly">) {
   const homeIds = useId();
 
@@ -585,11 +604,19 @@ function LobbyHomePanel({
           <LobbyPlayerRoster
             lobbyPlayerNames={lobbyPlayerNames}
             lobbyPlayerColorIndices={lobbyPlayerColorIndices}
+            lobbyPlayerIsBot={lobbyPlayerIsBot}
             viewerPlayerIndex={viewerPlayerIndex}
             isHost={isHost}
             onKickPlayer={onKickPlayer}
             onSetPlayerColor={onSetPlayerColor}
           />
+          {isHost && onAddBot && lobbyPlayerNames.length < startCount ? (
+            <div className="lobby-add-bot-row">
+              <button type="button" className="btn-ghost btn-compact" onClick={onAddBot}>
+                Add bot
+              </button>
+            </div>
+          ) : null}
           {!isHost && (
             <p className="lobby-wait-note">
               You are in the room. Sit tight until the host starts the match.
@@ -693,8 +720,10 @@ export function LobbyView({ roomCardOnly = false, ...rest }: Props) {
         onStartGame={rest.onStartGame}
         lobbyPlayerNames={rest.lobbyPlayerNames}
         lobbyPlayerColorIndices={rest.lobbyPlayerColorIndices}
+        lobbyPlayerIsBot={rest.lobbyPlayerIsBot}
         onSetPlayerColor={rest.onSetPlayerColor}
         viewerPlayerIndex={rest.viewerPlayerIndex}
+        onAddBot={rest.onAddBot}
       />
     );
   }

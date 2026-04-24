@@ -95,6 +95,7 @@ export default function PlayApp() {
   const [playerSecret, setPlayerSecret] = useState("");
   const [playerIndex, setPlayerIndex] = useState<number | null>(null);
   const [playerNames, setPlayerNames] = useState<string[]>([]);
+  const [playerIsBot, setPlayerIsBot] = useState<boolean[]>([]);
   const [playerColorIndices, setPlayerColorIndices] = useState<PlayerColorIndex[]>([]);
   const [name, setName] = useState(() => readStoredPlayerName() ?? generateRandomName());
   const [joinCode, setJoinCode] = useState("");
@@ -306,6 +307,7 @@ export default function PlayApp() {
     setPlayerSecret("");
     setPlayerIndex(null);
     setPlayerNames([]);
+    setPlayerIsBot([]);
     setPlayerColorIndices([]);
     setJoinCode("");
     setGame(null);
@@ -381,6 +383,11 @@ export default function PlayApp() {
     },
     [socket],
   );
+
+  const emitAddBot = useCallback(() => {
+    if (!socket) return;
+    socket.emit("msg", { type: "ADD_BOT" });
+  }, [socket]);
 
   const sendChat = useCallback(
     (text: string) => {
@@ -649,6 +656,11 @@ export default function PlayApp() {
       if (m.type === "STATE") {
         setVersion(m.version);
         if (Array.isArray(m.playerNames)) setPlayerNames(m.playerNames);
+        if (Array.isArray(m.playerIsBot) && Array.isArray(m.playerNames) && m.playerIsBot.length === m.playerNames.length) {
+          setPlayerIsBot(m.playerIsBot);
+        } else if (Array.isArray(m.playerNames)) {
+          setPlayerIsBot(m.playerNames.map(() => false));
+        }
         if (Array.isArray(m.playerColorIndices)) {
           setPlayerColorIndices(m.playerColorIndices as PlayerColorIndex[]);
         }
@@ -832,6 +844,11 @@ export default function PlayApp() {
     if (!game) return [];
     return Array.from({ length: game.playerCount }, (_, i) => playerNames[i] ?? `Player ${i}`);
   }, [game, playerNames]);
+
+  const lobbyPlayerIsBotPadded = useMemo(
+    () => playerNames.map((_, i) => playerIsBot[i] ?? false),
+    [playerNames, playerIsBot],
+  );
 
   useEffect(() => {
     if (game) return;
@@ -1194,8 +1211,10 @@ export default function PlayApp() {
                 onStartGame={tryStartGameFromLobby}
                 lobbyPlayerNames={playerNames}
                 lobbyPlayerColorIndices={playerColorIndices}
+                lobbyPlayerIsBot={lobbyPlayerIsBotPadded}
                 onSetPlayerColor={emitSetPlayerColor}
                 viewerPlayerIndex={playerIndex}
+                onAddBot={isHost ? emitAddBot : undefined}
               />
             ) : onHomePath && roomCode ? (
               <p className="connecting">Entering room…</p>
@@ -1244,8 +1263,10 @@ export default function PlayApp() {
                 roomCardOnly
                 lobbyPlayerNames={playerNames}
                 lobbyPlayerColorIndices={playerColorIndices}
+                lobbyPlayerIsBot={lobbyPlayerIsBotPadded}
                 onSetPlayerColor={emitSetPlayerColor}
                 viewerPlayerIndex={playerIndex}
+                onAddBot={isHost ? emitAddBot : undefined}
               />
             ) : null}
           </>

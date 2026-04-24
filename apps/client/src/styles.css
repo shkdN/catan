@@ -1231,6 +1231,10 @@ a {
   border-radius: var(--radius-md);
 }
 
+.lobby-add-bot-row {
+  margin: 0.35rem 0 0.5rem;
+}
+
 .lobby-color-row {
   display: flex;
   align-items: center;
