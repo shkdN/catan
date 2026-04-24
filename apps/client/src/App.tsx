@@ -247,11 +247,9 @@ export default function PlayApp() {
     }
     if (robberWaitPhase === "ROBBER_MOVE" && robberWaitActive != null) {
       const playerName = playerNames[robberWaitActive] ?? `Player ${robberWaitActive}`;
-      showMapToastRef.current(
-        `waiting for ${playerName} to move the robber`,
-        "info",
-        { stickyUntilRobberMoved: true },
-      );
+      showMapToastRef.current(`waiting for ${playerName} to move the robber`, "info", {
+        stickyUntilRobberMoved: true,
+      });
       return;
     }
     setMapToasts((prev) => prev.filter((t) => t.id !== MAP_TOAST_STICKY_ROBBER_WAIT_ID));
@@ -656,7 +654,11 @@ export default function PlayApp() {
       if (m.type === "STATE") {
         setVersion(m.version);
         if (Array.isArray(m.playerNames)) setPlayerNames(m.playerNames);
-        if (Array.isArray(m.playerIsBot) && Array.isArray(m.playerNames) && m.playerIsBot.length === m.playerNames.length) {
+        if (
+          Array.isArray(m.playerIsBot) &&
+          Array.isArray(m.playerNames) &&
+          m.playerIsBot.length === m.playerNames.length
+        ) {
           setPlayerIsBot(m.playerIsBot);
         } else if (Array.isArray(m.playerNames)) {
           setPlayerIsBot(m.playerNames.map(() => false));

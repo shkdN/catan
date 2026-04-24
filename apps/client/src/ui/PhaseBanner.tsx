@@ -129,7 +129,7 @@ export function PhaseBanner({
         <ConfirmDialog
           open={confirmOpen}
           title="Leave match?"
-          description="You can rejoin with the same room code if the match is still running."
+          description="The match has already started. If you leave, you will not be able to rejoin with this room code."
           confirmText="Leave"
           cancelText="Stay"
           tone="danger"
