@@ -24,7 +24,13 @@ export function MenuActionTile({
     <button type="button" className={cls} onClick={onClick}>
       <div
         className="menu-action-tile-art"
-        style={illustration ? { backgroundImage: `url(${illustration})` } : undefined}
+        style={
+          illustration
+            ? {
+                backgroundImage: `url(${illustration}), linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(20,10,4,0.55) 100%), linear-gradient(135deg, rgba(180,130,70,0.18), rgba(30,16,4,0.35)), url(/textures/wood-tile.png)`,
+              }
+            : undefined
+        }
         aria-hidden
       >
         {icon ? <div className="menu-action-tile-icon">{icon}</div> : null}

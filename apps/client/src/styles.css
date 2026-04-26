@@ -159,8 +159,8 @@ body {
    otherwise falls back to a layered bronze/wood stroke via box-shadow. */
 .frame-bronze {
   position: relative;
-  border: 6px solid var(--bronze);
-  border-image: url('/textures/frame-bronze.png') 80 fill / 18px stretch;
+  border: 18px solid transparent;
+  border-image: url('/textures/frame-bronze.png') 80 / 18px stretch;
   box-shadow:
     0 0 0 2px var(--wood-dark),
     0 0 0 4px var(--bronze),
@@ -6952,9 +6952,10 @@ code {
   background-size:
     cover,
     auto,
+    auto,
     512px 512px;
   background-position: center;
-  background-repeat: no-repeat, no-repeat, repeat;
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
 }
 
 .menu-action-tile-icon {
@@ -7034,7 +7035,7 @@ code {
   position: relative;
   width: 100%;
   max-width: 540px;
-  padding: 32px 36px 28px;
+  padding: 40px 44px 36px;
   color: var(--ink-on-parchment);
   animation: menu-dialog-pop 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
   max-height: calc(100vh - 40px);
