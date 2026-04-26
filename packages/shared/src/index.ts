@@ -108,6 +108,7 @@ export type WireServerMessage =
       discardTimerDeadlineMs?: number | null;
       discardTimerPausedLeftMs?: number | null;
       playerColorIndices?: PlayerColorIndex[];
+      playerIsBot?: boolean[];
     }
   | { type: "JOINED"; roomCode: string; playerSecret: string; playerIndex: number }
   | {
@@ -143,5 +144,12 @@ export type WireClientMessage =
   | { type: "RETURN_TO_LOBBY" }
   | { type: "KICK_PLAYER"; playerIndex: number }
   | { type: "SET_PLAYER_COLOR"; colorIndex: PlayerColorIndex }
+  | { type: "ADD_BOT" }
+  | {
+      type: "SET_BOT_LOBBY";
+      botPlayerIndex: number;
+      name: string;
+      colorIndex: PlayerColorIndex;
+    }
   | { type: "COMMAND"; command: GameCommand }
   | { type: "CHAT"; text: string };

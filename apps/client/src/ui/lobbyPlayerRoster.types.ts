@@ -1,0 +1,18 @@
+import type { PlayerColorIndex } from "@catan/shared";
+
+export type LobbyColorPickerTarget =
+  | { kind: "viewer" }
+  | { kind: "bot"; playerIndex: number };
+
+export type LobbyPlayerRosterProps = {
+  roomVersion: number;
+  lobbyPlayerNames: string[];
+  lobbyPlayerColorIndices: PlayerColorIndex[];
+  lobbyPlayerIsBot: boolean[];
+  viewerPlayerIndex: number | null;
+  isHost?: boolean;
+  onKickPlayer?: (playerIndex: number) => void;
+  onSetPlayerColor?: (colorIndex: PlayerColorIndex) => void;
+  onSetBotLobby?: (playerIndex: number, name: string, colorIndex: PlayerColorIndex) => void;
+  expectedCount: number;
+};

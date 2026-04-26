@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from "react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { RESOURCES } from "@catan/shared";
 import type { GameCommand, Resource } from "@catan/shared";
 import type { GameState } from "@catan/engine";
@@ -30,13 +30,28 @@ export function DevPlayPanel({
 }: Props) {
   const blocked = g.playableHandIndex === null || g.kind === "vp";
 
-  return (
-    <>
-      {g.kind === "vp" ? (
+  const closeBtn = (
+    <button type="button" className="btn-ghost bottom-bar-dev-close" onClick={onClose}>
+      Close
+    </button>
+  );
+
+  const footer = <div className="bottom-bar-dev-play-footer">{closeBtn}</div>;
+
+  let inner: ReactNode;
+
+  if (g.kind === "vp") {
+    inner = (
+      <>
         <p className="card-muted bottom-bar-dev-blocked" style={{ margin: 0 }}>
           Victory points are counted automatically.
         </p>
-      ) : blocked ? (
+        {footer}
+      </>
+    );
+  } else if (blocked) {
+    inner = (
+      <>
         <p className="card-muted bottom-bar-dev-blocked">
           {mustBeActive
             ? "Not your turn."
@@ -48,10 +63,15 @@ export function DevPlayPanel({
                   ? "You can’t play a development card on the same turn you bought it."
                   : "No playable card of this type right now."}
         </p>
-      ) : g.kind === "knight" ? (
+        {footer}
+      </>
+    );
+  } else if (g.kind === "knight") {
+    inner = (
+      <div className="bottom-bar-dev-play-primary-row">
         <button
           type="button"
-          className="btn-primary"
+          className="btn-primary bottom-bar-dev-play-primary-btn"
           onClick={() => {
             send({ type: "PLAY_KNIGHT", handIndex: g.playableHandIndex! });
             onClose();
@@ -59,10 +79,15 @@ export function DevPlayPanel({
         >
           Play Knight
         </button>
-      ) : g.kind === "road_building" ? (
+        {closeBtn}
+      </div>
+    );
+  } else if (g.kind === "road_building") {
+    inner = (
+      <div className="bottom-bar-dev-play-primary-row">
         <button
           type="button"
-          className="btn-primary"
+          className="btn-primary bottom-bar-dev-play-primary-btn"
           onClick={() => {
             send({
               type: "PLAY_ROAD_BUILDING",
@@ -73,7 +98,12 @@ export function DevPlayPanel({
         >
           Play Road Building
         </button>
-      ) : g.kind === "monopoly" ? (
+        {closeBtn}
+      </div>
+    );
+  } else if (g.kind === "monopoly") {
+    inner = (
+      <>
         <div className="bottom-bar-dev-actions">
           <label className="field">
             <span>Resource</span>
@@ -100,7 +130,12 @@ export function DevPlayPanel({
             Play Monopoly
           </button>
         </div>
-      ) : g.kind === "year_of_plenty" ? (
+        {footer}
+      </>
+    );
+  } else if (g.kind === "year_of_plenty") {
+    inner = (
+      <>
         <div className="bottom-bar-dev-actions">
           <label className="field">
             <span>Pick 1</span>
@@ -137,14 +172,19 @@ export function DevPlayPanel({
             Play Year of Plenty
           </button>
         </div>
-      ) : (
+        {footer}
+      </>
+    );
+  } else {
+    inner = (
+      <>
         <p className="card-muted bottom-bar-dev-blocked" style={{ margin: 0 }}>
           No actions available.
         </p>
-      )}
-      <button type="button" className="btn-ghost bottom-bar-dev-close" onClick={onClose}>
-        Close
-      </button>
-    </>
-  );
+        {footer}
+      </>
+    );
+  }
+
+  return <div className="bottom-bar-dev-play-wrap">{inner}</div>;
 }

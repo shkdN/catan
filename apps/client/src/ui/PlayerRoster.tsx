@@ -45,7 +45,10 @@ export function PlayerRoster({
         const devCount = game.devHands[p]?.length ?? 0;
         const roadLen = longestRoadLength(game.graph, p, game.roads, game.settlements, game.cities);
         const knights = game.playedKnights[p] ?? 0;
-        const vpShown = isSelf ? totalVp(game, p) : visibleVp(game, p);
+        const vpShown =
+          isSelf || p === game.winner
+            ? totalVp(game, p)
+            : visibleVp(game, p);
         const accent = PLAYER_ACCENT[colorSlotForPlayer(p, playerColorIndices)]!;
         return (
           <motion.div

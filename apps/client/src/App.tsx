@@ -57,6 +57,14 @@ const SOCKET_URL =
 
 const PLAYER_NAME_STORAGE_KEY = "islandMatchPlayerName";
 
+const MAP_TOAST_STICKY_DISCARD_WAIT_ID = "map-toast-discard-wait";
+const MAP_TOAST_STICKY_ROBBER_WAIT_ID = "map-toast-robber-wait";
+
+const MAP_TOAST_STICKY_IDS = new Set([
+  MAP_TOAST_STICKY_DISCARD_WAIT_ID,
+  MAP_TOAST_STICKY_ROBBER_WAIT_ID,
+]);
+
 function readStoredPlayerName(): string | null {
   try {
     const t = localStorage.getItem(PLAYER_NAME_STORAGE_KEY)?.trim();
@@ -86,6 +94,7 @@ export default function PlayApp() {
   const [playerSecret, setPlayerSecret] = useState("");
   const [playerIndex, setPlayerIndex] = useState<number | null>(null);
   const [playerNames, setPlayerNames] = useState<string[]>([]);
+  const [playerIsBot, setPlayerIsBot] = useState<boolean[]>([]);
   const [playerColorIndices, setPlayerColorIndices] = useState<PlayerColorIndex[]>([]);
   const [name, setName] = useState(() => readStoredPlayerName() ?? generateRandomName());
   const [joinCode, setJoinCode] = useState("");
@@ -145,21 +154,110 @@ export default function PlayApp() {
     setMapToasts([]);
   }, []);
 
-  const showMapToast = useCallback((text: string, tone: "steal" | "error" | "info") => {
-    const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-    const toast: MapToast = { id, text, tone };
-    setMapToasts((prev) => [...prev, toast].slice(-3));
-    const timer = window.setTimeout(() => {
-      setMapToasts((prev) => prev.filter((t) => t.id !== id));
-      const h = mapToastTimersRef.current.get(id);
-      if (h != null) window.clearTimeout(h);
-      mapToastTimersRef.current.delete(id);
-    }, 4500);
-    mapToastTimersRef.current.set(id, timer);
-  }, []);
+  const showMapToast = useCallback(
+    (
+      text: string,
+      tone: "steal" | "error" | "info",
+      opts?: { stickyUntilDiscardPhaseEnds?: boolean; stickyUntilRobberMoved?: boolean },
+    ) => {
+      if (opts?.stickyUntilDiscardPhaseEnds) {
+        const id = MAP_TOAST_STICKY_DISCARD_WAIT_ID;
+        const existing = mapToastTimersRef.current.get(id);
+        if (existing != null) {
+          window.clearTimeout(existing);
+          mapToastTimersRef.current.delete(id);
+        }
+        const toast: MapToast = { id, text, tone };
+        setMapToasts((prev) => {
+          const rest = prev.filter((t) => t.id !== id);
+          return [...rest, toast].slice(-3);
+        });
+        return;
+      }
+      if (opts?.stickyUntilRobberMoved) {
+        const id = MAP_TOAST_STICKY_ROBBER_WAIT_ID;
+        const existing = mapToastTimersRef.current.get(id);
+        if (existing != null) {
+          window.clearTimeout(existing);
+          mapToastTimersRef.current.delete(id);
+        }
+        const toast: MapToast = { id, text, tone };
+        setMapToasts((prev) => {
+          const rest = prev.filter((t) => t.id !== id);
+          return [...rest, toast].slice(-3);
+        });
+        return;
+      }
+      const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      const toast: MapToast = { id, text, tone };
+      setMapToasts((prev) => {
+        const sticky = prev.filter((t) => MAP_TOAST_STICKY_IDS.has(t.id));
+        const rest = prev.filter((t) => !MAP_TOAST_STICKY_IDS.has(t.id));
+        const cap = Math.max(0, 3 - sticky.length);
+        return [...rest, toast].slice(-cap).concat(sticky);
+      });
+      const timer = window.setTimeout(() => {
+        setMapToasts((prev) => prev.filter((t) => t.id !== id));
+        const h = mapToastTimersRef.current.get(id);
+        if (h != null) window.clearTimeout(h);
+        mapToastTimersRef.current.delete(id);
+      }, 4500);
+      mapToastTimersRef.current.set(id, timer);
+    },
+    [],
+  );
 
   const showMapToastRef = useRef(showMapToast);
   showMapToastRef.current = showMapToast;
+
+  useEffect(() => {
+    if (!game) {
+      setMapToasts((prev) => prev.filter((t) => !MAP_TOAST_STICKY_IDS.has(t.id)));
+      for (const sid of MAP_TOAST_STICKY_IDS) {
+        const h = mapToastTimersRef.current.get(sid);
+        if (h != null) {
+          window.clearTimeout(h);
+          mapToastTimersRef.current.delete(sid);
+        }
+      }
+      return;
+    }
+    if (game.phase === "DISCARD") return;
+    setMapToasts((prev) => prev.filter((t) => t.id !== MAP_TOAST_STICKY_DISCARD_WAIT_ID));
+    const t = mapToastTimersRef.current.get(MAP_TOAST_STICKY_DISCARD_WAIT_ID);
+    if (t != null) {
+      window.clearTimeout(t);
+      mapToastTimersRef.current.delete(MAP_TOAST_STICKY_DISCARD_WAIT_ID);
+    }
+  }, [game, game?.phase]);
+
+  const hasGame = game != null;
+  const robberWaitPhase = game?.phase;
+  const robberWaitActive = game?.activePlayer;
+  useEffect(() => {
+    if (!hasGame) {
+      setMapToasts((prev) => prev.filter((t) => t.id !== MAP_TOAST_STICKY_ROBBER_WAIT_ID));
+      const h = mapToastTimersRef.current.get(MAP_TOAST_STICKY_ROBBER_WAIT_ID);
+      if (h != null) {
+        window.clearTimeout(h);
+        mapToastTimersRef.current.delete(MAP_TOAST_STICKY_ROBBER_WAIT_ID);
+      }
+      return;
+    }
+    if (robberWaitPhase === "ROBBER_MOVE" && robberWaitActive != null) {
+      const playerName = playerNames[robberWaitActive] ?? `Player ${robberWaitActive}`;
+      showMapToastRef.current(`waiting for ${playerName} to move the robber`, "info", {
+        stickyUntilRobberMoved: true,
+      });
+      return;
+    }
+    setMapToasts((prev) => prev.filter((t) => t.id !== MAP_TOAST_STICKY_ROBBER_WAIT_ID));
+    const rt = mapToastTimersRef.current.get(MAP_TOAST_STICKY_ROBBER_WAIT_ID);
+    if (rt != null) {
+      window.clearTimeout(rt);
+      mapToastTimersRef.current.delete(MAP_TOAST_STICKY_ROBBER_WAIT_ID);
+    }
+  }, [hasGame, robberWaitPhase, robberWaitActive, playerNames]);
 
   const [lobbyToast, setLobbyToast] = useState<{
     text: string;
@@ -206,6 +304,7 @@ export default function PlayApp() {
     setPlayerSecret("");
     setPlayerIndex(null);
     setPlayerNames([]);
+    setPlayerIsBot([]);
     setPlayerColorIndices([]);
     setJoinCode("");
     setGame(null);
@@ -278,6 +377,26 @@ export default function PlayApp() {
     (colorIndex: PlayerColorIndex) => {
       if (!socket) return;
       socket.emit("msg", { type: "SET_PLAYER_COLOR", colorIndex });
+    },
+    [socket],
+  );
+
+  const emitAddBot = useCallback(() => {
+    if (!socket) return;
+    socket.emit("msg", { type: "ADD_BOT" });
+  }, [socket]);
+
+  const emitSetBotLobby = useCallback(
+    (botPlayerIndex: number, name: string, colorIndex: PlayerColorIndex) => {
+      if (!socket) return;
+      const n = name.trim().slice(0, 48);
+      if (!n) return;
+      socket.emit("msg", {
+        type: "SET_BOT_LOBBY",
+        botPlayerIndex,
+        name: n,
+        colorIndex,
+      });
     },
     [socket],
   );
@@ -549,6 +668,15 @@ export default function PlayApp() {
       if (m.type === "STATE") {
         setVersion(m.version);
         if (Array.isArray(m.playerNames)) setPlayerNames(m.playerNames);
+        if (
+          Array.isArray(m.playerIsBot) &&
+          Array.isArray(m.playerNames) &&
+          m.playerIsBot.length === m.playerNames.length
+        ) {
+          setPlayerIsBot(m.playerIsBot);
+        } else if (Array.isArray(m.playerNames)) {
+          setPlayerIsBot(m.playerNames.map(() => false));
+        }
         if (Array.isArray(m.playerColorIndices)) {
           setPlayerColorIndices(m.playerColorIndices as PlayerColorIndex[]);
         }
@@ -733,6 +861,11 @@ export default function PlayApp() {
     return Array.from({ length: game.playerCount }, (_, i) => playerNames[i] ?? `Player ${i}`);
   }, [game, playerNames]);
 
+  const lobbyPlayerIsBotPadded = useMemo(
+    () => playerNames.map((_, i) => playerIsBot[i] ?? false),
+    [playerNames, playerIsBot],
+  );
+
   useEffect(() => {
     if (game) return;
     prevGameRef.current = null;
@@ -774,7 +907,11 @@ export default function PlayApp() {
           (line.tone === "you-gain" && /stole/i.test(logEntryToPlainText(line)))
             ? "steal"
             : "info";
-        showMapToastRef.current(logEntryToPlainText(line), kind);
+        showMapToastRef.current(
+          logEntryToPlainText(line),
+          kind,
+          line.mapToastStickyUntilDiscardDone ? { stickyUntilDiscardPhaseEnds: true } : undefined,
+        );
       }
 
       // Toast only when a trade actually completes (cards switch hands).
@@ -1088,8 +1225,11 @@ export default function PlayApp() {
                 onStartGame={tryStartGameFromLobby}
                 lobbyPlayerNames={playerNames}
                 lobbyPlayerColorIndices={playerColorIndices}
+                lobbyPlayerIsBot={lobbyPlayerIsBotPadded}
                 onSetPlayerColor={emitSetPlayerColor}
+                onSetBotLobby={isHost ? emitSetBotLobby : undefined}
                 viewerPlayerIndex={playerIndex}
+                onAddBot={isHost ? emitAddBot : undefined}
               />
             ) : onHomePath && roomCode ? (
               <p className="connecting">Entering room…</p>
@@ -1138,8 +1278,11 @@ export default function PlayApp() {
                 roomCardOnly
                 lobbyPlayerNames={playerNames}
                 lobbyPlayerColorIndices={playerColorIndices}
+                lobbyPlayerIsBot={lobbyPlayerIsBotPadded}
                 onSetPlayerColor={emitSetPlayerColor}
+                onSetBotLobby={isHost ? emitSetBotLobby : undefined}
                 viewerPlayerIndex={playerIndex}
+                onAddBot={isHost ? emitAddBot : undefined}
               />
             ) : null}
           </>

@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { X } from "lucide-react";
 import { totalVp, type GameState } from "@catan/engine";
 import { usePrefersReducedMotion, motionDurations } from "../hooks/usePrefersReducedMotion";
+import { EndGameStatsPanel } from "./endGameStats/EndGameStatsPanel";
 
 type Props = {
   game: GameState;
@@ -159,6 +160,7 @@ export function WinCelebrationModal({
             </>
           )}
         </p>
+        <EndGameStatsPanel game={game} playerNames={playerNames} />
         <div className="win-modal-actions">
           <button
             ref={leaveRef}

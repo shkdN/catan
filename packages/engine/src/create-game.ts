@@ -1,8 +1,13 @@
 import type { DevCardKind, Resource } from "@catan/shared";
+import type { DevPlayedByKind } from "./game-types.js";
 import { buildStandardBoardGraph } from "./board-graph.js";
 import { generateBoard } from "./board-gen.js";
 import { createRng, shuffleInPlace } from "./rng.js";
 import type { GameState } from "./game-types.js";
+
+function emptyDevPlayedRow(): DevPlayedByKind {
+  return { knight: 0, vp: 0, monopoly: 0, year_of_plenty: 0, road_building: 0 };
+}
 
 function buildDevDeck(rng: () => number): DevCardKind[] {
   const deck: DevCardKind[] = [
@@ -80,5 +85,7 @@ export function createGameState(
     tradeOffer: null,
     winner: null,
     setupSecondSettlement: new Map(),
+    diceSumCounts: Array.from({ length: 13 }, () => 0),
+    devPlayedByKind: Array.from({ length: playerCount }, () => emptyDevPlayedRow()),
   };
 }

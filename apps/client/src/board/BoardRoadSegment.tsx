@@ -22,13 +22,13 @@ export function BoardRoadSegment({
   const capH = 0.95;
   const leftCx = -hx + 1.75;
   const rightCx = hx - 1.75;
-  const accentDeckOpacity = isDark ? 0.38 : 0.48;
-  const railOpacity = isDark ? 0.52 : 0.5;
-  const centerOpacity = isDark ? 0.62 : 0.62;
-  const centerW = isDark ? 0.88 : 0.88;
-  const deckShadeLayerOpacity = isDark ? 0.44 : 0.62;
-  const wallStrokeOpacity = isDark ? 0.48 : 0.26;
-  const railStrokeW = isDark ? 0.78 : 0.82;
+  const accentDeckOpacity = isDark ? 0.5 : 0.58;
+  const railOpacity = isDark ? 0.66 : 0.62;
+  const centerOpacity = isDark ? 0.78 : 0.76;
+  const centerW = isDark ? 0.96 : 0.96;
+  const deckShadeLayerOpacity = isDark ? 0.44 : 0.58;
+  const wallStrokeOpacity = isDark ? 0.58 : 0.36;
+  const railStrokeW = isDark ? 0.88 : 0.92;
 
   return (
     <g pointerEvents="none">

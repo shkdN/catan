@@ -9,7 +9,7 @@
     "dev:server": "pnpm --filter @catan/server dev",
     "build": "pnpm run -r build",
     "typecheck": "pnpm run -r typecheck",
-    "test": "pnpm --filter @catan/engine test",
+    "test": "pnpm --filter @catan/engine test && pnpm --filter @catan/server test",
     "lint": "pnpm run -r lint",
     "assets": "node scripts/generate-assets.mjs",
     "assets:dry": "node scripts/generate-assets.mjs --dry"

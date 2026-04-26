@@ -1,4 +1,6 @@
 import type { DevCardKind, Resource } from "@catan/shared";
+
+export type DevPlayedByKind = Record<DevCardKind, number>;
 import type { BoardGraph } from "./board-graph.js";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -81,6 +83,10 @@ export type GameState = {
   winner: number | null;
   /** Second settlement in setup for income */
   setupSecondSettlement: Map<number, number>;
+  /** Index 2–12: count of dice sums rolled (main phase). */
+  diceSumCounts: number[];
+  /** Dev cards played from hand this game (VP cards are not played until revealed). */
+  devPlayedByKind: DevPlayedByKind[];
 };
 
 export type ApplyResult = { state: GameState; events?: string[] };

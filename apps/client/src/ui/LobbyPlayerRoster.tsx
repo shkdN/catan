@@ -1,0 +1,184 @@
+import { useCallback, useMemo, useState } from "react";
+import { PLAYER_COLOR_SLOT_COUNT, type PlayerColorIndex } from "@catan/shared";
+import { PLAYER_ACCENT, PLAYER_COLOR_LABELS } from "../playerColorTheme";
+import { ColorPickerDialog } from "./ColorPickerDialog";
+import { slotsTakenByOtherPlayers } from "./colorPickerLogic";
+import { PlayerCrest } from "./menu/PlayerCrest";
+import type { LobbyColorPickerTarget, LobbyPlayerRosterProps } from "./lobbyPlayerRoster.types";
+
+const BOT_NAME_MAX = 48;
+
+export function LobbyPlayerRoster({
+  roomVersion,
+  lobbyPlayerNames,
+  lobbyPlayerColorIndices,
+  lobbyPlayerIsBot,
+  viewerPlayerIndex,
+  isHost,
+  onKickPlayer,
+  onSetPlayerColor,
+  onSetBotLobby,
+  expectedCount,
+}: LobbyPlayerRosterProps) {
+  const [colorPickerTarget, setColorPickerTarget] = useState<LobbyColorPickerTarget | null>(null);
+
+  const slotsOtherThanViewer = useMemo(() => {
+    if (viewerPlayerIndex == null) return new Set() as Set<PlayerColorIndex>;
+    return slotsTakenByOtherPlayers(lobbyPlayerColorIndices, viewerPlayerIndex);
+  }, [lobbyPlayerColorIndices, viewerPlayerIndex]);
+
+  const viewerCurrentColor: PlayerColorIndex = useMemo(() => {
+    if (viewerPlayerIndex == null) return 0;
+    return (
+      lobbyPlayerColorIndices[viewerPlayerIndex] ??
+      ((viewerPlayerIndex % PLAYER_COLOR_SLOT_COUNT) as PlayerColorIndex)
+    );
+  }, [lobbyPlayerColorIndices, viewerPlayerIndex]);
+
+  const pickerCurrentColor = useMemo((): PlayerColorIndex => {
+    if (!colorPickerTarget) return 0;
+    if (colorPickerTarget.kind === "viewer") return viewerCurrentColor;
+    const bi = colorPickerTarget.playerIndex;
+    return (
+      lobbyPlayerColorIndices[bi] ?? ((bi % PLAYER_COLOR_SLOT_COUNT) as PlayerColorIndex)
+    );
+  }, [colorPickerTarget, viewerCurrentColor, lobbyPlayerColorIndices]);
+
+  const pickerSlotsTaken = useMemo((): Set<PlayerColorIndex> => {
+    if (!colorPickerTarget) return new Set();
+    if (colorPickerTarget.kind === "viewer") return slotsOtherThanViewer;
+    return slotsTakenByOtherPlayers(lobbyPlayerColorIndices, colorPickerTarget.playerIndex);
+  }, [colorPickerTarget, slotsOtherThanViewer, lobbyPlayerColorIndices]);
+
+  const handleColorPicked = useCallback(
+    (c: PlayerColorIndex) => {
+      if (!colorPickerTarget) return;
+      if (colorPickerTarget.kind === "viewer") {
+        onSetPlayerColor?.(c);
+        return;
+      }
+      const idx = colorPickerTarget.playerIndex;
+      const nm =
+        (lobbyPlayerNames[idx] ?? "").trim().slice(0, BOT_NAME_MAX) || "Bot";
+      onSetBotLobby?.(idx, nm, c);
+    },
+    [colorPickerTarget, onSetPlayerColor, onSetBotLobby, lobbyPlayerNames],
+  );
+
+  const closePicker = useCallback(() => setColorPickerTarget(null), []);
+
+  const totalSlots = Math.max(expectedCount, lobbyPlayerNames.length);
+
+  return (
+    <div className="lobby-crest-roster">
+      <p className="lobby-crest-roster-title engraved-ink">At the Table</p>
+      {colorPickerTarget ? (
+        <ColorPickerDialog
+          open
+          onClose={closePicker}
+          currentColor={pickerCurrentColor}
+          slotsTakenByOthers={pickerSlotsTaken}
+          onPick={handleColorPicked}
+        />
+      ) : null}
+      <ul className="lobby-crest-list">
+        {Array.from({ length: totalSlots }, (_, i) => {
+          const playerName = lobbyPlayerNames[i];
+          const occupied = Boolean(playerName);
+          if (!occupied) {
+            return (
+              <li key={`empty-${i}`} className="lobby-crest-item lobby-crest-item--empty">
+                <span className="lobby-crest-slot-placeholder" aria-hidden>
+                  <span className="lobby-crest-slot-glyph">?</span>
+                </span>
+                <div className="lobby-crest-item-body">
+                  <span className="lobby-crest-name lobby-crest-name--empty">Waiting for settler…</span>
+                  <span className="lobby-crest-meta">Seat {i + 1}</span>
+                </div>
+              </li>
+            );
+          }
+          const myColor =
+            lobbyPlayerColorIndices[i] ?? ((i % PLAYER_COLOR_SLOT_COUNT) as PlayerColorIndex);
+          const isViewer = viewerPlayerIndex === i;
+          const isHostSlot = i === 0;
+          const isBot = lobbyPlayerIsBot[i];
+          const hostCanEditBot = Boolean(isHost && onSetBotLobby && isBot);
+          const monogram = (playerName || "?").slice(0, 1);
+          return (
+            <li
+              key={`${i}-${playerName}-${roomVersion}`}
+              className={`lobby-crest-item${isViewer ? " lobby-crest-item--you" : ""}`}
+            >
+              <PlayerCrest colorIndex={myColor} size="md" monogram={monogram} pulse={isHostSlot} />
+              <div className="lobby-crest-item-body">
+                {hostCanEditBot ? (
+                  <input
+                    className="lobby-bot-name-input"
+                    key={`bot-name-${i}-${roomVersion}`}
+                    defaultValue={playerName}
+                    maxLength={BOT_NAME_MAX}
+                    aria-label={`Bot ${i + 1} name`}
+                    onBlur={(e) => {
+                      if (!onSetBotLobby) return;
+                      const v = e.currentTarget.value.trim().slice(0, BOT_NAME_MAX);
+                      if (!v) {
+                        e.currentTarget.value = playerName;
+                        return;
+                      }
+                      if (v === playerName.trim()) return;
+                      onSetBotLobby(i, v, myColor);
+                    }}
+                  />
+                ) : (
+                  <span className="lobby-crest-name">{playerName}</span>
+                )}
+                <span className="lobby-crest-meta">
+                  {isHostSlot ? "Host" : `Seat ${i + 1}`}
+                  {isBot ? <span className="lobby-crest-badge-you">Bot</span> : null}
+                  {isViewer ? <span className="lobby-crest-badge-you">You</span> : null}
+                  <span
+                    className="lobby-crest-color-dot"
+                    style={{ backgroundColor: PLAYER_ACCENT[myColor] }}
+                    title={PLAYER_COLOR_LABELS[myColor]}
+                  />
+                </span>
+              </div>
+              <div className="lobby-crest-item-actions">
+                {isViewer && onSetPlayerColor ? (
+                  <button
+                    type="button"
+                    className="btn-ghost btn-compact"
+                    onClick={() => setColorPickerTarget({ kind: "viewer" })}
+                  >
+                    Color
+                  </button>
+                ) : null}
+                {hostCanEditBot ? (
+                  <button
+                    type="button"
+                    className="btn-ghost btn-compact"
+                    onClick={() => setColorPickerTarget({ kind: "bot", playerIndex: i })}
+                  >
+                    Color
+                  </button>
+                ) : null}
+                {isHost && !isHostSlot ? (
+                  <button
+                    type="button"
+                    className="btn-ghost btn-compact lobby-kick-btn"
+                    onClick={() => onKickPlayer?.(i)}
+                    aria-label={`Remove ${playerName} from room`}
+                    title="Remove player"
+                  >
+                    Remove
+                  </button>
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
