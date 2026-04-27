@@ -32,6 +32,7 @@ export type LobbyViewProps = {
   createAsPublic: boolean;
   setCreateAsPublic: (v: boolean) => void;
   publicRooms: PublicRoomSummary[];
+  totalPlayersOverall: number;
   onRefreshPublicRooms: () => void;
   onSetRoomPublic: (isPublic: boolean) => void;
   onCreateRoom: () => void;

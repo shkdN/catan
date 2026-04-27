@@ -133,6 +133,7 @@ export default function PlayApp() {
   const [roomPublic, setRoomPublic] = useState(false);
   const [createAsPublic, setCreateAsPublic] = useState(false);
   const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[]>([]);
+  const [totalPlayersOverall, setTotalPlayersOverall] = useState(0);
   const [lobbyError, setLobbyError] = useState<string | null>(null);
   /** Room code we have emitted JOIN_ROOM for but not yet received JOINED (avoids flashing join gate after home join). */
   const [pendingJoinTo, setPendingJoinTo] = useState<string | null>(null);
@@ -666,6 +667,7 @@ export default function PlayApp() {
       }
       if (m.type === "PUBLIC_ROOMS") {
         setPublicRooms(m.rooms);
+        setTotalPlayersOverall(m.totalPlayers);
         return;
       }
       if (m.type === "CHAT_MESSAGE") {
@@ -1212,6 +1214,7 @@ export default function PlayApp() {
                 createAsPublic={createAsPublic}
                 setCreateAsPublic={setCreateAsPublic}
                 publicRooms={publicRooms}
+                totalPlayersOverall={totalPlayersOverall}
                 onRefreshPublicRooms={() => socket.emit("msg", { type: "LIST_PUBLIC_ROOMS" })}
                 onSetRoomPublic={(isPublic) =>
                   socket.emit("msg", { type: "SET_ROOM_PUBLIC", isPublic })
@@ -1266,6 +1269,7 @@ export default function PlayApp() {
                 createAsPublic={createAsPublic}
                 setCreateAsPublic={setCreateAsPublic}
                 publicRooms={publicRooms}
+                totalPlayersOverall={totalPlayersOverall}
                 onRefreshPublicRooms={() => socket.emit("msg", { type: "LIST_PUBLIC_ROOMS" })}
                 onSetRoomPublic={(isPublic) =>
                   socket.emit("msg", { type: "SET_ROOM_PUBLIC", isPublic })

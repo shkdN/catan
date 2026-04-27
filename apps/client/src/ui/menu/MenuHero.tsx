@@ -2,15 +2,15 @@ import { motion } from "framer-motion";
 import { Anchor, MapPin, Ship } from "lucide-react";
 import { MenuActionTile } from "./MenuActionTile";
 import { usePrefersReducedMotion, motionDurations } from "../../hooks/usePrefersReducedMotion";
+import type { MenuHeroProps } from "./menu-hero.types";
 
-type Props = {
-  onHost: () => void;
-  onJoin: () => void;
-  onBrowse: () => void;
-  publicRoomCount: number;
-};
-
-export function MenuHero({ onHost, onJoin, onBrowse, publicRoomCount }: Props) {
+export function MenuHero({
+  onHost,
+  onJoin,
+  onBrowse,
+  publicRoomCount,
+  overallPlayerCount,
+}: MenuHeroProps) {
   const reduced = usePrefersReducedMotion();
   const dur = motionDurations(reduced);
   return (
@@ -58,6 +58,10 @@ export function MenuHero({ onHost, onJoin, onBrowse, publicRoomCount }: Props) {
           onClick={onBrowse}
         />
       </div>
+
+      <p className="menu-hero-counter">
+        {overallPlayerCount} {overallPlayerCount === 1 ? "player" : "players"} online at the moment
+      </p>
 
       <p className="menu-hero-footer">
         Catan — a fan-made digital hearth. Play with friends over a shared code.

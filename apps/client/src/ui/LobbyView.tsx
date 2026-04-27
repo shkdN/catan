@@ -369,6 +369,7 @@ function LobbyHomePanel({
   createAsPublic,
   setCreateAsPublic,
   publicRooms,
+  totalPlayersOverall,
   onRefreshPublicRooms,
   onSetRoomPublic,
   onCreateRoom,
@@ -448,6 +449,7 @@ function LobbyHomePanel({
           setBrowseOpen(true);
         }}
         publicRoomCount={publicRooms.length}
+        overallPlayerCount={totalPlayersOverall}
       />
       <HostRoomDialog
         open={hostOpen}
