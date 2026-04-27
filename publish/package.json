@@ -1,0 +1,28 @@
+{
+  "name": "pebblepost",
+  "version": "0.1.0",
+  "description": "Self-contained multiplayer board-game server. Runs the entire app (server + web client) with a single command.",
+  "type": "module",
+  "bin": {
+    "pebblepost": "bin/pebblepost.mjs"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "Dockerfile",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "prepublishOnly": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  },
+  "license": "MIT"
+}
