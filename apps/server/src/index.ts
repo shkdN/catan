@@ -1332,6 +1332,7 @@ io.on("connection", (socket) => {
   });
 });
 
-httpServer.listen(PORT, () => {
-  console.log(`Catan server http://localhost:${PORT}`);
+const HOST = process.env.HOST?.trim() || undefined;
+httpServer.listen(PORT, HOST, () => {
+  console.log(`Server listening on http://${HOST ?? "localhost"}:${PORT}`);
 });
