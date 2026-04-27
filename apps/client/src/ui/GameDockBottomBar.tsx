@@ -116,10 +116,12 @@ export function GameDockBottomBar({
 
   const discardPhase = game.phase === "DISCARD";
   const rob = game.phase === "ROBBER_MOVE" || game.phase === "ROBBER_STEAL";
+  const setupPhase = game.phase.startsWith("SETUP_");
   const showBuildBar =
     game.phase === "MAIN" ||
     game.phase === "ROAD_BUILDING" ||
     game.phase === "PRE_ROLL" ||
+    setupPhase ||
     discardPhase ||
     rob;
   const buildCostHand = discardPhase ? remainingHand : myRes;
@@ -219,11 +221,12 @@ export function GameDockBottomBar({
       if (discardNeed != null) return "Finish discarding first.";
       return "Waiting for players to finish discarding.";
     }
+    if (setupPhase) return "Complete setup placement first.";
     if (mustBeActive) return "Not your turn.";
     if (preRoll) return "Roll the dice first.";
     if (rob && active) return "Finish the robber step first.";
     return null;
-  }, [discardPhase, discardNeed, mustBeActive, preRoll, rob, active]);
+  }, [discardPhase, discardNeed, setupPhase, mustBeActive, preRoll, rob, active]);
 
   const roadHint = useMemo(() => {
     if (phaseBlock) return phaseBlock;
@@ -276,12 +279,14 @@ export function GameDockBottomBar({
 
   const roadLocked =
     mustBeActive ||
+    setupPhase ||
     preRoll ||
     discardPhase ||
     rob ||
     (rb ? roadLimit : roadBtnDisabled && actionMode !== "road");
   const settlementLocked =
     mustBeActive ||
+    setupPhase ||
     preRoll ||
     rb ||
     discardPhase ||
@@ -289,12 +294,13 @@ export function GameDockBottomBar({
     (settleBtnDisabled && actionMode !== "settlement");
   const cityLocked =
     mustBeActive ||
+    setupPhase ||
     preRoll ||
     rb ||
     discardPhase ||
     rob ||
     (cityBtnDisabled && actionMode !== "city");
-  const devLocked = mustBeActive || preRoll || discardPhase || rob || devBtnDisabled;
+  const devLocked = mustBeActive || setupPhase || preRoll || discardPhase || rob || devBtnDisabled;
 
   const canUseTrade = active && game.phase === "MAIN";
   const isDiscarding = game.phase === "DISCARD" && discardNeed != null;

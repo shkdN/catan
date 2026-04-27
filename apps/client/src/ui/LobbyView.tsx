@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useId, useMemo, useState, type ChangeEvent } from "react";
-import { type PlayerColorIndex, type PublicRoomSummary } from "@catan/shared";
 import { ToggleSwitch } from "./ToggleSwitch";
 import { Select } from "./Select";
 import { MenuHero } from "./menu/MenuHero";
@@ -8,25 +7,9 @@ import { JoinRoomDialog } from "./menu/JoinRoomDialog";
 import { PublicRoomsDialog } from "./menu/PublicRoomsDialog";
 import { WaxSealChip } from "./menu/WaxSealChip";
 import { LobbyPlayerRoster } from "./LobbyPlayerRoster";
-
-type HostControlsProps = {
-  idPrefix: string;
-  roomPublic: boolean;
-  onSetRoomPublic: (isPublic: boolean) => void;
-  startCount: 2 | 3 | 4;
-  setStartCount: (v: 2 | 3 | 4) => void;
-  victoryPointsToWin: number;
-  setVictoryPointsToWin: (v: number) => void;
-  beginnerMap: boolean;
-  setBeginnerMap: (v: boolean) => void;
-  roomRollPhaseSecondsPerTurn: number | null;
-  roomMainPhaseSecondsPerTurn: number | null;
-  roomDiscardPhaseSecondsPerTurn: number | null;
-  onRoomRollPhaseSecondsPerTurn: (v: number | null) => void;
-  onRoomMainPhaseSecondsPerTurn: (v: number | null) => void;
-  onRoomDiscardPhaseSecondsPerTurn: (v: number | null) => void;
-  onStartGame: () => void;
-};
+import { LobbyRoomChat } from "./LobbyRoomChat";
+import { LobbyGameSettingsPreview } from "./LobbyGameSettingsPreview";
+import type { HostControlsProps, LobbyViewProps } from "./lobbyView.types";
 
 const VP_MIN = 3;
 const VP_MAX = 50;
@@ -43,17 +26,6 @@ const PHASE_TIMER_OPTS: { value: string; label: string }[] = [
   { value: "180", label: "3 minutes" },
   { value: "300", label: "5 minutes" },
 ];
-
-function lobbyTimerSettingsNote(
-  roll: number | null,
-  main: number | null,
-  discard: number | null,
-): string {
-  const r = roll == null ? "none" : `${roll} s`;
-  const m = main == null ? "none" : `${main} s`;
-  const d = discard == null ? "none" : `${discard} s`;
-  return `Roll timer: ${r}. Main turn timer: ${m}. Shared discard timer: ${d}. The host can change these before the match starts.`;
-}
 
 function clampVictoryPoints(n: number): number {
   return Math.max(VP_MIN, Math.min(VP_MAX, Math.round(n)));
@@ -226,47 +198,6 @@ function HostLobbyControls({
   );
 }
 
-type Props = {
-  name: string;
-  setName: (v: string) => void;
-  joinCode: string;
-  setJoinCode: (v: string) => void;
-  roomCode: string;
-  version: number;
-  isHost: boolean;
-  roomPublic: boolean;
-  createAsPublic: boolean;
-  setCreateAsPublic: (v: boolean) => void;
-  publicRooms: PublicRoomSummary[];
-  onRefreshPublicRooms: () => void;
-  onSetRoomPublic: (isPublic: boolean) => void;
-  onCreateRoom: () => void;
-  onKickPlayer: (playerIndex: number) => void;
-  onLeave: () => void;
-  startCount: 2 | 3 | 4;
-  setStartCount: (v: 2 | 3 | 4) => void;
-  victoryPointsToWin: number;
-  setVictoryPointsToWin: (v: number) => void;
-  beginnerMap: boolean;
-  setBeginnerMap: (v: boolean) => void;
-  roomRollPhaseSecondsPerTurn: number | null;
-  roomMainPhaseSecondsPerTurn: number | null;
-  roomDiscardPhaseSecondsPerTurn: number | null;
-  onRoomRollPhaseSecondsPerTurn: (v: number | null) => void;
-  onRoomMainPhaseSecondsPerTurn: (v: number | null) => void;
-  onRoomDiscardPhaseSecondsPerTurn: (v: number | null) => void;
-  onStartGame: () => void;
-  onJoinRoomByCode: (code: string) => void;
-  roomCardOnly?: boolean;
-  lobbyPlayerNames: string[];
-  lobbyPlayerColorIndices: PlayerColorIndex[];
-  lobbyPlayerIsBot: boolean[];
-  onSetPlayerColor: (colorIndex: PlayerColorIndex) => void;
-  onSetBotLobby?: (playerIndex: number, name: string, colorIndex: PlayerColorIndex) => void;
-  viewerPlayerIndex: number | null;
-  onAddBot?: () => void;
-};
-
 function InRoomLobbyCard({
   roomCode,
   isHost,
@@ -294,9 +225,11 @@ function InRoomLobbyCard({
   onSetBotLobby,
   viewerPlayerIndex,
   onAddBot,
+  chatMessages,
+  onSendChat,
   version,
 }: Pick<
-  Props,
+  LobbyViewProps,
   | "roomCode"
   | "version"
   | "isHost"
@@ -324,6 +257,8 @@ function InRoomLobbyCard({
   | "onSetBotLobby"
   | "viewerPlayerIndex"
   | "onAddBot"
+  | "chatMessages"
+  | "onSendChat"
 >) {
   const ids = useId();
   const inviteUrl = useMemo(() => `${window.location.origin}/room/${roomCode}`, [roomCode]);
@@ -361,14 +296,24 @@ function InRoomLobbyCard({
                 </button>
               </div>
             ) : null}
+            {isHost ? (
+              <LobbyRoomChat
+                messages={chatMessages}
+                viewerIndex={viewerPlayerIndex}
+                playerColorIndices={lobbyPlayerColorIndices}
+                onSend={onSendChat}
+              />
+            ) : null}
             {!isHost ? (
-              <p className="card-muted lobby-turn-time-note">
-                {lobbyTimerSettingsNote(
-                  roomRollPhaseSecondsPerTurn,
-                  roomMainPhaseSecondsPerTurn,
-                  roomDiscardPhaseSecondsPerTurn,
-                )}
-              </p>
+              <LobbyGameSettingsPreview
+                startCount={startCount}
+                victoryPointsToWin={victoryPointsToWin}
+                beginnerMap={beginnerMap}
+                roomPublic={roomPublic}
+                roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
+                roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
+                roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
+              />
             ) : null}
           </section>
           <aside className="lobby-scroll-main-right">
@@ -377,6 +322,14 @@ function InRoomLobbyCard({
                 You're at the table. The host will sound the horn to begin.
               </p>
             )}
+            {!isHost ? (
+              <LobbyRoomChat
+                messages={chatMessages}
+                viewerIndex={viewerPlayerIndex}
+                playerColorIndices={lobbyPlayerColorIndices}
+                onSend={onSendChat}
+              />
+            ) : null}
             {isHost ? (
               <HostLobbyControls
                 idPrefix={ids}
@@ -442,7 +395,9 @@ function LobbyHomePanel({
   onSetBotLobby,
   viewerPlayerIndex,
   onAddBot,
-}: Omit<Props, "roomCardOnly">) {
+  chatMessages,
+  onSendChat,
+}: Omit<LobbyViewProps, "roomCardOnly">) {
   const [hostOpen, setHostOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   const [browseOpen, setBrowseOpen] = useState(false);
@@ -476,6 +431,8 @@ function LobbyHomePanel({
         onSetBotLobby={onSetBotLobby}
         viewerPlayerIndex={viewerPlayerIndex}
         onAddBot={onAddBot}
+        chatMessages={chatMessages}
+        onSendChat={onSendChat}
         version={version}
       />
     );
@@ -521,7 +478,7 @@ function LobbyHomePanel({
   );
 }
 
-export function LobbyView({ roomCardOnly = false, ...rest }: Props) {
+export function LobbyView({ roomCardOnly = false, ...rest }: LobbyViewProps) {
   if (roomCardOnly) {
     return (
       <InRoomLobbyCard
@@ -551,6 +508,8 @@ export function LobbyView({ roomCardOnly = false, ...rest }: Props) {
         onSetBotLobby={rest.onSetBotLobby}
         viewerPlayerIndex={rest.viewerPlayerIndex}
         onAddBot={rest.onAddBot}
+        chatMessages={rest.chatMessages}
+        onSendChat={rest.onSendChat}
         version={rest.version}
       />
     );

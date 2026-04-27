@@ -25,7 +25,7 @@ export function PublicRoomsDialog({
       size="lg"
     >
       <div className="public-rooms-dialog-header">
-        <p className="menu-dialog-lead">
+        <p className="menu-dialog-lead public-rooms-dialog-lead">
           Open camps that aren't full. The scroll refreshes automatically.
         </p>
         <button type="button" className="btn-ghost btn-compact" onClick={onRefresh}>

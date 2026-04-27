@@ -1248,6 +1248,8 @@ export default function PlayApp() {
                 onSetBotLobby={isHost ? emitSetBotLobby : undefined}
                 viewerPlayerIndex={playerIndex}
                 onAddBot={isHost ? emitAddBot : undefined}
+                chatMessages={chatMessages}
+                onSendChat={sendChat}
               />
             ) : onHomePath && roomCode ? (
               <p className="connecting">Entering room…</p>
@@ -1301,6 +1303,8 @@ export default function PlayApp() {
                 onSetBotLobby={isHost ? emitSetBotLobby : undefined}
                 viewerPlayerIndex={playerIndex}
                 onAddBot={isHost ? emitAddBot : undefined}
+                chatMessages={chatMessages}
+                onSendChat={sendChat}
               />
             ) : null}
           </>
