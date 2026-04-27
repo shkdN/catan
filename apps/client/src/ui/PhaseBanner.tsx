@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { totalVp, type GameState } from "@catan/engine";
-import { usePrefersReducedMotion, motionDurations } from "../hooks/usePrefersReducedMotion";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { MapThemeToggle } from "./MapThemeToggle";
 import type { MapTheme } from "./mapThemeToggle.types";
@@ -56,8 +55,6 @@ export function PhaseBanner({
   onMapThemeChange,
   onLeave,
 }: Props) {
-  const reduced = usePrefersReducedMotion();
-  const dur = motionDurations(reduced);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const activeName = playerNames[game.activePlayer] ?? `Player ${game.activePlayer}`;
   const youAreActive = viewerIndex === game.activePlayer;
@@ -76,8 +73,8 @@ export function PhaseBanner({
     }
     if (game.phase === "PRE_ROLL" && youAreActive && viewerIsActive)
       return "Your turn — roll the dice on the map.";
-    if (youAreActive) return "Your turn";
-    return `Turn: ${activeName}`;
+    if (youAreActive) return "Now playing: You";
+    return `Now playing: ${activeName}`;
   })();
   const discardMid = (() => {
     if (game.phase !== "DISCARD") return null;
@@ -104,10 +101,10 @@ export function PhaseBanner({
             <motion.div
               key={`${game.phase}-${game.activePlayer}-${phaseKeyMid}`}
               className="phase-clean-mid"
-              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 2 }}
-              animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
-              exit={reduced ? { opacity: 0 } : { opacity: 0, y: -2 }}
-              transition={{ duration: dur.fast, ease: [0.2, 0, 0.2, 1] }}
+              initial={{ opacity: 0, y: 2 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -2 }}
+              transition={{ duration: 0.2, ease: [0.2, 0, 0.2, 1] }}
             >
               <span className="phase-chip">{phaseLabel}</span>
               <span className="phase-clean-text">

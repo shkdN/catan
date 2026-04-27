@@ -2,7 +2,6 @@ import { motion } from "framer-motion";
 import type { GameCommand, PlayerColorIndex } from "@catan/shared";
 import type { GameState } from "@catan/engine";
 import { ArrowDown, ArrowUp, Check, User, Users, X } from "lucide-react";
-import { usePrefersReducedMotion, motionDurations } from "../hooks/usePrefersReducedMotion";
 import { colorSlotForPlayer, PLAYER_ACCENT } from "../playerColorTheme";
 import { ResourcePile } from "./ResourcePile";
 
@@ -15,8 +14,6 @@ type Props = {
 };
 
 export function MapTradeOfferOverlay({ game, viewerIndex, playerNames, playerColorIndices, send }: Props) {
-  const reduced = usePrefersReducedMotion();
-  const dur = motionDurations(reduced);
   const offer = game.tradeOffer;
   if (!offer) return null;
 
@@ -59,14 +56,14 @@ export function MapTradeOfferOverlay({ game, viewerIndex, playerNames, playerCol
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: dur.med, ease: [0.2, 0, 0, 1] }}
+      transition={{ duration: 0.32, ease: [0.2, 0, 0, 1] }}
     >
       <motion.div
         className="map-trade-card"
         initial={{ scale: 0.94, y: 8, opacity: 0.7 }}
         animate={{ scale: 1, y: 0, opacity: 1 }}
         exit={{ scale: 0.95, y: 6, opacity: 0 }}
-        transition={{ duration: dur.slow, ease: [0.2, 0, 0.2, 1] }}
+        transition={{ duration: 0.5, ease: [0.2, 0, 0.2, 1] }}
       >
         <div className="map-trade-rows">
           <div className="map-trade-row">

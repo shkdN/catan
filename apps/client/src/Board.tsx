@@ -8,7 +8,6 @@ import { edgeMidpoint, hexCenterPixel, vertexPixel } from "@catan/engine";
 import { ResourceGlyph } from "./ui/ResourceGlyph";
 import type { MapTheme } from "./ui/mapThemeToggle.types";
 import { emptyGameVisualDeltas, type GameVisualDeltas } from "./hooks/gameVisualDeltas/types";
-import { usePrefersReducedMotion } from "./hooks/usePrefersReducedMotion";
 import { BoardRoadClipped } from "./board/BoardRoadClipped";
 import { BoardRoadSegment } from "./board/BoardRoadSegment";
 import { layoutBoardRoads } from "./board/roadLayout";
@@ -189,7 +188,6 @@ export default function Board({
   const spriteHref = (t: string) => TERRAIN_TILE_SPRITES[t] ?? TERRAIN_TILE_SPRITES.desert!;
 
   const isDark = mapTheme === "night";
-  const prefersReduced = usePrefersReducedMotion();
   const prevRobberRef = useRef<number | null>(null);
   const [robberSlide, setRobberSlide] = useState<{ x: number; y: number; id: number } | null>(null);
   const [robberPeek, setRobberPeek] = useState(false);
@@ -210,12 +208,11 @@ export default function Board({
     const cTo = hexCenterPixel(g, robberHex, HEX_SIZE);
     const cFrom = hexCenterPixel(g, fromH, HEX_SIZE);
     prevRobberRef.current = robberHex;
-    if (prefersReduced) return;
     const x = cFrom.x - cTo.x;
     const y = cFrom.y - cTo.y;
     robberSlideId.current += 1;
     setRobberSlide({ x, y, id: robberSlideId.current });
-  }, [state.graph, robberHex, prefersReduced]);
+  }, [state.graph, robberHex]);
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const [backing, setBacking] = useState<{
@@ -867,7 +864,6 @@ export default function Board({
                               clipId={`roadClip-${eid}`}
                               length={renderLength}
                               spawnR={spawnR}
-                              prefersReduced={prefersReduced}
                             >
                               <BoardRoadSegment
                                 length={renderLength}
@@ -1224,7 +1220,7 @@ export default function Board({
                 initial={robberSlide != null ? { x: robberSlide.x, y: robberSlide.y } : false}
                 animate={{ x: 0, y: 0 }}
                 transition={{
-                  duration: robberSlide != null ? (prefersReduced ? 0.01 : 0.8) : 0,
+                  duration: robberSlide != null ? 0.8 : 0,
                   ease: [0.4, 0, 0.2, 1],
                 }}
                 onAnimationComplete={() => {

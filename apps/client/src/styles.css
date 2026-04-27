@@ -632,6 +632,23 @@ body {
   animation: player-active-glow-dark 2.4s ease-in-out infinite;
 }
 
+[data-theme="dark"] .player-roster-turn-badge {
+  background: linear-gradient(180deg, #36563c 0%, #274230 100%);
+  border-color: rgba(129, 199, 132, 0.5);
+  color: #d7f0dc;
+  box-shadow:
+    inset 0 1px 0 rgba(203, 241, 210, 0.2),
+    0 0 0 1px rgba(129, 199, 132, 0.2),
+    0 0 12px rgba(102, 187, 106, 0.35);
+}
+
+[data-theme="dark"] .player-roster-turn-badge::before {
+  background: #d8f1dd;
+  box-shadow:
+    0 0 0 1px rgba(11, 48, 21, 0.5),
+    0 0 12px rgba(129, 199, 132, 0.85);
+}
+
 @keyframes player-active-glow-dark {
   0%,
   100% {
@@ -2138,6 +2155,38 @@ code {
   flex-shrink: 0;
 }
 
+.player-roster-turn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid rgba(110, 66, 12, 0.45);
+  background: linear-gradient(180deg, #f3d889 0%, #d69f3a 100%);
+  color: #2a1700;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 212, 0.7),
+    0 0 0 1px rgba(255, 203, 102, 0.28),
+    0 0 14px rgba(230, 180, 88, 0.38);
+}
+
+.player-roster-turn-badge::before {
+  content: "";
+  width: 0.44rem;
+  height: 0.44rem;
+  border-radius: 999px;
+  background: #fff4d6;
+  box-shadow:
+    0 0 0 1px rgba(79, 43, 6, 0.45),
+    0 0 12px rgba(255, 215, 128, 0.9);
+  animation: player-turn-dot-pulse 1.2s ease-in-out infinite;
+}
+
 .player-roster-awards {
   display: inline-flex;
   align-items: center;
@@ -2197,6 +2246,18 @@ code {
       0 0 50px 14px rgba(242, 167, 61, 0.35),
       inset 0 1px 0 rgba(255, 255, 255, 0.5),
       0 4px 20px rgba(0, 0, 0, 0.35);
+  }
+}
+
+@keyframes player-turn-dot-pulse {
+  0%,
+  100% {
+    transform: scale(0.9);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 1;
   }
 }
 
@@ -6756,34 +6817,6 @@ code {
   transform: scale(0.98);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .board-robber-figure {
-    transition: none;
-  }
-
-  .player-roster-card.is-turn {
-    animation: none;
-  }
-
-  .board-building-drop,
-  .board-building-drop--city {
-    animation: none;
-  }
-
-  .board-hit-pulse,
-  .board-hex-robber-ring,
-  .board-hex-produce-flash,
-  .bank-strip-cell--flash-in,
-  .bank-strip-cell--flash-out,
-  .lobby-panel,
-  .lobby-room-card,
-  .win-modal-confetti-piece,
-  .board-svg-water,
-  .board-dice-roll-hit--glow,
-  .board-dice-static--your-turn {
-    animation: none;
-  }
-}
 
 /* =========================================================================
    PHASE 2 — Menu hero, action tiles, modal dialogs, crests, wax seal,
@@ -7968,18 +8001,6 @@ code {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .menu-dialog-backdrop,
-  .menu-dialog,
-  .player-crest--pulse::before,
-  .lobby-scroll {
-    animation: none !important;
-  }
-  .menu-action-tile,
-  .wax-seal-chip {
-    transition: none !important;
-  }
-}
 
 /* =========================================================================
    Designed Select — custom dropdown (replaces native <select>) so the

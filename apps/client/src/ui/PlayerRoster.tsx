@@ -82,6 +82,7 @@ export function PlayerRoster({
                 <div className="player-roster-top">
                   <span className="player-roster-name">{name}</span>
                   <span className="player-roster-top-right">
+                    {isTurn && <span className="player-roster-turn-badge">Playing now</span>}
                     {(hasLongestRoad || hasLargestArmy) && (
                       <span className="player-roster-awards">
                         {hasLongestRoad && (

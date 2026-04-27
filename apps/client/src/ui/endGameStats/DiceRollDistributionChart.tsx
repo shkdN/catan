@@ -10,7 +10,6 @@ import {
   YAxis,
 } from "recharts";
 import { useDocumentTheme } from "../../hooks/useDocumentTheme";
-import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import { buildDiceRollBarData } from "./buildDiceRollBarData";
 import type { DiceHistogramEntry } from "./types";
 
@@ -20,7 +19,6 @@ type Props = {
 };
 
 export function DiceRollDistributionChart({ histogram, scaleMax }: Props) {
-  const reduced = usePrefersReducedMotion();
   const theme = useDocumentTheme();
   const data = useMemo(
     () => buildDiceRollBarData(histogram, theme),
@@ -96,7 +94,7 @@ export function DiceRollDistributionChart({ histogram, scaleMax }: Props) {
             dataKey="count"
             name="Rolled"
             radius={[5, 5, 0, 0]}
-            isAnimationActive={!reduced}
+            isAnimationActive
             maxBarSize={44}
           >
             {data.map((row) => (

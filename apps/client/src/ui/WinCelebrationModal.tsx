@@ -2,7 +2,6 @@ import { useEffect, useId, useMemo, useRef } from "react";
 import { motion } from "framer-motion";
 import { X } from "lucide-react";
 import { totalVp, type GameState } from "@catan/engine";
-import { usePrefersReducedMotion, motionDurations } from "../hooks/usePrefersReducedMotion";
 import { EndGameStatsPanel } from "./endGameStats/EndGameStatsPanel";
 
 type Props = {
@@ -67,8 +66,6 @@ export function WinCelebrationModal({
   onLeave,
   onViewBoard,
 }: Props) {
-  const reduced = usePrefersReducedMotion();
-  const dur = motionDurations(reduced);
   const titleId = useId();
   const subtitleId = useId();
   const anotherRef = useRef<HTMLButtonElement>(null);
@@ -107,7 +104,7 @@ export function WinCelebrationModal({
       role="presentation"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: dur.slow, ease: [0.2, 0, 0.2, 1] }}
+      transition={{ duration: 0.5, ease: [0.2, 0, 0.2, 1] }}
     >
       <div className="win-modal-confetti" aria-hidden>
         {confetti.map((c) => (
@@ -133,9 +130,9 @@ export function WinCelebrationModal({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={subtitleId}
-        initial={reduced ? { opacity: 0, scale: 0.98 } : { opacity: 0, scale: 0.92, y: 20 }}
+        initial={{ opacity: 0, scale: 0.92, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ duration: dur.slow, ease: [0.2, 0, 0.2, 1] }}
+        transition={{ duration: 0.5, ease: [0.2, 0, 0.2, 1] }}
       >
         <button
           type="button"

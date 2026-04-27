@@ -1,5 +1,4 @@
 import { useEffect, useRef } from "react";
-import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 
 type Variant = "menu" | "game";
 
@@ -23,10 +22,8 @@ const DPR_CAP = 2;
 export function CinematicBackdrop({ variant = "menu" }: Props) {
   const imageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const reduced = usePrefersReducedMotion();
 
   useEffect(() => {
-    if (reduced) return;
     const imgEl = imageRef.current;
     if (!imgEl) return;
     let mouseX = 0;
@@ -52,10 +49,9 @@ export function CinematicBackdrop({ variant = "menu" }: Props) {
       window.removeEventListener("mousemove", onMove);
       cancelAnimationFrame(raf);
     };
-  }, [reduced]);
+  }, []);
 
   useEffect(() => {
-    if (reduced) return;
     if (variant !== "menu") return;
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -139,7 +135,7 @@ export function CinematicBackdrop({ variant = "menu" }: Props) {
       window.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [reduced, variant]);
+  }, [variant]);
 
   return (
     <div className={`cinematic-backdrop cinematic-backdrop--${variant}`} aria-hidden>
