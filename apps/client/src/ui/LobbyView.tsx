@@ -44,7 +44,11 @@ const PHASE_TIMER_OPTS: { value: string; label: string }[] = [
   { value: "300", label: "5 minutes" },
 ];
 
-function lobbyTimerSettingsNote(roll: number | null, main: number | null, discard: number | null): string {
+function lobbyTimerSettingsNote(
+  roll: number | null,
+  main: number | null,
+  discard: number | null,
+): string {
   const r = roll == null ? "none" : `${roll} s`;
   const m = main == null ? "none" : `${main} s`;
   const d = discard == null ? "none" : `${discard} s`;
@@ -105,7 +109,10 @@ function HostLobbyControls({
         <div className="lobby-host-grid">
           <label className="field">
             <span>Players</span>
-            <Select value={startCount} onChange={(e) => setStartCount(Number(e.target.value) as 2 | 3 | 4)}>
+            <Select
+              value={startCount}
+              onChange={(e) => setStartCount(Number(e.target.value) as 2 | 3 | 4)}
+            >
               <option value={2}>2 players</option>
               <option value={3}>3 players</option>
               <option value={4}>4 players</option>
@@ -170,7 +177,9 @@ function HostLobbyControls({
             <Select
               className="lobby-turn-time-select"
               id={`${idPrefix}-discard-time`}
-              value={roomDiscardPhaseSecondsPerTurn == null ? "" : String(roomDiscardPhaseSecondsPerTurn)}
+              value={
+                roomDiscardPhaseSecondsPerTurn == null ? "" : String(roomDiscardPhaseSecondsPerTurn)
+              }
               onChange={(e) => {
                 const raw = e.target.value;
                 if (raw === "") onRoomDiscardPhaseSecondsPerTurn(null);
@@ -206,7 +215,11 @@ function HostLobbyControls({
           </div>
         </div>
       </div>
-      <button type="button" className="btn-primary lobby-start-btn glow-bronze" onClick={onStartGame}>
+      <button
+        type="button"
+        className="btn-primary lobby-start-btn glow-bronze"
+        onClick={onStartGame}
+      >
         Start the Match
       </button>
     </div>
@@ -313,10 +326,7 @@ function InRoomLobbyCard({
   | "onAddBot"
 >) {
   const ids = useId();
-  const inviteUrl = useMemo(
-    () => `${window.location.origin}/room/${roomCode}`,
-    [roomCode],
-  );
+  const inviteUrl = useMemo(() => `${window.location.origin}/room/${roomCode}`, [roomCode]);
   return (
     <div className="lobby-room-page">
       <div className="lobby-scroll surface-parchment frame-bronze">
@@ -330,59 +340,65 @@ function InRoomLobbyCard({
         <p className="lobby-scroll-lead">
           Share the code or link with your group. The match begins when the host raises the banner.
         </p>
-        <LobbyPlayerRoster
-          roomVersion={version}
-          lobbyPlayerNames={lobbyPlayerNames}
-          lobbyPlayerColorIndices={lobbyPlayerColorIndices}
-          lobbyPlayerIsBot={lobbyPlayerIsBot}
-          viewerPlayerIndex={viewerPlayerIndex}
-          isHost={isHost}
-          onKickPlayer={onKickPlayer}
-          onSetPlayerColor={onSetPlayerColor}
-          onSetBotLobby={onSetBotLobby}
-          expectedCount={startCount}
-        />
-        {isHost && onAddBot && lobbyPlayerNames.length < startCount ? (
-          <div className="lobby-add-bot-row">
-            <button type="button" className="btn-ghost btn-compact" onClick={onAddBot}>
-              Add bot
-            </button>
-          </div>
-        ) : null}
-        {!isHost && (
-          <p className="lobby-wait-note">
-            You're at the table. The host will sound the horn to begin.
-          </p>
-        )}
-        {!isHost ? (
-          <p className="card-muted lobby-turn-time-note">
-            {lobbyTimerSettingsNote(
-              roomRollPhaseSecondsPerTurn,
-              roomMainPhaseSecondsPerTurn,
-              roomDiscardPhaseSecondsPerTurn,
+        <div className={`lobby-scroll-main${isHost ? "" : " lobby-scroll-main--solo"}`}>
+          <section className="lobby-scroll-main-left">
+            <LobbyPlayerRoster
+              roomVersion={version}
+              lobbyPlayerNames={lobbyPlayerNames}
+              lobbyPlayerColorIndices={lobbyPlayerColorIndices}
+              lobbyPlayerIsBot={lobbyPlayerIsBot}
+              viewerPlayerIndex={viewerPlayerIndex}
+              isHost={isHost}
+              onKickPlayer={onKickPlayer}
+              onSetPlayerColor={onSetPlayerColor}
+              onSetBotLobby={onSetBotLobby}
+              expectedCount={startCount}
+            />
+            {isHost && onAddBot && lobbyPlayerNames.length < startCount ? (
+              <div className="lobby-add-bot-row">
+                <button type="button" className="btn-ghost btn-compact" onClick={onAddBot}>
+                  Add bot
+                </button>
+              </div>
+            ) : null}
+            {!isHost ? (
+              <p className="card-muted lobby-turn-time-note">
+                {lobbyTimerSettingsNote(
+                  roomRollPhaseSecondsPerTurn,
+                  roomMainPhaseSecondsPerTurn,
+                  roomDiscardPhaseSecondsPerTurn,
+                )}
+              </p>
+            ) : null}
+          </section>
+          <aside className="lobby-scroll-main-right">
+            {!isHost && (
+              <p className="lobby-wait-note">
+                You're at the table. The host will sound the horn to begin.
+              </p>
             )}
-          </p>
-        ) : null}
-        {isHost ? (
-          <HostLobbyControls
-            idPrefix={ids}
-            roomPublic={roomPublic}
-            onSetRoomPublic={onSetRoomPublic}
-            startCount={startCount}
-            setStartCount={setStartCount}
-            victoryPointsToWin={victoryPointsToWin}
-            setVictoryPointsToWin={setVictoryPointsToWin}
-            beginnerMap={beginnerMap}
-            setBeginnerMap={setBeginnerMap}
-            roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
-            roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
-            roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
-            onRoomRollPhaseSecondsPerTurn={onRoomRollPhaseSecondsPerTurn}
-            onRoomMainPhaseSecondsPerTurn={onRoomMainPhaseSecondsPerTurn}
-            onRoomDiscardPhaseSecondsPerTurn={onRoomDiscardPhaseSecondsPerTurn}
-            onStartGame={onStartGame}
-          />
-        ) : null}
+            {isHost ? (
+              <HostLobbyControls
+                idPrefix={ids}
+                roomPublic={roomPublic}
+                onSetRoomPublic={onSetRoomPublic}
+                startCount={startCount}
+                setStartCount={setStartCount}
+                victoryPointsToWin={victoryPointsToWin}
+                setVictoryPointsToWin={setVictoryPointsToWin}
+                beginnerMap={beginnerMap}
+                setBeginnerMap={setBeginnerMap}
+                roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
+                roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
+                roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
+                onRoomRollPhaseSecondsPerTurn={onRoomRollPhaseSecondsPerTurn}
+                onRoomMainPhaseSecondsPerTurn={onRoomMainPhaseSecondsPerTurn}
+                onRoomDiscardPhaseSecondsPerTurn={onRoomDiscardPhaseSecondsPerTurn}
+                onStartGame={onStartGame}
+              />
+            ) : null}
+          </aside>
+        </div>
       </div>
     </div>
   );
