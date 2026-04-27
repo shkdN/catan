@@ -2640,6 +2640,22 @@ code {
   overflow: hidden;
 }
 
+.app-main--play .game-shell.map-theme-day {
+  background:
+    radial-gradient(ellipse 120% 90% at 50% -15%, rgba(184, 229, 255, 0.34) 0%, transparent 62%),
+    linear-gradient(180deg, #f3e3c9 0%, #dfbf93 58%, #c89a68 100%);
+  border-radius: 12px;
+  padding: 0.45rem;
+}
+
+.app-main--play .game-shell.map-theme-night {
+  background:
+    radial-gradient(ellipse 120% 90% at 50% -20%, rgba(46, 72, 106, 0.24) 0%, transparent 58%),
+    linear-gradient(180deg, #2a1a10 0%, #1f130c 58%, #170f08 100%);
+  border-radius: 12px;
+  padding: 0.45rem;
+}
+
 .player-roster-scroll {
   flex-shrink: 0;
   overflow-x: auto;
@@ -2722,6 +2738,54 @@ code {
   position: relative;
 }
 
+.app-main--play .board-frame.map-theme-day {
+  background: radial-gradient(
+    ellipse 80% 60% at 50% 50%,
+    #55a8cf 0%,
+    #3e8bb5 34%,
+    #2c6b92 72%,
+    #205170 100%
+  );
+  border-color: #7b5130;
+  outline-color: rgba(235, 202, 150, 0.7);
+  box-shadow:
+    inset 0 0 0 3px rgba(86, 54, 28, 0.45),
+    inset 0 2px 0 rgba(255, 236, 205, 0.3),
+    inset 0 -2px 0 rgba(34, 20, 11, 0.25),
+    inset 0 0 48px rgba(18, 10, 5, 0.22),
+    0 10px 24px rgba(12, 24, 34, 0.38);
+}
+
+.map-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.22rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid rgba(37, 24, 15, 0.55);
+  background: rgba(251, 236, 207, 0.92);
+  color: #3e2a1a;
+  box-shadow: 0 2px 8px rgba(6, 12, 18, 0.26);
+}
+
+.map-theme-toggle-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.board-frame.map-theme-night .map-theme-toggle,
+.game-shell.map-theme-night .map-theme-toggle {
+  border-color: rgba(196, 179, 147, 0.38);
+  background: rgba(11, 19, 27, 0.84);
+  color: #d6c3a2;
+}
+
+.phase-banner-right .map-theme-toggle {
+  margin-right: 0.15rem;
+}
+
 .app-main--play .board-frame::before {
   content: "";
   position: absolute;
@@ -2787,6 +2851,14 @@ code {
 
 .board-svg-hex-skin {
   filter: saturate(1.08) contrast(1.06) brightness(0.98);
+}
+
+.board-frame.map-theme-day .board-svg-hex-skin {
+  filter: saturate(1.16) contrast(1.04) brightness(1.08);
+}
+
+.board-frame.map-theme-night .board-svg-hex-skin {
+  filter: saturate(0.96) contrast(1.08) brightness(0.88);
 }
 
 [data-theme="dark"] .board-svg .board-harbor-pier {
@@ -2903,6 +2975,16 @@ code {
     0 0 0 1px rgba(181, 140, 63, 0.4),
     0 10px 24px rgba(0, 0, 0, 0.5);
   color: var(--ink-on-stone);
+}
+
+.game-shell.map-theme-day .phase-banner--play {
+  background-color: #b37744;
+  border-color: #7f532f;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 237, 211, 0.42),
+    inset 0 -2px 0 rgba(77, 44, 20, 0.34),
+    0 0 0 1px rgba(230, 196, 142, 0.5),
+    0 10px 24px rgba(94, 63, 34, 0.34);
 }
 
 .phase-banner-left {
@@ -3734,6 +3816,27 @@ code {
     0 0 0 1px rgba(181, 140, 63, 0.4),
     0 10px 24px rgba(0, 0, 0, 0.5);
   padding: 0.6rem 0.55rem;
+}
+
+.game-shell.map-theme-day .game-sidebar {
+  background:
+    linear-gradient(180deg, rgba(255, 224, 177, 0.28), transparent 30%),
+    linear-gradient(180deg, transparent 70%, rgba(72, 45, 25, 0.22) 100%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(180, 128, 73, 0.2) 0px,
+      rgba(0, 0, 0, 0) 2px,
+      rgba(104, 70, 40, 0.16) 6px,
+      rgba(169, 121, 73, 0.08) 11px,
+      rgba(0, 0, 0, 0) 17px
+    ),
+    #9a663d;
+  border-color: #6c4529;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 198, 0.44),
+    inset 0 -2px 0 rgba(58, 35, 18, 0.28),
+    0 0 0 1px rgba(235, 200, 145, 0.52),
+    0 10px 24px rgba(70, 44, 24, 0.34);
 }
 
 .game-sidebar-inner {

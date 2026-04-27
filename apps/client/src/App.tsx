@@ -46,6 +46,7 @@ import { computeGameVisualDeltas } from "./hooks/gameVisualDeltas/computeGameVis
 import { emptyGameVisualDeltas, type GameVisualDeltas } from "./hooks/gameVisualDeltas/types";
 import type { ChatEntry } from "./chat/types";
 import { GameChatPanel } from "./ui/GameChatPanel";
+import type { MapTheme } from "./ui/mapThemeToggle.types";
 
 const envSocket = import.meta.env.VITE_SOCKET_URL;
 const SOCKET_URL =
@@ -56,6 +57,7 @@ const SOCKET_URL =
       : undefined;
 
 const PLAYER_NAME_STORAGE_KEY = "islandMatchPlayerName";
+const MAP_THEME_STORAGE_KEY = "islandMatchMapTheme";
 
 const MAP_TOAST_STICKY_DISCARD_WAIT_ID = "map-toast-discard-wait";
 const MAP_TOAST_STICKY_ROBBER_WAIT_ID = "map-toast-robber-wait";
@@ -78,6 +80,15 @@ function normalizePathRoomCode(raw: string | undefined): string {
   return (raw ?? "").toUpperCase().trim();
 }
 
+function readStoredMapTheme(): MapTheme {
+  try {
+    const value = localStorage.getItem(MAP_THEME_STORAGE_KEY);
+    return value === "day" ? "day" : "night";
+  } catch {
+    return "night";
+  }
+}
+
 export default function PlayApp() {
   const { roomCode: roomCodeParam } = useParams<{ roomCode: string }>();
   const urlRoomCode = normalizePathRoomCode(roomCodeParam);
@@ -97,6 +108,7 @@ export default function PlayApp() {
   const [playerIsBot, setPlayerIsBot] = useState<boolean[]>([]);
   const [playerColorIndices, setPlayerColorIndices] = useState<PlayerColorIndex[]>([]);
   const [name, setName] = useState(() => readStoredPlayerName() ?? generateRandomName());
+  const [mapTheme, setMapTheme] = useState<MapTheme>(() => readStoredMapTheme());
   const [joinCode, setJoinCode] = useState("");
   const [game, setGame] = useState<GameState | null>(null);
   const [version, setVersion] = useState(0);
@@ -297,6 +309,12 @@ export default function PlayApp() {
       // ignore quota / private mode
     }
   }, [name]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(MAP_THEME_STORAGE_KEY, mapTheme);
+    } catch {}
+  }, [mapTheme]);
 
   const clearRoomSessionState = useCallback(() => {
     dismissMapToast();
@@ -1289,6 +1307,7 @@ export default function PlayApp() {
         )}
         {game && playerIndex !== null && (
           <GameView
+            mapTheme={mapTheme}
             phaseBanner={
               <PhaseBanner
                 game={game}
@@ -1296,11 +1315,13 @@ export default function PlayApp() {
                 playerNames={namesForRoster}
                 viewerIndex={playerIndex}
                 viewerIsActive={Boolean(active)}
+                mapTheme={mapTheme}
+                onMapThemeChange={setMapTheme}
                 onLeave={leaveRoom}
               />
             }
             board={
-              <div className="board-frame">
+              <div className={`board-frame map-theme-${mapTheme}`}>
                 <BoardCanvas
                   game={game}
                   viewerIsActive={Boolean(active)}
@@ -1313,6 +1334,7 @@ export default function PlayApp() {
                 >
                   <Board
                     state={game}
+                    mapTheme={mapTheme}
                     playerColorIndices={playerColorIndices}
                     highlightVertices={hv}
                     highlightEdges={he}

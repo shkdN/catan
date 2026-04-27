@@ -3,6 +3,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { totalVp, type GameState } from "@catan/engine";
 import { usePrefersReducedMotion, motionDurations } from "../hooks/usePrefersReducedMotion";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { MapThemeToggle } from "./MapThemeToggle";
+import type { MapTheme } from "./mapThemeToggle.types";
 
 type Props = {
   game: GameState;
@@ -10,6 +12,8 @@ type Props = {
   playerNames: string[];
   viewerIndex: number;
   viewerIsActive: boolean;
+  mapTheme: MapTheme;
+  onMapThemeChange: (nextTheme: MapTheme) => void;
   onLeave?: () => void;
 };
 
@@ -48,6 +52,8 @@ export function PhaseBanner({
   playerNames,
   viewerIndex,
   viewerIsActive,
+  mapTheme,
+  onMapThemeChange,
   onLeave,
 }: Props) {
   const reduced = usePrefersReducedMotion();
@@ -112,6 +118,7 @@ export function PhaseBanner({
         </div>
 
         <div className="phase-banner-right">
+          <MapThemeToggle theme={mapTheme} onThemeChange={onMapThemeChange} />
           {onLeave ? (
             <button
               type="button"

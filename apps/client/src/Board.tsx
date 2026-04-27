@@ -6,6 +6,7 @@ import { TERRAIN_TILE_SPRITES } from "./tileAssets";
 import type { BoardGraph, GameState, HarborKind } from "@catan/engine";
 import { edgeMidpoint, hexCenterPixel, vertexPixel } from "@catan/engine";
 import { ResourceGlyph } from "./ui/ResourceGlyph";
+import type { MapTheme } from "./ui/mapThemeToggle.types";
 import { emptyGameVisualDeltas, type GameVisualDeltas } from "./hooks/gameVisualDeltas/types";
 import { usePrefersReducedMotion } from "./hooks/usePrefersReducedMotion";
 import { BoardRoadClipped } from "./board/BoardRoadClipped";
@@ -113,6 +114,7 @@ function DockResourceIcon({ resource }: { resource: Resource }) {
 
 type Props = {
   state: GameState;
+  mapTheme: MapTheme;
   highlightVertices: Set<number>;
   highlightEdges: Set<number>;
   highlightHexes: Set<number>;
@@ -127,6 +129,7 @@ type Props = {
 
 export default function Board({
   state,
+  mapTheme,
   highlightVertices,
   highlightEdges,
   highlightHexes,
@@ -185,7 +188,7 @@ export default function Board({
 
   const spriteHref = (t: string) => TERRAIN_TILE_SPRITES[t] ?? TERRAIN_TILE_SPRITES.desert!;
 
-  const isDark = true;
+  const isDark = mapTheme === "night";
   const prefersReduced = usePrefersReducedMotion();
   const prevRobberRef = useRef<number | null>(null);
   const [robberSlide, setRobberSlide] = useState<{ x: number; y: number; id: number } | null>(null);
@@ -330,10 +333,10 @@ export default function Board({
             r={Math.max(maxX - minX, maxY - minY) * 0.75}
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0%" stopColor="#1f5b78" />
-            <stop offset="35%" stopColor="#164a66" />
-            <stop offset="70%" stopColor="#0c2a3a" />
-            <stop offset="100%" stopColor="#04121a" />
+            <stop offset="0%" stopColor="#9fe1ff" />
+            <stop offset="38%" stopColor="#72c6f1" />
+            <stop offset="72%" stopColor="#4ca3d0" />
+            <stop offset="100%" stopColor="#357ea8" />
           </radialGradient>
           <radialGradient
             id="oceanDepthNight"
