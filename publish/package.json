@@ -1,9 +1,9 @@
 {
-  "name": "pebblepost",
+  "name": "glasswick",
   "version": "1.0.0",
   "type": "module",
   "bin": {
-    "pebblepost": "bin/pebblepost.mjs"
+    "glasswick": "bin/glasswick.mjs"
   },
   "files": [
     "bin",

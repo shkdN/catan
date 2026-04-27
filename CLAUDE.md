@@ -2,7 +2,7 @@
 
 ## Publishing — what "publish" means in this project
 
-This monorepo is published to npm as a single package called **`pebblepost`**, which bundles the server + built web client into a runnable CLI (`npx pebblepost`). The package source lives under `publish/` (separate from the workspace dev setup).
+This monorepo is published to npm as a single package called **`glasswick`**, which bundles the server + built web client into a runnable CLI (`npx glasswick`). The package source lives under `publish/` (separate from the workspace dev setup).
 
 ### Release flow
 
@@ -19,7 +19,7 @@ The version in `publish/package.json` and the tag must match. `0.2.0` ↔ `v0.2.
 
 ### After publish
 
-OpenShift / Docker pods running pebblepost have a supervisor (`--watch-updates`, default-on in the Dockerfile) that polls `registry.npmjs.org/pebblepost/latest` every 5 min. When a newer version is detected, the process exits cleanly and the orchestrator restarts the pod, which re-runs `npm install -g pebblepost@latest` and starts the new release. No manual deploy.
+OpenShift / Docker pods running glasswick have a supervisor (`--watch-updates`, default-on in the Dockerfile) that polls `registry.npmjs.org/glasswick/latest` every 5 min. When a newer version is detected, the process exits cleanly and the orchestrator restarts the pod, which re-runs `npm install -g glasswick@latest` and starts the new release. No manual deploy.
 
 ### Required GitHub secret
 
@@ -35,7 +35,7 @@ If a tag's publish step fails because the version already exists on npm, bump to
 - `apps/server` — Express + Socket.IO server (entry: `apps/server/src/index.ts`); supports `STATIC_ROOT`, `PORT`, `HOST` env vars
 - `packages/engine` — game logic
 - `packages/shared` — shared types/constants
-- `publish/` — npm package source: `package.json`, `bin/pebblepost.mjs` (CLI), `scripts/build.mjs` (esbuild bundler), `Dockerfile`
+- `publish/` — npm package source: `package.json`, `bin/glasswick.mjs` (CLI), `scripts/build.mjs` (esbuild bundler), `Dockerfile`
 - `.github/workflows/publish.yml` — tag-triggered npm publish workflow
 
 ## Common commands

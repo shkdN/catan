@@ -8,12 +8,12 @@ import { readFileSync } from "node:fs";
 const here = dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(readFileSync(resolve(here, "..", "package.json"), "utf8"));
 
-const HELP = `pebblepost v${pkg.version}
+const HELP = `glasswick v${pkg.version}
 
 Run the complete game (server + web client) on your machine.
 
 Usage:
-  pebblepost [options]
+  glasswick [options]
 
 Options:
   --port <n>            Port to listen on (default 3001, or PORT env)
@@ -22,7 +22,7 @@ Options:
   --watch-updates       Poll the npm registry; exit 0 when a newer version is
                         published so the container orchestrator can restart
                         with the new release. Also enabled by setting
-                        PEBBLEPOST_WATCH_UPDATES=1.
+                        GLASSWICK_WATCH_UPDATES=1.
   --update-interval <s> Seconds between registry checks (default 300)
   -h, --help            Show this help
 `;
@@ -54,9 +54,9 @@ if (parsed.values.help) {
 const port = parsed.values.port ?? process.env.PORT ?? "3001";
 const host = parsed.values.host ?? process.env.HOST ?? "0.0.0.0";
 const watchUpdates =
-  parsed.values["watch-updates"] || process.env.PEBBLEPOST_WATCH_UPDATES === "1";
+  parsed.values["watch-updates"] || process.env.GLASSWICK_WATCH_UPDATES === "1";
 const updateIntervalSec = Number(
-  parsed.values["update-interval"] ?? process.env.PEBBLEPOST_UPDATE_INTERVAL ?? "300",
+  parsed.values["update-interval"] ?? process.env.GLASSWICK_UPDATE_INTERVAL ?? "300",
 );
 
 process.env.PORT = String(port);
@@ -78,19 +78,19 @@ await import(pathToFileURL(resolve(here, "..", "dist", "server.mjs")).href);
 function startUpdateWatcher() {
   const intervalMs = Math.max(30, updateIntervalSec) * 1000;
   console.log(
-    `[pebblepost] update watcher enabled (current=${pkg.version}, interval=${updateIntervalSec}s)`,
+    `[glasswick] update watcher enabled (current=${pkg.version}, interval=${updateIntervalSec}s)`,
   );
   const tick = async () => {
     try {
       const latest = await fetchLatestVersion(pkg.name);
       if (latest && isNewer(latest, pkg.version)) {
         console.log(
-          `[pebblepost] new version detected: ${latest} (running ${pkg.version}). Exiting for restart.`,
+          `[glasswick] new version detected: ${latest} (running ${pkg.version}). Exiting for restart.`,
         );
         process.exit(0);
       }
     } catch (err) {
-      console.warn(`[pebblepost] update check failed: ${err?.message ?? err}`);
+      console.warn(`[glasswick] update check failed: ${err?.message ?? err}`);
     }
   };
   setTimeout(tick, intervalMs).unref();

@@ -1,7 +1,7 @@
 FROM node:20-alpine
 
 ENV NODE_ENV=production \
-    PEBBLEPOST_WATCH_UPDATES=1 \
+    GLASSWICK_WATCH_UPDATES=1 \
     HOST=0.0.0.0 \
     PORT=3001 \
     NPM_CONFIG_PREFIX=/home/app/.npm-global \
@@ -17,6 +17,6 @@ WORKDIR /home/app
 
 EXPOSE 3001
 
-RUN npm install -g pebblepost@latest
+RUN npm install -g glasswick@latest
 
-ENTRYPOINT ["/bin/sh", "-c", "npm install -g pebblepost@latest >/dev/null 2>&1 || true; exec pebblepost"]
+ENTRYPOINT ["/bin/sh", "-c", "npm install -g glasswick@latest >/dev/null 2>&1 || true; exec glasswick"]
