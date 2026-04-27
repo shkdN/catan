@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-// pebblepost CLI: serves the prebuilt web client and websocket game server
-// from a single Node process.
-//
-// With --watch-updates (or PEBBLEPOST_WATCH_UPDATES=1), the CLI runs as a
-// supervisor that periodically polls the npm registry. When a newer version
-// of pebblepost is published, the supervisor exits with code 0 so the
-// container orchestrator (e.g. OpenShift) restarts the pod, which re-installs
-// the latest version on startup.
-
 import { parseArgs } from "node:util";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, resolve } from "node:path";

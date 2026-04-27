@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// Build the publishable package: bundle the server, copy the built client,
-// and stage everything under publish/dist for `npm publish`.
 import { execSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
