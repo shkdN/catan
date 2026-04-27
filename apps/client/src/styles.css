@@ -2836,6 +2836,12 @@ code {
   stroke-opacity: 0.95;
 }
 
+.game-shell.map-theme-night .board-svg .board-harbor-pier {
+  stroke: #d9e5e8;
+  stroke-opacity: 0.9;
+  filter: drop-shadow(0 1px 1.5px rgba(3, 10, 18, 0.75));
+}
+
 .board-svg .board-harbor-chip {
   fill: var(--parchment);
   stroke: var(--wood-dark);
