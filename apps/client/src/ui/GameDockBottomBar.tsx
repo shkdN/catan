@@ -204,6 +204,8 @@ export function GameDockBottomBar({
     if (!popOpen) return;
     const onPointerDown = (e: PointerEvent) => {
       const root = devPopoverRootRef.current;
+      const target = e.target;
+      if (target instanceof Element && target.closest(".ui-select-popup")) return;
       if (!root?.contains(e.target as Node)) {
         setDevListOpen(false);
         setOpenDevKind(null);
