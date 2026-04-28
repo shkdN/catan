@@ -14,4 +14,5 @@ export type LobbyPlayerRosterProps = {
   onKickPlayer?: (playerIndex: number) => void;
   onSetPlayerColor?: (colorIndex: PlayerColorIndex) => void;
   onSetBotLobby?: (playerIndex: number, name: string, colorIndex: PlayerColorIndex) => void;
+  expectedCount: number;
 };

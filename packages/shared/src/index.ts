@@ -119,7 +119,7 @@ export type WireServerMessage =
       /** Set when `event` is `"left"`. */
       reason?: PlayerPresenceReason;
     }
-  | { type: "PUBLIC_ROOMS"; rooms: PublicRoomSummary[] }
+  | { type: "PUBLIC_ROOMS"; rooms: PublicRoomSummary[]; totalPlayers: number }
   | { type: "ROOM_STATUS"; roomCode: string; status: RoomInviteStatus }
   | { type: "KICKED"; message?: string }
   | { type: "ERROR"; code: WireErrorCode; message: string }

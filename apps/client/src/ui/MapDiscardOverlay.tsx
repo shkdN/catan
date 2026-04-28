@@ -5,7 +5,6 @@ import type { GameCommand, Resource } from "@catan/shared";
 import { RESOURCES } from "@catan/shared";
 import type { GameState } from "@catan/engine";
 import { Check, CircleArrowDown } from "lucide-react";
-import { usePrefersReducedMotion, motionDurations } from "../hooks/usePrefersReducedMotion";
 import { useSharedDiscardCountdown } from "../hooks/useSharedDiscardCountdown";
 import { ResourceGlyph } from "./ResourceGlyph";
 import { TurnTimerPill } from "./TurnTimerPill";
@@ -72,8 +71,6 @@ export function MapDiscardOverlay({
   discardTimerDeadlineMs,
   discardTimerPausedLeftMs,
 }: Props) {
-  const reduced = usePrefersReducedMotion();
-  const dur = motionDurations(reduced);
   const discardSecondsLeft = useSharedDiscardCountdown(
     game.phase,
     roomDiscardPhaseSecondsPerTurn,
@@ -115,7 +112,7 @@ export function MapDiscardOverlay({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: dur.med, ease: [0.2, 0, 0, 1] }}
+      transition={{ duration: 0.32, ease: [0.2, 0, 0, 1] }}
     >
       <motion.div
         className="map-discard-panel"
@@ -124,7 +121,7 @@ export function MapDiscardOverlay({
         initial={{ scale: 0.95, y: 10, opacity: 0.8 }}
         animate={{ scale: 1, y: 0, opacity: 1 }}
         exit={{ scale: 0.97, y: 8, opacity: 0 }}
-        transition={{ duration: dur.slow, ease: [0.2, 0, 0.2, 1] }}
+        transition={{ duration: 0.5, ease: [0.2, 0, 0.2, 1] }}
       >
         <header className="map-discard-header">
           <span className="map-discard-header-icon" aria-hidden>

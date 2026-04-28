@@ -3,6 +3,7 @@ import { RESOURCES } from "@catan/shared";
 import type { GameCommand, Resource } from "@catan/shared";
 import type { GameState } from "@catan/engine";
 import type { GroupedDevRow } from "./types";
+import { Select } from "../Select";
 
 type Props = {
   g: GroupedDevRow;
@@ -106,13 +107,13 @@ export function DevPlayPanel({
         <div className="bottom-bar-dev-actions">
           <label className="field">
             <span>Resource</span>
-            <select value={monoPick} onChange={(e) => setMonoPick(e.target.value as Resource)}>
+            <Select value={monoPick} onChange={(e) => setMonoPick(e.target.value as Resource)}>
               {RESOURCES.map((r) => (
                 <option key={r} value={r}>
                   {r}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <button
             type="button"
@@ -138,23 +139,23 @@ export function DevPlayPanel({
         <div className="bottom-bar-dev-actions">
           <label className="field">
             <span>Pick 1</span>
-            <select value={yop[0]} onChange={(e) => setYop([e.target.value as Resource, yop[1]])}>
+            <Select value={yop[0]} onChange={(e) => setYop([e.target.value as Resource, yop[1]])}>
               {RESOURCES.map((r) => (
                 <option key={r} value={r}>
                   {r}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="field">
             <span>Pick 2</span>
-            <select value={yop[1]} onChange={(e) => setYop([yop[0], e.target.value as Resource])}>
+            <Select value={yop[1]} onChange={(e) => setYop([yop[0], e.target.value as Resource])}>
               {RESOURCES.map((r) => (
                 <option key={`b-${r}`} value={r}>
                   {r}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <button
             type="button"

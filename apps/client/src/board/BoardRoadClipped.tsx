@@ -5,7 +5,6 @@ type Props = {
   clipId: string;
   length: number;
   spawnR: boolean;
-  prefersReduced: boolean;
   children: ReactNode;
 };
 
@@ -20,7 +19,6 @@ export function BoardRoadClipped({
   clipId,
   length,
   spawnR,
-  prefersReduced,
   children,
 }: Props) {
   const rectRef = useRef<SVGRectElement | null>(null);
@@ -29,7 +27,7 @@ export function BoardRoadClipped({
     const rect = rectRef.current;
     if (!rect || length <= 0) return;
 
-    if (!spawnR || prefersReduced) {
+    if (!spawnR) {
       rect.setAttribute("width", String(length));
       return;
     }
@@ -57,7 +55,7 @@ export function BoardRoadClipped({
       cancelled = true;
       cancelAnimationFrame(raf);
     };
-  }, [length, spawnR, prefersReduced]);
+  }, [length, spawnR]);
 
   const hx = length / 2;
   const h = CLIP_PAD_Y * 2 + 12;

@@ -3,6 +3,7 @@ import { PLAYER_COLOR_SLOT_COUNT, type PlayerColorIndex } from "@catan/shared";
 import { PLAYER_ACCENT, PLAYER_COLOR_LABELS } from "../playerColorTheme";
 import { ColorPickerDialog } from "./ColorPickerDialog";
 import { slotsTakenByOtherPlayers } from "./colorPickerLogic";
+import { PlayerCrest } from "./menu/PlayerCrest";
 import type { LobbyColorPickerTarget, LobbyPlayerRosterProps } from "./lobbyPlayerRoster.types";
 
 const BOT_NAME_MAX = 48;
@@ -17,6 +18,7 @@ export function LobbyPlayerRoster({
   onKickPlayer,
   onSetPlayerColor,
   onSetBotLobby,
+  expectedCount,
 }: LobbyPlayerRosterProps) {
   const [colorPickerTarget, setColorPickerTarget] = useState<LobbyColorPickerTarget | null>(null);
 
@@ -65,10 +67,11 @@ export function LobbyPlayerRoster({
 
   const closePicker = useCallback(() => setColorPickerTarget(null), []);
 
-  if (lobbyPlayerNames.length === 0) return null;
+  const totalSlots = Math.max(expectedCount, lobbyPlayerNames.length);
+
   return (
-    <div className="lobby-players-block">
-      <p className="lobby-roster-title">In this room</p>
+    <div className="lobby-crest-roster">
+      <p className="lobby-crest-roster-title engraved-ink">At the Table</p>
       {colorPickerTarget ? (
         <ColorPickerDialog
           open
@@ -78,75 +81,100 @@ export function LobbyPlayerRoster({
           onPick={handleColorPicked}
         />
       ) : null}
-      <ul className="lobby-roster">
-        {lobbyPlayerNames.map((playerName, i) => {
+      <ul className="lobby-crest-list">
+        {Array.from({ length: totalSlots }, (_, i) => {
+          const playerName = lobbyPlayerNames[i];
+          const occupied = Boolean(playerName);
+          if (!occupied) {
+            return (
+              <li key={`empty-${i}`} className="lobby-crest-item lobby-crest-item--empty">
+                <span className="lobby-crest-slot-placeholder" aria-hidden>
+                  <span className="lobby-crest-slot-glyph">?</span>
+                </span>
+                <div className="lobby-crest-item-body">
+                  <span className="lobby-crest-name lobby-crest-name--empty">Waiting for settler…</span>
+                  <span className="lobby-crest-meta">Seat {i + 1}</span>
+                </div>
+              </li>
+            );
+          }
           const myColor =
             lobbyPlayerColorIndices[i] ?? ((i % PLAYER_COLOR_SLOT_COUNT) as PlayerColorIndex);
-          const hostCanEditBot = Boolean(isHost && onSetBotLobby && lobbyPlayerIsBot[i]);
+          const isViewer = viewerPlayerIndex === i;
+          const isHostSlot = i === 0;
+          const isBot = lobbyPlayerIsBot[i];
+          const hostCanEditBot = Boolean(isHost && onSetBotLobby && isBot);
+          const monogram = (playerName || "?").slice(0, 1);
           return (
-            <li key={i} className="lobby-roster-item">
-              {hostCanEditBot ? (
-                <input
-                  className="lobby-bot-name-input"
-                  key={`bot-name-${i}-${roomVersion}`}
-                  defaultValue={playerName}
-                  maxLength={BOT_NAME_MAX}
-                  aria-label={`Bot ${i + 1} name`}
-                  onBlur={(e) => {
-                    if (!onSetBotLobby) return;
-                    const v = e.currentTarget.value.trim().slice(0, BOT_NAME_MAX);
-                    if (!v) {
-                      e.currentTarget.value = playerName;
-                      return;
-                    }
-                    if (v === playerName.trim()) return;
-                    onSetBotLobby(i, v, myColor);
-                  }}
-                />
-              ) : (
-                <span className="lobby-player-name">{playerName}</span>
-              )}
-              {i === 0 ? <span className="lobby-player-badge">Host</span> : null}
-              {lobbyPlayerIsBot[i] ? <span className="lobby-player-badge">Bot</span> : null}
-              {viewerPlayerIndex === i ? (
-                <span className="lobby-player-badge lobby-player-badge--you">You</span>
-              ) : null}
-              <div className="lobby-color-row">
-                <span
-                  className="lobby-color-preview"
-                  style={{ backgroundColor: PLAYER_ACCENT[myColor] }}
-                  title={PLAYER_COLOR_LABELS[myColor]}
-                />
-                {viewerPlayerIndex === i && onSetPlayerColor ? (
+            <li
+              key={`${i}-${playerName}-${roomVersion}`}
+              className={`lobby-crest-item${isViewer ? " lobby-crest-item--you" : ""}`}
+            >
+              <PlayerCrest colorIndex={myColor} size="md" monogram={monogram} pulse={isHostSlot} />
+              <div className="lobby-crest-item-body">
+                {hostCanEditBot ? (
+                  <input
+                    className="lobby-bot-name-input"
+                    key={`bot-name-${i}-${roomVersion}`}
+                    defaultValue={playerName}
+                    maxLength={BOT_NAME_MAX}
+                    aria-label={`Bot ${i + 1} name`}
+                    onBlur={(e) => {
+                      if (!onSetBotLobby) return;
+                      const v = e.currentTarget.value.trim().slice(0, BOT_NAME_MAX);
+                      if (!v) {
+                        e.currentTarget.value = playerName;
+                        return;
+                      }
+                      if (v === playerName.trim()) return;
+                      onSetBotLobby(i, v, myColor);
+                    }}
+                  />
+                ) : (
+                  <span className="lobby-crest-name">{playerName}</span>
+                )}
+                <span className="lobby-crest-meta">
+                  {isHostSlot ? "Host" : `Seat ${i + 1}`}
+                  {isBot ? <span className="lobby-crest-badge-you">Bot</span> : null}
+                  {isViewer ? <span className="lobby-crest-badge-you">You</span> : null}
+                  <span
+                    className="lobby-crest-color-dot"
+                    style={{ backgroundColor: PLAYER_ACCENT[myColor] }}
+                    title={PLAYER_COLOR_LABELS[myColor]}
+                  />
+                </span>
+              </div>
+              <div className="lobby-crest-item-actions">
+                {isViewer && onSetPlayerColor ? (
                   <button
                     type="button"
-                    className="btn-ghost btn-compact lobby-choose-color-btn"
+                    className="btn-ghost btn-compact"
                     onClick={() => setColorPickerTarget({ kind: "viewer" })}
                   >
-                    Choose color
+                    Color
                   </button>
                 ) : null}
                 {hostCanEditBot ? (
                   <button
                     type="button"
-                    className="btn-ghost btn-compact lobby-choose-color-btn"
+                    className="btn-ghost btn-compact"
                     onClick={() => setColorPickerTarget({ kind: "bot", playerIndex: i })}
                   >
-                    Choose color
+                    Color
+                  </button>
+                ) : null}
+                {isHost && !isHostSlot ? (
+                  <button
+                    type="button"
+                    className="btn-ghost btn-compact lobby-kick-btn"
+                    onClick={() => onKickPlayer?.(i)}
+                    aria-label={`Remove ${playerName} from room`}
+                    title="Remove player"
+                  >
+                    Remove
                   </button>
                 ) : null}
               </div>
-              {isHost && i !== 0 ? (
-                <button
-                  type="button"
-                  className="btn-ghost btn-compact lobby-kick-btn"
-                  onClick={() => onKickPlayer?.(i)}
-                  aria-label={`Remove ${playerName} from room`}
-                  title="Remove player"
-                >
-                  Remove
-                </button>
-              ) : null}
             </li>
           );
         })}

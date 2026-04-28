@@ -41,12 +41,12 @@ import { PhaseBanner } from "./ui/PhaseBanner";
 import { WinCelebrationModal } from "./ui/WinCelebrationModal";
 import { PlayerRoster } from "./ui/PlayerRoster";
 import { RoomJoinView } from "./ui/RoomJoinView";
-import { ThemeToggle } from "./ui/ThemeToggle";
 import { generateRandomName } from "./randomName";
 import { computeGameVisualDeltas } from "./hooks/gameVisualDeltas/computeGameVisualDeltas";
 import { emptyGameVisualDeltas, type GameVisualDeltas } from "./hooks/gameVisualDeltas/types";
 import type { ChatEntry } from "./chat/types";
 import { GameChatPanel } from "./ui/GameChatPanel";
+import type { MapTheme } from "./ui/mapThemeToggle.types";
 
 const envSocket = import.meta.env.VITE_SOCKET_URL;
 const SOCKET_URL =
@@ -57,6 +57,7 @@ const SOCKET_URL =
       : undefined;
 
 const PLAYER_NAME_STORAGE_KEY = "islandMatchPlayerName";
+const MAP_THEME_STORAGE_KEY = "islandMatchMapTheme";
 
 const MAP_TOAST_STICKY_DISCARD_WAIT_ID = "map-toast-discard-wait";
 const MAP_TOAST_STICKY_ROBBER_WAIT_ID = "map-toast-robber-wait";
@@ -79,6 +80,15 @@ function normalizePathRoomCode(raw: string | undefined): string {
   return (raw ?? "").toUpperCase().trim();
 }
 
+function readStoredMapTheme(): MapTheme {
+  try {
+    const value = localStorage.getItem(MAP_THEME_STORAGE_KEY);
+    return value === "day" ? "day" : "night";
+  } catch {
+    return "night";
+  }
+}
+
 export default function PlayApp() {
   const { roomCode: roomCodeParam } = useParams<{ roomCode: string }>();
   const urlRoomCode = normalizePathRoomCode(roomCodeParam);
@@ -98,6 +108,7 @@ export default function PlayApp() {
   const [playerIsBot, setPlayerIsBot] = useState<boolean[]>([]);
   const [playerColorIndices, setPlayerColorIndices] = useState<PlayerColorIndex[]>([]);
   const [name, setName] = useState(() => readStoredPlayerName() ?? generateRandomName());
+  const [mapTheme, setMapTheme] = useState<MapTheme>(() => readStoredMapTheme());
   const [joinCode, setJoinCode] = useState("");
   const [game, setGame] = useState<GameState | null>(null);
   const [version, setVersion] = useState(0);
@@ -122,6 +133,7 @@ export default function PlayApp() {
   const [roomPublic, setRoomPublic] = useState(false);
   const [createAsPublic, setCreateAsPublic] = useState(false);
   const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[]>([]);
+  const [totalPlayersOverall, setTotalPlayersOverall] = useState(0);
   const [lobbyError, setLobbyError] = useState<string | null>(null);
   /** Room code we have emitted JOIN_ROOM for but not yet received JOINED (avoids flashing join gate after home join). */
   const [pendingJoinTo, setPendingJoinTo] = useState<string | null>(null);
@@ -298,6 +310,12 @@ export default function PlayApp() {
       // ignore quota / private mode
     }
   }, [name]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(MAP_THEME_STORAGE_KEY, mapTheme);
+    } catch {}
+  }, [mapTheme]);
 
   const clearRoomSessionState = useCallback(() => {
     dismissMapToast();
@@ -649,6 +667,7 @@ export default function PlayApp() {
       }
       if (m.type === "PUBLIC_ROOMS") {
         setPublicRooms(m.rooms);
+        setTotalPlayersOverall(m.totalPlayers);
         return;
       }
       if (m.type === "CHAT_MESSAGE") {
@@ -1147,7 +1166,6 @@ export default function PlayApp() {
   if (!socket) {
     return (
       <>
-        <ThemeToggle />
         <AppShell>
           <p className="connecting">Connecting…</p>
         </AppShell>
@@ -1158,7 +1176,6 @@ export default function PlayApp() {
 
   return (
     <>
-      {!game ? <ThemeToggle /> : null}
       <AppShell playMode={!!game}>
         {!game && (
           <>
@@ -1197,6 +1214,7 @@ export default function PlayApp() {
                 createAsPublic={createAsPublic}
                 setCreateAsPublic={setCreateAsPublic}
                 publicRooms={publicRooms}
+                totalPlayersOverall={totalPlayersOverall}
                 onRefreshPublicRooms={() => socket.emit("msg", { type: "LIST_PUBLIC_ROOMS" })}
                 onSetRoomPublic={(isPublic) =>
                   socket.emit("msg", { type: "SET_ROOM_PUBLIC", isPublic })
@@ -1233,6 +1251,8 @@ export default function PlayApp() {
                 onSetBotLobby={isHost ? emitSetBotLobby : undefined}
                 viewerPlayerIndex={playerIndex}
                 onAddBot={isHost ? emitAddBot : undefined}
+                chatMessages={chatMessages}
+                onSendChat={sendChat}
               />
             ) : onHomePath && roomCode ? (
               <p className="connecting">Entering room…</p>
@@ -1249,6 +1269,7 @@ export default function PlayApp() {
                 createAsPublic={createAsPublic}
                 setCreateAsPublic={setCreateAsPublic}
                 publicRooms={publicRooms}
+                totalPlayersOverall={totalPlayersOverall}
                 onRefreshPublicRooms={() => socket.emit("msg", { type: "LIST_PUBLIC_ROOMS" })}
                 onSetRoomPublic={(isPublic) =>
                   socket.emit("msg", { type: "SET_ROOM_PUBLIC", isPublic })
@@ -1286,12 +1307,15 @@ export default function PlayApp() {
                 onSetBotLobby={isHost ? emitSetBotLobby : undefined}
                 viewerPlayerIndex={playerIndex}
                 onAddBot={isHost ? emitAddBot : undefined}
+                chatMessages={chatMessages}
+                onSendChat={sendChat}
               />
             ) : null}
           </>
         )}
         {game && playerIndex !== null && (
           <GameView
+            mapTheme={mapTheme}
             phaseBanner={
               <PhaseBanner
                 game={game}
@@ -1299,11 +1323,13 @@ export default function PlayApp() {
                 playerNames={namesForRoster}
                 viewerIndex={playerIndex}
                 viewerIsActive={Boolean(active)}
+                mapTheme={mapTheme}
+                onMapThemeChange={setMapTheme}
                 onLeave={leaveRoom}
               />
             }
             board={
-              <div className="board-frame">
+              <div className={`board-frame map-theme-${mapTheme}`}>
                 <BoardCanvas
                   game={game}
                   viewerIsActive={Boolean(active)}
@@ -1316,6 +1342,7 @@ export default function PlayApp() {
                 >
                   <Board
                     state={game}
+                    mapTheme={mapTheme}
                     playerColorIndices={playerColorIndices}
                     highlightVertices={hv}
                     highlightEdges={he}

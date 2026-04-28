@@ -700,6 +700,7 @@ io.on("connection", (socket) => {
 
     if (raw.type === "LIST_PUBLIC_ROOMS") {
       const roomsList: PublicRoomSummary[] = [];
+      const totalPlayers = io.of("/").sockets.size;
       for (const r of rooms.values()) {
         if (!r.isPublic || r.game || r.players.length >= r.expectedPlayerCount) continue;
         roomsList.push({
@@ -710,7 +711,11 @@ io.on("connection", (socket) => {
         });
       }
       roomsList.sort((a, b) => a.code.localeCompare(b.code));
-      socket.emit("msg", { type: "PUBLIC_ROOMS", rooms: roomsList } satisfies WireServerMessage);
+      socket.emit("msg", {
+        type: "PUBLIC_ROOMS",
+        rooms: roomsList,
+        totalPlayers,
+      } satisfies WireServerMessage);
       return;
     }
 
@@ -1327,6 +1332,7 @@ io.on("connection", (socket) => {
   });
 });
 
-httpServer.listen(PORT, () => {
-  console.log(`Catan server http://localhost:${PORT}`);
+const HOST = process.env.HOST?.trim() || undefined;
+httpServer.listen(PORT, HOST, () => {
+  console.log(`Server listening on http://${HOST ?? "localhost"}:${PORT}`);
 });

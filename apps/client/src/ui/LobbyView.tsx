@@ -1,64 +1,15 @@
 import { useCallback, useEffect, useId, useMemo, useState, type ChangeEvent } from "react";
-import { type PlayerColorIndex, type PublicRoomSummary } from "@catan/shared";
 import { ToggleSwitch } from "./ToggleSwitch";
-import { generateRandomName } from "../randomName";
 import { Select } from "./Select";
+import { MenuHero } from "./menu/MenuHero";
+import { HostRoomDialog } from "./menu/HostRoomDialog";
+import { JoinRoomDialog } from "./menu/JoinRoomDialog";
+import { PublicRoomsDialog } from "./menu/PublicRoomsDialog";
+import { WaxSealChip } from "./menu/WaxSealChip";
 import { LobbyPlayerRoster } from "./LobbyPlayerRoster";
-
-function RoomCodeHeading({ roomCode, onLeave }: { roomCode: string; onLeave?: () => void }) {
-  const inviteUrl = useMemo(() => `${window.location.origin}/room/${roomCode}`, [roomCode]);
-  const [copied, setCopied] = useState<"idle" | "copied">("idle");
-
-  const copyInviteLink = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(inviteUrl);
-      setCopied("copied");
-      window.setTimeout(() => setCopied("idle"), 1500);
-    } catch {
-      window.prompt("Copy this room link:", inviteUrl);
-    }
-  }, [inviteUrl]);
-
-  return (
-    <div className="room-code-heading">
-      <div className="room-code-heading-main">
-        <p className="room-code-heading-label">Room code</p>
-        <p className="room-code-heading-value" translate="no">
-          {roomCode}
-        </p>
-      </div>
-      <div className="room-code-heading-actions">
-        <button type="button" className="btn-ghost btn-compact" onClick={copyInviteLink}>
-          {copied === "copied" ? "Copied link" : "Copy link"}
-        </button>
-        {onLeave ? (
-          <button type="button" className="btn-ghost btn-compact" onClick={onLeave}>
-            Leave
-          </button>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-type HostControlsProps = {
-  idPrefix: string;
-  roomPublic: boolean;
-  onSetRoomPublic: (isPublic: boolean) => void;
-  startCount: 2 | 3 | 4;
-  setStartCount: (v: 2 | 3 | 4) => void;
-  victoryPointsToWin: number;
-  setVictoryPointsToWin: (v: number) => void;
-  beginnerMap: boolean;
-  setBeginnerMap: (v: boolean) => void;
-  roomRollPhaseSecondsPerTurn: number | null;
-  roomMainPhaseSecondsPerTurn: number | null;
-  roomDiscardPhaseSecondsPerTurn: number | null;
-  onRoomRollPhaseSecondsPerTurn: (v: number | null) => void;
-  onRoomMainPhaseSecondsPerTurn: (v: number | null) => void;
-  onRoomDiscardPhaseSecondsPerTurn: (v: number | null) => void;
-  onStartGame: () => void;
-};
+import { LobbyRoomChat } from "./LobbyRoomChat";
+import { LobbyGameSettingsPreview } from "./LobbyGameSettingsPreview";
+import type { HostControlsProps, LobbyViewProps } from "./lobbyView.types";
 
 const VP_MIN = 3;
 const VP_MAX = 50;
@@ -75,13 +26,6 @@ const PHASE_TIMER_OPTS: { value: string; label: string }[] = [
   { value: "180", label: "3 minutes" },
   { value: "300", label: "5 minutes" },
 ];
-
-function lobbyTimerSettingsNote(roll: number | null, main: number | null, discard: number | null): string {
-  const r = roll == null ? "none" : `${roll} s`;
-  const m = main == null ? "none" : `${main} s`;
-  const d = discard == null ? "none" : `${discard} s`;
-  return `Roll timer: ${r}. Main turn timer: ${m}. Shared discard timer: ${d}. The host can change these before the match starts.`;
-}
 
 function clampVictoryPoints(n: number): number {
   return Math.max(VP_MIN, Math.min(VP_MAX, Math.round(n)));
@@ -133,32 +77,21 @@ function HostLobbyControls({
   return (
     <div className="lobby-host-settings">
       <div className="lobby-host-section">
-        <p className="lobby-host-section-title">Visibility</p>
-        <p className="lobby-host-section-hint">Let strangers find this lobby in the public list.</p>
-        <div className="switch-field">
-          <ToggleSwitch
-            id={`${idPrefix}-room-public`}
-            checked={roomPublic}
-            onCheckedChange={onSetRoomPublic}
-          />
-          <label htmlFor={`${idPrefix}-room-public`} className="switch-field-label">
-            List as a public room
-          </label>
-        </div>
-      </div>
-      <div className="lobby-host-section">
-        <p className="lobby-host-section-title">Start match</p>
-        <div className="lobby-start-row">
+        <p className="lobby-host-section-title engraved-ink">Match Rules</p>
+        <div className="lobby-host-grid">
           <label className="field">
             <span>Players</span>
-            <Select value={startCount} onChange={(e) => setStartCount(Number(e.target.value) as 2 | 3 | 4)}>
+            <Select
+              value={startCount}
+              onChange={(e) => setStartCount(Number(e.target.value) as 2 | 3 | 4)}
+            >
               <option value={2}>2 players</option>
               <option value={3}>3 players</option>
               <option value={4}>4 players</option>
             </Select>
           </label>
           <label className="field">
-            <span>Victory points to win</span>
+            <span>Victory points</span>
             <input
               id={`${idPrefix}-vp-to-win`}
               type="number"
@@ -216,7 +149,9 @@ function HostLobbyControls({
             <Select
               className="lobby-turn-time-select"
               id={`${idPrefix}-discard-time`}
-              value={roomDiscardPhaseSecondsPerTurn == null ? "" : String(roomDiscardPhaseSecondsPerTurn)}
+              value={
+                roomDiscardPhaseSecondsPerTurn == null ? "" : String(roomDiscardPhaseSecondsPerTurn)
+              }
               onChange={(e) => {
                 const raw = e.target.value;
                 if (raw === "") onRoomDiscardPhaseSecondsPerTurn(null);
@@ -230,7 +165,7 @@ function HostLobbyControls({
               ))}
             </Select>
           </label>
-          <div className="switch-field switch-field--inline lobby-start-switch">
+          <div className="switch-field lobby-switch-row">
             <ToggleSwitch
               id={`${idPrefix}-beginner`}
               checked={beginnerMap}
@@ -240,55 +175,28 @@ function HostLobbyControls({
               Beginner map
             </label>
           </div>
-          <button type="button" className="btn-primary lobby-start-btn" onClick={onStartGame}>
-            Start game
-          </button>
+          <div className="switch-field lobby-switch-row">
+            <ToggleSwitch
+              id={`${idPrefix}-public-visibility`}
+              checked={roomPublic}
+              onCheckedChange={onSetRoomPublic}
+            />
+            <label htmlFor={`${idPrefix}-public-visibility`} className="switch-field-label">
+              Public lobby
+            </label>
+          </div>
         </div>
       </div>
+      <button
+        type="button"
+        className="btn-primary lobby-start-btn glow-bronze"
+        onClick={onStartGame}
+      >
+        Start the Match
+      </button>
     </div>
   );
 }
-
-type Props = {
-  name: string;
-  setName: (v: string) => void;
-  joinCode: string;
-  setJoinCode: (v: string) => void;
-  roomCode: string;
-  version: number;
-  isHost: boolean;
-  roomPublic: boolean;
-  createAsPublic: boolean;
-  setCreateAsPublic: (v: boolean) => void;
-  publicRooms: PublicRoomSummary[];
-  onRefreshPublicRooms: () => void;
-  onSetRoomPublic: (isPublic: boolean) => void;
-  onCreateRoom: () => void;
-  onKickPlayer: (playerIndex: number) => void;
-  onLeave: () => void;
-  startCount: 2 | 3 | 4;
-  setStartCount: (v: 2 | 3 | 4) => void;
-  victoryPointsToWin: number;
-  setVictoryPointsToWin: (v: number) => void;
-  beginnerMap: boolean;
-  setBeginnerMap: (v: boolean) => void;
-  roomRollPhaseSecondsPerTurn: number | null;
-  roomMainPhaseSecondsPerTurn: number | null;
-  roomDiscardPhaseSecondsPerTurn: number | null;
-  onRoomRollPhaseSecondsPerTurn: (v: number | null) => void;
-  onRoomMainPhaseSecondsPerTurn: (v: number | null) => void;
-  onRoomDiscardPhaseSecondsPerTurn: (v: number | null) => void;
-  onStartGame: () => void;
-  onJoinRoomByCode: (code: string) => void;
-  roomCardOnly?: boolean;
-  lobbyPlayerNames: string[];
-  lobbyPlayerColorIndices: PlayerColorIndex[];
-  lobbyPlayerIsBot: boolean[];
-  onSetPlayerColor: (colorIndex: PlayerColorIndex) => void;
-  onSetBotLobby?: (playerIndex: number, name: string, colorIndex: PlayerColorIndex) => void;
-  viewerPlayerIndex: number | null;
-  onAddBot?: () => void;
-};
 
 function InRoomLobbyCard({
   roomCode,
@@ -317,9 +225,11 @@ function InRoomLobbyCard({
   onSetBotLobby,
   viewerPlayerIndex,
   onAddBot,
+  chatMessages,
+  onSendChat,
   version,
 }: Pick<
-  Props,
+  LobbyViewProps,
   | "roomCode"
   | "version"
   | "isHost"
@@ -347,67 +257,101 @@ function InRoomLobbyCard({
   | "onSetBotLobby"
   | "viewerPlayerIndex"
   | "onAddBot"
+  | "chatMessages"
+  | "onSendChat"
 >) {
   const ids = useId();
+  const inviteUrl = useMemo(() => `${window.location.origin}/room/${roomCode}`, [roomCode]);
   return (
     <div className="lobby-room-page">
-      <div className="card lobby-room-card">
-        <RoomCodeHeading roomCode={roomCode} onLeave={onLeave} />
-        <p className="card-muted lobby-room-lead">
-          Share the code or link with your group. Everyone appears below as they join.
+      <div className="lobby-scroll surface-parchment frame-bronze">
+        <div className="lobby-scroll-header">
+          <WaxSealChip code={roomCode} inviteUrl={inviteUrl} />
+          <h2 className="lobby-scroll-title engraved-ink">Gathering the Settlers</h2>
+          <button type="button" className="btn-ghost btn-compact lobby-leave-btn" onClick={onLeave}>
+            Leave room
+          </button>
+        </div>
+        <p className="lobby-scroll-lead">
+          Share the code or link with your group. The match begins when the host raises the banner.
         </p>
-        <LobbyPlayerRoster
-          roomVersion={version}
-          lobbyPlayerNames={lobbyPlayerNames}
-          lobbyPlayerColorIndices={lobbyPlayerColorIndices}
-          lobbyPlayerIsBot={lobbyPlayerIsBot}
-          viewerPlayerIndex={viewerPlayerIndex}
-          isHost={isHost}
-          onKickPlayer={onKickPlayer}
-          onSetPlayerColor={onSetPlayerColor}
-          onSetBotLobby={onSetBotLobby}
-        />
-        {isHost && onAddBot && lobbyPlayerNames.length < startCount ? (
-          <div className="lobby-add-bot-row">
-            <button type="button" className="btn-ghost btn-compact" onClick={onAddBot}>
-              Add bot
-            </button>
-          </div>
-        ) : null}
-        {!isHost && (
-          <p className="lobby-wait-note">
-            You are in the room. Sit tight until the host starts the match.
-          </p>
-        )}
-        {!isHost ? (
-          <p className="card-muted lobby-turn-time-note">
-            {lobbyTimerSettingsNote(
-              roomRollPhaseSecondsPerTurn,
-              roomMainPhaseSecondsPerTurn,
-              roomDiscardPhaseSecondsPerTurn,
+        <div className={`lobby-scroll-main${isHost ? "" : " lobby-scroll-main--solo"}`}>
+          <section className="lobby-scroll-main-left">
+            <LobbyPlayerRoster
+              roomVersion={version}
+              lobbyPlayerNames={lobbyPlayerNames}
+              lobbyPlayerColorIndices={lobbyPlayerColorIndices}
+              lobbyPlayerIsBot={lobbyPlayerIsBot}
+              viewerPlayerIndex={viewerPlayerIndex}
+              isHost={isHost}
+              onKickPlayer={onKickPlayer}
+              onSetPlayerColor={onSetPlayerColor}
+              onSetBotLobby={onSetBotLobby}
+              expectedCount={startCount}
+            />
+            {isHost && onAddBot && lobbyPlayerNames.length < startCount ? (
+              <div className="lobby-add-bot-row">
+                <button type="button" className="btn-ghost btn-compact" onClick={onAddBot}>
+                  Add bot
+                </button>
+              </div>
+            ) : null}
+            {isHost ? (
+              <LobbyRoomChat
+                messages={chatMessages}
+                viewerIndex={viewerPlayerIndex}
+                playerColorIndices={lobbyPlayerColorIndices}
+                onSend={onSendChat}
+              />
+            ) : null}
+            {!isHost ? (
+              <LobbyGameSettingsPreview
+                startCount={startCount}
+                victoryPointsToWin={victoryPointsToWin}
+                beginnerMap={beginnerMap}
+                roomPublic={roomPublic}
+                roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
+                roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
+                roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
+              />
+            ) : null}
+          </section>
+          <aside className="lobby-scroll-main-right">
+            {!isHost && (
+              <p className="lobby-wait-note">
+                You're at the table. The host will sound the horn to begin.
+              </p>
             )}
-          </p>
-        ) : null}
-        {isHost ? (
-          <HostLobbyControls
-            idPrefix={ids}
-            roomPublic={roomPublic}
-            onSetRoomPublic={onSetRoomPublic}
-            startCount={startCount}
-            setStartCount={setStartCount}
-            victoryPointsToWin={victoryPointsToWin}
-            setVictoryPointsToWin={setVictoryPointsToWin}
-            beginnerMap={beginnerMap}
-            setBeginnerMap={setBeginnerMap}
-            roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
-            roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
-            roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
-            onRoomRollPhaseSecondsPerTurn={onRoomRollPhaseSecondsPerTurn}
-            onRoomMainPhaseSecondsPerTurn={onRoomMainPhaseSecondsPerTurn}
-            onRoomDiscardPhaseSecondsPerTurn={onRoomDiscardPhaseSecondsPerTurn}
-            onStartGame={onStartGame}
-          />
-        ) : null}
+            {!isHost ? (
+              <LobbyRoomChat
+                messages={chatMessages}
+                viewerIndex={viewerPlayerIndex}
+                playerColorIndices={lobbyPlayerColorIndices}
+                onSend={onSendChat}
+              />
+            ) : null}
+            {isHost ? (
+              <HostLobbyControls
+                idPrefix={ids}
+                roomPublic={roomPublic}
+                onSetRoomPublic={onSetRoomPublic}
+                startCount={startCount}
+                setStartCount={setStartCount}
+                victoryPointsToWin={victoryPointsToWin}
+                setVictoryPointsToWin={setVictoryPointsToWin}
+                beginnerMap={beginnerMap}
+                setBeginnerMap={setBeginnerMap}
+                roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
+                roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
+                roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
+                onRoomRollPhaseSecondsPerTurn={onRoomRollPhaseSecondsPerTurn}
+                onRoomMainPhaseSecondsPerTurn={onRoomMainPhaseSecondsPerTurn}
+                onRoomDiscardPhaseSecondsPerTurn={onRoomDiscardPhaseSecondsPerTurn}
+                onStartGame={onStartGame}
+              />
+            ) : null}
+          </aside>
+        </div>
       </div>
     </div>
   );
@@ -425,6 +369,7 @@ function LobbyHomePanel({
   createAsPublic,
   setCreateAsPublic,
   publicRooms,
+  totalPlayersOverall,
   onRefreshPublicRooms,
   onSetRoomPublic,
   onCreateRoom,
@@ -451,168 +396,91 @@ function LobbyHomePanel({
   onSetBotLobby,
   viewerPlayerIndex,
   onAddBot,
-}: Omit<Props, "roomCardOnly">) {
-  const homeIds = useId();
+  chatMessages,
+  onSendChat,
+}: Omit<LobbyViewProps, "roomCardOnly">) {
+  const [hostOpen, setHostOpen] = useState(false);
+  const [joinOpen, setJoinOpen] = useState(false);
+  const [browseOpen, setBrowseOpen] = useState(false);
+
+  if (roomCode) {
+    return (
+      <InRoomLobbyCard
+        roomCode={roomCode}
+        isHost={isHost}
+        roomPublic={roomPublic}
+        onSetRoomPublic={onSetRoomPublic}
+        onKickPlayer={onKickPlayer}
+        onLeave={onLeave}
+        startCount={startCount}
+        setStartCount={setStartCount}
+        victoryPointsToWin={victoryPointsToWin}
+        setVictoryPointsToWin={setVictoryPointsToWin}
+        beginnerMap={beginnerMap}
+        setBeginnerMap={setBeginnerMap}
+        roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
+        roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
+        roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
+        onRoomRollPhaseSecondsPerTurn={onRoomRollPhaseSecondsPerTurn}
+        onRoomMainPhaseSecondsPerTurn={onRoomMainPhaseSecondsPerTurn}
+        onRoomDiscardPhaseSecondsPerTurn={onRoomDiscardPhaseSecondsPerTurn}
+        onStartGame={onStartGame}
+        lobbyPlayerNames={lobbyPlayerNames}
+        lobbyPlayerColorIndices={lobbyPlayerColorIndices}
+        lobbyPlayerIsBot={lobbyPlayerIsBot}
+        onSetPlayerColor={onSetPlayerColor}
+        onSetBotLobby={onSetBotLobby}
+        viewerPlayerIndex={viewerPlayerIndex}
+        onAddBot={onAddBot}
+        chatMessages={chatMessages}
+        onSendChat={onSendChat}
+        version={version}
+      />
+    );
+  }
 
   return (
-    <div className="lobby-home">
-      {!roomCode ? (
-        <div className="lobby-split">
-          <div className="card lobby-panel">
-            <p className="lobby-panel-eyebrow">New game</p>
-            <h3 className="lobby-panel-title">Host a room</h3>
-            <p className="lobby-panel-desc">You will get a four-letter code to share.</p>
-            <div className="lobby-panel-actions">
-              <label className="field lobby-field-grow">
-                <span>Your name</span>
-                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="How you appear in the lobby" />
-              </label>
-              <button type="button" className="btn-ghost btn-compact" onClick={() => setName(generateRandomName())}>
-                Randomize
-              </button>
-              <button type="button" className="btn-primary lobby-panel-primary" onClick={onCreateRoom}>
-                Create room
-              </button>
-            </div>
-            <div className="switch-field lobby-panel-switch">
-              <ToggleSwitch
-                id={`${homeIds}-create-public`}
-                checked={createAsPublic}
-                onCheckedChange={setCreateAsPublic}
-              />
-              <label htmlFor={`${homeIds}-create-public`} className="switch-field-label">
-                List this room in the public browser so anyone can join
-              </label>
-            </div>
-          </div>
-
-          <div className="card lobby-panel">
-            <p className="lobby-panel-eyebrow">Have a code?</p>
-            <h3 className="lobby-panel-title">Join a room</h3>
-            <p className="lobby-panel-desc">Enter the code the host shared (letters only).</p>
-            <div className="lobby-join-row">
-              <label className="field">
-                <span>Room code</span>
-                <input
-                  className="lobby-code-input"
-                  value={joinCode}
-                  onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                  placeholder="ABCD"
-                  inputMode="text"
-                  autoCapitalize="characters"
-                  spellCheck={false}
-                  maxLength={8}
-                />
-              </label>
-              <button type="button" className="btn-primary lobby-join-btn" onClick={() => onJoinRoomByCode(joinCode.trim())}>
-                Join
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="card lobby-room-card">
-          <RoomCodeHeading roomCode={roomCode} onLeave={onLeave} />
-          <p className="card-muted lobby-room-lead">
-            Share the code or link with your group. Everyone appears below as they join.
-          </p>
-          <LobbyPlayerRoster
-            roomVersion={version}
-            lobbyPlayerNames={lobbyPlayerNames}
-            lobbyPlayerColorIndices={lobbyPlayerColorIndices}
-            lobbyPlayerIsBot={lobbyPlayerIsBot}
-            viewerPlayerIndex={viewerPlayerIndex}
-            isHost={isHost}
-            onKickPlayer={onKickPlayer}
-            onSetPlayerColor={onSetPlayerColor}
-            onSetBotLobby={onSetBotLobby}
-          />
-          {isHost && onAddBot && lobbyPlayerNames.length < startCount ? (
-            <div className="lobby-add-bot-row">
-              <button type="button" className="btn-ghost btn-compact" onClick={onAddBot}>
-                Add bot
-              </button>
-            </div>
-          ) : null}
-          {!isHost && (
-            <p className="lobby-wait-note">
-              You are in the room. Sit tight until the host starts the match.
-            </p>
-          )}
-          {!isHost ? (
-            <p className="card-muted lobby-turn-time-note">
-              {lobbyTimerSettingsNote(
-                roomRollPhaseSecondsPerTurn,
-                roomMainPhaseSecondsPerTurn,
-                roomDiscardPhaseSecondsPerTurn,
-              )}
-            </p>
-          ) : null}
-          {isHost ? (
-            <HostLobbyControls
-              idPrefix={homeIds}
-              roomPublic={roomPublic}
-              onSetRoomPublic={onSetRoomPublic}
-              startCount={startCount}
-              setStartCount={setStartCount}
-              victoryPointsToWin={victoryPointsToWin}
-              setVictoryPointsToWin={setVictoryPointsToWin}
-              beginnerMap={beginnerMap}
-              setBeginnerMap={setBeginnerMap}
-              roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
-              roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
-              roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
-              onRoomRollPhaseSecondsPerTurn={onRoomRollPhaseSecondsPerTurn}
-              onRoomMainPhaseSecondsPerTurn={onRoomMainPhaseSecondsPerTurn}
-              onRoomDiscardPhaseSecondsPerTurn={onRoomDiscardPhaseSecondsPerTurn}
-              onStartGame={onStartGame}
-            />
-          ) : null}
-        </div>
-      )}
-
-      {!roomCode && (
-        <div className="card lobby-public-card">
-          <div className="public-rooms-header">
-            <div>
-              <p className="lobby-panel-eyebrow" style={{ marginBottom: "0.25rem" }}>
-                Browse
-              </p>
-              <h3 className="lobby-public-title">Public rooms</h3>
-            </div>
-            <button type="button" className="btn-ghost btn-compact" onClick={onRefreshPublicRooms}>
-              Refresh
-            </button>
-          </div>
-          <p className="card-muted lobby-public-sub">
-            Open lobbies that are not full and have not started yet. The list updates every few seconds.
-          </p>
-          {publicRooms.length === 0 ? (
-            <p className="lobby-public-empty">No public rooms right now. Try creating one above.</p>
-          ) : (
-            <ul className="public-rooms-list">
-              {publicRooms.map((r) => (
-                <li key={r.code} className="public-rooms-row">
-                  <div className="public-rooms-row-main">
-                    <code className="public-rooms-code">{r.code}</code>
-                    <span className="card-muted public-rooms-meta">
-                      {r.players}/{r.maxPlayers} players · {r.hostName}
-                    </span>
-                  </div>
-                  <button type="button" className="btn-primary btn-compact" onClick={() => onJoinRoomByCode(r.code)}>
-                    Join
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </div>
+    <>
+      <MenuHero
+        onHost={() => setHostOpen(true)}
+        onJoin={() => setJoinOpen(true)}
+        onBrowse={() => {
+          onRefreshPublicRooms();
+          setBrowseOpen(true);
+        }}
+        publicRoomCount={publicRooms.length}
+        overallPlayerCount={totalPlayersOverall}
+      />
+      <HostRoomDialog
+        open={hostOpen}
+        onClose={() => setHostOpen(false)}
+        name={name}
+        setName={setName}
+        createAsPublic={createAsPublic}
+        setCreateAsPublic={setCreateAsPublic}
+        onCreateRoom={onCreateRoom}
+      />
+      <JoinRoomDialog
+        open={joinOpen}
+        onClose={() => setJoinOpen(false)}
+        name={name}
+        setName={setName}
+        joinCode={joinCode}
+        setJoinCode={setJoinCode}
+        onJoinRoomByCode={onJoinRoomByCode}
+      />
+      <PublicRoomsDialog
+        open={browseOpen}
+        onClose={() => setBrowseOpen(false)}
+        publicRooms={publicRooms}
+        onRefresh={onRefreshPublicRooms}
+        onJoinRoomByCode={onJoinRoomByCode}
+      />
+    </>
   );
 }
 
-export function LobbyView({ roomCardOnly = false, ...rest }: Props) {
+export function LobbyView({ roomCardOnly = false, ...rest }: LobbyViewProps) {
   if (roomCardOnly) {
     return (
       <InRoomLobbyCard
@@ -642,6 +510,8 @@ export function LobbyView({ roomCardOnly = false, ...rest }: Props) {
         onSetBotLobby={rest.onSetBotLobby}
         viewerPlayerIndex={rest.viewerPlayerIndex}
         onAddBot={rest.onAddBot}
+        chatMessages={rest.chatMessages}
+        onSendChat={rest.onSendChat}
         version={rest.version}
       />
     );
