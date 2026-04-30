@@ -8,6 +8,7 @@ import {
 } from "@catan/engine";
 import type { GameState } from "@catan/engine";
 import { clearBotDrainSchedule, drainBotTurns } from "./bot-drain.js";
+import { generateRandomName } from "./random-name.js";
 import {
   BOT_DIFFICULTIES,
   PLAYER_COLOR_SLOTS,
@@ -1042,15 +1043,13 @@ io.on("connection", (socket) => {
         } satisfies WireServerMessage);
         return;
       }
-      const botNum = room.players.filter((p) => p.isBot).length + 1;
       const requestedDifficulty = raw.difficulty;
       const botDifficulty: BotDifficulty = isValidBotDifficulty(requestedDifficulty)
         ? requestedDifficulty
         : "hard";
-      const botLabel = botDifficulty === "easy" ? "Easy Bot" : "Hard Bot";
       room.players.push({
         secret: randomSecret(),
-        name: `${botLabel} ${botNum}`,
+        name: generateRandomName(),
         socketIds: new Set(),
         colorIndex: nextAvailableColor(room),
         isBot: true,

@@ -84,6 +84,9 @@ importers:
       socket.io:
         specifier: ^4.8.1
         version: 4.8.3
+      unique-names-generator:
+        specifier: ^4.7.1
+        version: 4.7.1
     devDependencies:
       '@types/cors':
         specifier: ^2.8.17
