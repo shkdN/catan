@@ -1593,12 +1593,20 @@ a {
 .lobby-crest-item--addable {
   position: relative;
   padding: 0;
+  opacity: 1;
+  border-color: rgba(184, 134, 11, 0.45);
+  background: rgba(184, 134, 11, 0.05);
+}
+
+.lobby-crest-item--addable:hover,
+.lobby-crest-item--addable:focus-within {
+  border-color: rgba(184, 134, 11, 0.75);
 }
 
 /**
- * Wraps the original empty-seat content so the row is clickable.
- * Visual at rest matches the static placeholder; hover only nudges
- * the parchment so it reads as interactive without changing the look.
+ * Empty-seat trigger: same medieval parchment row as the static placeholder,
+ * but with a bronze "+" glyph and an explicit "Add a bot" call to action so
+ * it reads as interactive at a glance.
  */
 .lobby-empty-seat-btn {
   appearance: none;
@@ -1620,17 +1628,36 @@ a {
 
 .lobby-empty-seat-btn:hover,
 .lobby-empty-seat-btn:focus-visible {
-  background: rgba(118, 88, 40, 0.07);
+  background: rgba(184, 134, 11, 0.1);
   outline: none;
 }
 
 .lobby-empty-seat-btn:focus-visible {
-  box-shadow: 0 0 0 2px rgba(184, 134, 11, 0.4);
+  box-shadow: 0 0 0 2px rgba(184, 134, 11, 0.45);
 }
 
-.lobby-empty-seat-btn:hover .lobby-crest-slot-placeholder,
-.lobby-empty-seat-btn:focus-visible .lobby-crest-slot-placeholder {
-  border-color: rgba(60, 36, 10, 0.5);
+.lobby-empty-seat-placeholder {
+  border-color: rgba(184, 134, 11, 0.55);
+  background: rgba(184, 134, 11, 0.07);
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.lobby-empty-seat-glyph {
+  color: var(--color-bronze, #b8860b);
+  font-size: 26px;
+  line-height: 1;
+}
+
+.lobby-empty-seat-btn:hover .lobby-empty-seat-placeholder,
+.lobby-empty-seat-btn:focus-visible .lobby-empty-seat-placeholder {
+  border-color: var(--color-bronze, #b8860b);
+  background: rgba(184, 134, 11, 0.16);
+}
+
+.lobby-empty-seat-cta {
+  color: var(--color-bronze, #b8860b);
+  font-style: normal;
+  font-weight: 700;
 }
 
 .lobby-add-bot-popover {
