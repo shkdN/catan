@@ -28,15 +28,6 @@ function listNonZero(bag: ResourceBag): BankTradeTake[] {
   return out;
 }
 
-function bestRateFor(
-  resource: Resource,
-  privileges: { twoForOne: Set<Resource>; threeForOne: boolean },
-): 2 | 3 | 4 {
-  if (privileges.twoForOne.has(resource)) return 2;
-  if (privileges.threeForOne) return 3;
-  return 4;
-}
-
 export function resolveBankTrade({
   game,
   playerIndex,
@@ -54,18 +45,20 @@ export function resolveBankTrade({
   if (!playerRes) return null;
   if ((playerRes[giveOne.r] ?? 0) < giveOne.n) return null;
 
+  const totalTake = takes.reduce((s, t) => s + t.amount, 0);
+  if (totalTake < 1) return null;
+  if (giveOne.n % totalTake !== 0) return null;
+  const rate = giveOne.n / totalTake;
+  if (rate !== 2 && rate !== 3 && rate !== 4) return null;
+
   const privileges = playerHarborPrivileges(
     game.graph,
     game.settlements,
     game.cities,
     playerIndex,
   );
-  const rate = bestRateFor(giveOne.r, privileges);
-
-  const totalTake = takes.reduce((s, t) => s + t.amount, 0);
-  if (totalTake < 1) return null;
-  const requiredGive = totalTake * rate;
-  if (giveOne.n < requiredGive) return null;
+  if (rate === 2 && !privileges.twoForOne.has(giveOne.r)) return null;
+  if (rate === 3 && !privileges.threeForOne) return null;
 
   for (const t of takes) {
     if ((game.bank[t.resource] ?? 0) < t.amount) return null;
@@ -73,7 +66,7 @@ export function resolveBankTrade({
 
   return {
     give: giveOne.r,
-    giveAmount: requiredGive,
+    giveAmount: giveOne.n,
     takes,
     totalTake,
     rate,
