@@ -79,7 +79,7 @@ export function WinCelebrationModal({
 
   useEffect(() => {
     const ref = isHost ? anotherRef : leaveRef;
-    const t = window.setTimeout(() => ref.current?.focus(), 40);
+    const t = window.setTimeout(() => ref.current?.focus({ preventScroll: true }), 40);
     return () => window.clearTimeout(t);
   }, [isHost]);
 
@@ -105,6 +105,9 @@ export function WinCelebrationModal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.5, ease: [0.2, 0, 0.2, 1] }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onViewBoard();
+      }}
     >
       <div className="win-modal-confetti" aria-hidden>
         {confetti.map((c) => (

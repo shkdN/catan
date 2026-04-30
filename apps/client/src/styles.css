@@ -3593,7 +3593,7 @@ code {
 }
 
 .win-modal-reopen:active:not(:disabled) {
-  transform: translateX(-50%) translateY(1px);
+  transform: translateX(-50%) translateY(1px) !important;
 }
 
 .win-modal-eyebrow {
