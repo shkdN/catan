@@ -1,8 +1,9 @@
-import { applyCommand, autoDiscardSelection } from "@catan/engine";
+import { applyCommand } from "@catan/engine";
 import type { GameState } from "@catan/engine";
-import type { GameCommand } from "@catan/shared";
+import type { BotDifficulty, GameCommand } from "@catan/shared";
 import type { Server } from "socket.io";
-import { chooseBotCommand } from "./bot-policy.js";
+import { botConfigFor } from "./bot-config.js";
+import { chooseBotCommand, chooseBotDiscard } from "./bot-policy.js";
 import { chooseBotTradeResponse, needsTradeResponse } from "./bot-trade.js";
 
 export const BOT_INITIAL_DELAY_MS = 1550;
@@ -51,10 +52,16 @@ export function botPostCommandDelayMs(cmd: GameCommand): number {
   }
 }
 
+export type RoomDrainPlayer = {
+  isBot: boolean;
+  /** Difficulty when isBot=true; ignored otherwise. Defaults to "hard". */
+  botDifficulty?: BotDifficulty;
+};
+
 export type RoomDrainSlice = {
   version: number;
   game: GameState | null;
-  players: { isBot: boolean }[];
+  players: RoomDrainPlayer[];
   botDrainTimer?: ReturnType<typeof setTimeout> | null;
   botTradeDeadlineMs?: number | null;
   botLastOfferTurnKey?: string | null;
@@ -73,6 +80,13 @@ export function clearBotDrainSchedule(room: RoomDrainSlice): void {
 
 function isBotArray(room: RoomDrainSlice): boolean[] {
   return room.players.map((p) => p.isBot);
+}
+
+function botDifficultyFor(
+  room: RoomDrainSlice,
+  playerIndex: number,
+): BotDifficulty | undefined {
+  return room.players[playerIndex]?.botDifficulty;
 }
 
 function pickBotResponder(room: RoomDrainSlice): number | null {
@@ -126,7 +140,8 @@ function takeOneBotStep(room: RoomDrainSlice): StepResult {
     const p = botIdxs[0]!;
     const need = g.discardRequired.get(p);
     if (need === undefined) return { applied: false };
-    const cards = autoDiscardSelection(g, p, need);
+    const config = botConfigFor(botDifficultyFor(room, p));
+    const cards = chooseBotDiscard(g, p, need, config);
     const cmd: GameCommand = { type: "DISCARD", cards };
     const r = applyCommand(g, p, cmd);
     if (!r.ok) return { applied: false };
@@ -138,7 +153,8 @@ function takeOneBotStep(room: RoomDrainSlice): StepResult {
   if (g.phase === "MAIN") {
     const responderPi = pickBotResponder(room);
     if (responderPi != null) {
-      const resp = chooseBotTradeResponse(g, responderPi);
+      const config = botConfigFor(botDifficultyFor(room, responderPi));
+      const resp = chooseBotTradeResponse(g, responderPi, config);
       if (resp) {
         const r = applyCommand(g, responderPi, resp);
         if (r.ok) {
@@ -166,6 +182,7 @@ function takeOneBotStep(room: RoomDrainSlice): StepResult {
     isBot: isBotArray(room),
     forceResolveOwnTrade,
     alreadyOfferedThisTurn,
+    difficulty: botDifficultyFor(room, ap),
   });
 
   if (!cmd) {

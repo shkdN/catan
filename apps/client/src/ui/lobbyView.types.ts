@@ -1,4 +1,4 @@
-import type { PlayerColorIndex, PublicRoomSummary } from "@catan/shared";
+import type { BotDifficulty, PlayerColorIndex, PublicRoomSummary } from "@catan/shared";
 import type { ChatEntry } from "../chat/types";
 
 export type HostControlsProps = {
@@ -56,10 +56,16 @@ export type LobbyViewProps = {
   lobbyPlayerNames: string[];
   lobbyPlayerColorIndices: PlayerColorIndex[];
   lobbyPlayerIsBot: boolean[];
+  lobbyPlayerBotDifficulty: (BotDifficulty | null)[];
   onSetPlayerColor: (colorIndex: PlayerColorIndex) => void;
-  onSetBotLobby?: (playerIndex: number, name: string, colorIndex: PlayerColorIndex) => void;
+  onSetBotLobby?: (
+    playerIndex: number,
+    name: string,
+    colorIndex: PlayerColorIndex,
+    difficulty: BotDifficulty,
+  ) => void;
   viewerPlayerIndex: number | null;
-  onAddBot?: () => void;
+  onAddBot?: (difficulty: BotDifficulty) => void;
   chatMessages: ChatEntry[];
   onSendChat: (text: string) => void;
 };

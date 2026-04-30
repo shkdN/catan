@@ -1,20 +1,24 @@
 import {
   canMaritime,
-  canPay,
-  COST_CITY,
-  COST_DEV,
-  COST_ROAD,
-  COST_SETTLEMENT,
   legalRoadEdges,
   legalSettlementVertices,
-  pickAutoRobberHex,
-  pickAutoStealVictim,
 } from "@catan/engine";
 import type { GameState } from "@catan/engine";
 import type { GameCommand } from "@catan/shared";
 import { RESOURCES } from "@catan/shared";
-import { resourceValues } from "./bot-resource-value.js";
-import { scoreRoadTowardExpansion, scoreSettlementVertex } from "./bot-scoring.js";
+import type { BotDifficulty } from "./bot-config.js";
+import { botConfigFor } from "./bot-config.js";
+import { buildBotContext, type BotContext } from "./bot-context.js";
+import { chooseBestBuild } from "./bot-build-plan.js";
+import { chooseRobberHex, chooseStealVictim } from "./bot-robber.js";
+import {
+  resourceValues,
+  valueOfBundle,
+} from "./bot-resource-value.js";
+import {
+  scoreRoadTowardExpansion,
+  scoreSettlementVertex,
+} from "./bot-scoring.js";
 import {
   chooseBotMainPhaseDev,
   chooseBotPreRollDev,
@@ -25,19 +29,25 @@ import {
   resolveOwnTrade,
 } from "./bot-trade.js";
 
-export { chooseBotTradeResponse, needsTradeResponse } from "./bot-trade.js";
+export {
+  chooseBotTradeResponse,
+  needsTradeResponse,
+} from "./bot-trade.js";
+export { chooseBotDiscard } from "./bot-discard.js";
+export type { BotDifficulty } from "./bot-config.js";
 
 function pickBestSettlementVertex(
   game: GameState,
-  playerIndex: number,
+  selfIndex: number,
   legal: number[],
+  ctx: BotContext,
 ): number | null {
   if (legal.length === 0) return null;
-  const values = resourceValues(game, playerIndex);
+  const values = resourceValues(game, selfIndex, ctx);
   let best = legal[0]!;
   let bestScore = -Infinity;
   for (const v of legal) {
-    const s = scoreSettlementVertex(game, v, playerIndex, values);
+    const s = scoreSettlementVertex(game, v, selfIndex, values, ctx);
     if (s > bestScore) {
       bestScore = s;
       best = v;
@@ -48,15 +58,16 @@ function pickBestSettlementVertex(
 
 function pickBestRoadEdge(
   game: GameState,
-  playerIndex: number,
+  selfIndex: number,
   legal: number[],
+  ctx: BotContext,
 ): number | null {
   if (legal.length === 0) return null;
-  const values = resourceValues(game, playerIndex);
+  const values = resourceValues(game, selfIndex, ctx);
   let best = legal[0]!;
   let bestScore = -Infinity;
   for (const e of legal) {
-    const s = scoreRoadTowardExpansion(game, e, playerIndex, values);
+    const s = scoreRoadTowardExpansion(game, e, selfIndex, values, ctx);
     if (s > bestScore) {
       bestScore = s;
       best = e;
@@ -65,19 +76,22 @@ function pickBestRoadEdge(
   return best;
 }
 
-function firstMaritime(
+function bestMaritime(
   game: GameState,
-  playerIndex: number,
+  selfIndex: number,
+  ctx: BotContext,
 ): GameCommand | null {
   const { graph, resources, bank, settlements, cities } = game;
-  const pr = resources[playerIndex]!;
-  const values = resourceValues(game, playerIndex);
-  let best: {
-    cmd: Extract<GameCommand, { type: "MARITIME_TRADE" }>;
-    score: number;
-  } | null = null;
+  const pr = resources[selfIndex]!;
+  const values = resourceValues(game, selfIndex, ctx);
+  let best:
+    | {
+        cmd: Extract<GameCommand, { type: "MARITIME_TRADE" }>;
+        score: number;
+      }
+    | null = null;
   for (const give of RESOURCES) {
-    if (values[give] > 0.6) continue;
+    if (values[give] > 0.7) continue;
     for (const take of RESOURCES) {
       if (give === take) continue;
       if (values[take] <= values[give]) continue;
@@ -97,13 +111,20 @@ function firstMaritime(
             takeAmount,
             settlements,
             cities,
-            playerIndex,
+            selfIndex,
           )
         ) {
+          /** Score = surplus we shed × low value, vs needed take × high value. */
           const score = values[take] * takeAmount - values[give] * giveAmount;
           if (!best || score > best.score) {
             best = {
-              cmd: { type: "MARITIME_TRADE", give, giveAmount, take, takeAmount },
+              cmd: {
+                type: "MARITIME_TRADE",
+                give,
+                giveAmount,
+                take,
+                takeAmount,
+              },
               score,
             };
           }
@@ -112,25 +133,9 @@ function firstMaritime(
       }
     }
   }
-  return best && best.score > 0 ? best.cmd : null;
-}
-
-function pickOwnedCityVertex(
-  game: GameState,
-  playerIndex: number,
-): number | null {
-  const values = resourceValues(game, playerIndex);
-  let best: number | null = null;
-  let bestScore = -Infinity;
-  for (const [vid, pid] of game.settlements) {
-    if (pid !== playerIndex) continue;
-    const s = scoreSettlementVertex(game, vid, playerIndex, values);
-    if (s > bestScore) {
-      bestScore = s;
-      best = vid;
-    }
-  }
-  return best;
+  /** Hard bots are stricter about wasting cards on bank trades. */
+  const minScore = ctx.config.difficulty === "hard" ? 0.35 : 0.0;
+  return best && best.score > minScore ? best.cmd : null;
 }
 
 type BotDrainContext = {
@@ -138,14 +143,17 @@ type BotDrainContext = {
   isBot: readonly boolean[];
   forceResolveOwnTrade: boolean;
   alreadyOfferedThisTurn: boolean;
+  difficulty?: BotDifficulty;
 };
 
 export function chooseBotCommand(
   game: GameState,
-  playerIndex: number,
+  selfIndex: number,
   ctx?: BotDrainContext,
 ): GameCommand | null {
   const phase = game.phase;
+  const config = botConfigFor(ctx?.difficulty);
+  const botCtx = buildBotContext(game, selfIndex, config);
 
   if (phase === "SETUP_R1_SETTLEMENT" || phase === "SETUP_R2_SETTLEMENT") {
     const legal = legalSettlementVertices(
@@ -153,10 +161,10 @@ export function chooseBotCommand(
       game.settlements,
       game.cities,
       game.roads,
-      playerIndex,
+      selfIndex,
       false,
     );
-    const best = pickBestSettlementVertex(game, playerIndex, legal);
+    const best = pickBestSettlementVertex(game, selfIndex, legal, botCtx);
     if (best == null) return null;
     return { type: "PLACE_SETUP_SETTLEMENT", vertexId: best };
   }
@@ -166,31 +174,31 @@ export function chooseBotCommand(
     if (v == null) return null;
     const legal = legalRoadEdges(
       game.graph,
-      playerIndex,
+      selfIndex,
       game.roads,
       game.settlements,
       game.cities,
       v,
     );
-    const best = pickBestRoadEdge(game, playerIndex, legal);
+    const best = pickBestRoadEdge(game, selfIndex, legal, botCtx);
     if (best == null) return null;
     return { type: "PLACE_SETUP_ROAD", edgeId: best };
   }
 
   if (phase === "PRE_ROLL") {
-    const pre = chooseBotPreRollDev(game, playerIndex);
+    const pre = chooseBotPreRollDev(game, selfIndex);
     if (pre) return pre;
     return { type: "ROLL_DICE" };
   }
 
   if (phase === "ROBBER_MOVE") {
-    const hex = pickAutoRobberHex(game, playerIndex);
+    const hex = chooseRobberHex(game, selfIndex, botCtx);
     if (hex == null) return null;
     return { type: "MOVE_ROBBER", hexId: hex };
   }
 
   if (phase === "ROBBER_STEAL") {
-    const victim = pickAutoStealVictim(game, playerIndex);
+    const victim = chooseStealVictim(game, selfIndex, botCtx);
     if (victim == null) return null;
     return { type: "CHOOSE_STEAL_TARGET", victimPlayerIndex: victim };
   }
@@ -198,13 +206,13 @@ export function chooseBotCommand(
   if (phase === "ROAD_BUILDING") {
     const legal = legalRoadEdges(
       game.graph,
-      playerIndex,
+      selfIndex,
       game.roads,
       game.settlements,
       game.cities,
       null,
     );
-    const best = pickBestRoadEdge(game, playerIndex, legal);
+    const best = pickBestRoadEdge(game, selfIndex, legal, botCtx);
     if (best == null) return null;
     return { type: "BUILD_ROAD", edgeId: best };
   }
@@ -212,60 +220,50 @@ export function chooseBotCommand(
   if (phase === "MAIN") {
     const o = game.tradeOffer;
     if (o) {
-      if (o.from === playerIndex) {
+      if (o.from === selfIndex) {
         const playerCount = ctx?.playerCount ?? game.playerCount;
         const isBot = ctx?.isBot ?? new Array(playerCount).fill(false);
         const force = ctx?.forceResolveOwnTrade ?? false;
-        return resolveOwnTrade(game, playerIndex, playerCount, isBot, force);
+        return resolveOwnTrade(
+          game,
+          selfIndex,
+          playerCount,
+          isBot,
+          force,
+          config,
+        );
       }
-      const resp = chooseBotTradeResponse(game, playerIndex);
+      const resp = chooseBotTradeResponse(game, selfIndex, config);
       if (resp) return resp;
     }
 
-    const dev = chooseBotMainPhaseDev(game, playerIndex);
+    const dev = chooseBotMainPhaseDev(game, selfIndex, botCtx);
     if (dev) return dev;
 
-    const res = game.resources[playerIndex]!;
-    const legalSettle = legalSettlementVertices(
-      game.graph,
-      game.settlements,
-      game.cities,
-      game.roads,
-      playerIndex,
-      true,
-    );
-    if (canPay(res, COST_SETTLEMENT) && legalSettle.length > 0) {
-      const best = pickBestSettlementVertex(game, playerIndex, legalSettle);
-      if (best != null) return { type: "BUILD_SETTLEMENT", vertexId: best };
+    /** Plan the strongest immediate buy (city > settlement > road > dev) with lookahead. */
+    const buy = chooseBestBuild(game, selfIndex, botCtx);
+    if (buy) {
+      /** Reject "road" if the score is too poor (don't waste resources on dead-end roads). */
+      if (buy.cmd.type === "BUILD_ROAD" && buy.score < 0.4) {
+        /** Skip the road; consider trades / dev / end turn instead. */
+      } else if (buy.cmd.type === "BUY_DEV_CARD") {
+        /** Skip dev when our hand is large and we'd rather build / trade. */
+        const handSize = botCtx.hands[selfIndex] ?? 0;
+        if (handSize <= 7 || botCtx.config.difficulty === "easy") {
+          return buy.cmd;
+        }
+      } else {
+        return buy.cmd;
+      }
     }
 
-    if (canPay(res, COST_CITY)) {
-      const cityVertex = pickOwnedCityVertex(game, playerIndex);
-      if (cityVertex != null) return { type: "BUILD_CITY", vertexId: cityVertex };
-    }
-
-    const legalRoad = legalRoadEdges(
-      game.graph,
-      playerIndex,
-      game.roads,
-      game.settlements,
-      game.cities,
-      null,
-    );
-    if (canPay(res, COST_ROAD) && legalRoad.length > 0) {
-      const best = pickBestRoadEdge(game, playerIndex, legalRoad);
-      if (best != null) return { type: "BUILD_ROAD", edgeId: best };
-    }
-
-    if (canPay(res, COST_DEV) && game.devDeck.length > 0) {
-      return { type: "BUY_DEV_CARD" };
-    }
-
-    const m = firstMaritime(game, playerIndex);
+    /** Maritime trade if it improves our buy progress. */
+    const m = bestMaritime(game, selfIndex, botCtx);
     if (m) return m;
 
+    /** Player-to-player offer once per turn. */
     if (!ctx?.alreadyOfferedThisTurn) {
-      const offer = chooseBotTradeOffer(game, playerIndex);
+      const offer = chooseBotTradeOffer(game, selfIndex, config);
       if (offer) return offer;
     }
 
@@ -274,3 +272,6 @@ export function chooseBotCommand(
 
   return null;
 }
+
+/** Re-export for tests / external callers that want to estimate value. */
+export { resourceValues, valueOfBundle };

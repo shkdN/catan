@@ -1,5 +1,9 @@
 import { useCallback, useMemo, useState } from "react";
-import { PLAYER_COLOR_SLOT_COUNT, type PlayerColorIndex } from "@catan/shared";
+import {
+  PLAYER_COLOR_SLOT_COUNT,
+  type BotDifficulty,
+  type PlayerColorIndex,
+} from "@catan/shared";
 import { PLAYER_ACCENT, PLAYER_COLOR_LABELS } from "../playerColorTheme";
 import { ColorPickerDialog } from "./ColorPickerDialog";
 import { slotsTakenByOtherPlayers } from "./colorPickerLogic";
@@ -13,6 +17,7 @@ export function LobbyPlayerRoster({
   lobbyPlayerNames,
   lobbyPlayerColorIndices,
   lobbyPlayerIsBot,
+  lobbyPlayerBotDifficulty,
   viewerPlayerIndex,
   isHost,
   onKickPlayer,
@@ -60,9 +65,37 @@ export function LobbyPlayerRoster({
       const idx = colorPickerTarget.playerIndex;
       const nm =
         (lobbyPlayerNames[idx] ?? "").trim().slice(0, BOT_NAME_MAX) || "Bot";
-      onSetBotLobby?.(idx, nm, c);
+      const difficulty: BotDifficulty =
+        lobbyPlayerBotDifficulty[idx] ?? "hard";
+      onSetBotLobby?.(idx, nm, c, difficulty);
     },
-    [colorPickerTarget, onSetPlayerColor, onSetBotLobby, lobbyPlayerNames],
+    [
+      colorPickerTarget,
+      onSetPlayerColor,
+      onSetBotLobby,
+      lobbyPlayerNames,
+      lobbyPlayerBotDifficulty,
+    ],
+  );
+
+  const handleToggleDifficulty = useCallback(
+    (botIndex: number) => {
+      if (!onSetBotLobby) return;
+      const nm =
+        (lobbyPlayerNames[botIndex] ?? "").trim().slice(0, BOT_NAME_MAX) || "Bot";
+      const color =
+        lobbyPlayerColorIndices[botIndex] ??
+        ((botIndex % PLAYER_COLOR_SLOT_COUNT) as PlayerColorIndex);
+      const current = lobbyPlayerBotDifficulty[botIndex] ?? "hard";
+      const next: BotDifficulty = current === "hard" ? "easy" : "hard";
+      onSetBotLobby(botIndex, nm, color, next);
+    },
+    [
+      onSetBotLobby,
+      lobbyPlayerNames,
+      lobbyPlayerColorIndices,
+      lobbyPlayerBotDifficulty,
+    ],
   );
 
   const closePicker = useCallback(() => setColorPickerTarget(null), []);
@@ -105,6 +138,9 @@ export function LobbyPlayerRoster({
           const isBot = lobbyPlayerIsBot[i];
           const hostCanEditBot = Boolean(isHost && onSetBotLobby && isBot);
           const monogram = (playerName || "?").slice(0, 1);
+          const botDifficulty: BotDifficulty | null = isBot
+            ? (lobbyPlayerBotDifficulty[i] ?? "hard")
+            : null;
           return (
             <li
               key={`${i}-${playerName}-${roomVersion}`}
@@ -127,7 +163,7 @@ export function LobbyPlayerRoster({
                         return;
                       }
                       if (v === playerName.trim()) return;
-                      onSetBotLobby(i, v, myColor);
+                      onSetBotLobby(i, v, myColor, botDifficulty ?? "hard");
                     }}
                   />
                 ) : (
@@ -136,6 +172,14 @@ export function LobbyPlayerRoster({
                 <span className="lobby-crest-meta">
                   {isHostSlot ? "Host" : `Seat ${i + 1}`}
                   {isBot ? <span className="lobby-crest-badge-you">Bot</span> : null}
+                  {isBot && botDifficulty ? (
+                    <span
+                      className={`lobby-crest-badge-you lobby-bot-difficulty lobby-bot-difficulty--${botDifficulty}`}
+                      title={botDifficulty === "hard" ? "Hard bot — plans ahead, plays sharp" : "Easy bot — casual, makes mistakes"}
+                    >
+                      {botDifficulty === "hard" ? "Hard" : "Easy"}
+                    </span>
+                  ) : null}
                   {isViewer ? <span className="lobby-crest-badge-you">You</span> : null}
                   <span
                     className="lobby-crest-color-dot"
@@ -161,6 +205,20 @@ export function LobbyPlayerRoster({
                     onClick={() => setColorPickerTarget({ kind: "bot", playerIndex: i })}
                   >
                     Color
+                  </button>
+                ) : null}
+                {hostCanEditBot ? (
+                  <button
+                    type="button"
+                    className="btn-ghost btn-compact"
+                    onClick={() => handleToggleDifficulty(i)}
+                    title={
+                      (botDifficulty ?? "hard") === "hard"
+                        ? "Switch to easy bot"
+                        : "Switch to hard bot"
+                    }
+                  >
+                    {(botDifficulty ?? "hard") === "hard" ? "→ Easy" : "→ Hard"}
                   </button>
                 ) : null}
                 {isHost && !isHostSlot ? (

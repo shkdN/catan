@@ -5,6 +5,7 @@ import { Trophy } from "lucide-react";
 import { io, Socket } from "socket.io-client";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import type {
+  BotDifficulty,
   GameCommand,
   PlayerColorIndex,
   PublicRoomSummary,
@@ -28,6 +29,7 @@ import { deriveGameLogEvents, logEntryToPlainText, type LogEntry } from "./gameL
 import { emptyResourceBag } from "./tradeDraft";
 import { AppShell } from "./ui/AppShell";
 import { BankSupplyStrip } from "./ui/BankSupplyStrip";
+import { DevCheatPanel } from "./ui/DevCheatPanel";
 import { GameDockBottomBar } from "./ui/GameDockBottomBar";
 import { GameEventLog } from "./ui/GameEventLog";
 import { AppToast } from "./ui/AppToast";
@@ -106,6 +108,9 @@ export default function PlayApp() {
   const [playerIndex, setPlayerIndex] = useState<number | null>(null);
   const [playerNames, setPlayerNames] = useState<string[]>([]);
   const [playerIsBot, setPlayerIsBot] = useState<boolean[]>([]);
+  const [playerBotDifficulty, setPlayerBotDifficulty] = useState<
+    (BotDifficulty | null)[]
+  >([]);
   const [playerColorIndices, setPlayerColorIndices] = useState<PlayerColorIndex[]>([]);
   const [name, setName] = useState(() => readStoredPlayerName() ?? generateRandomName());
   const [mapTheme, setMapTheme] = useState<MapTheme>(() => readStoredMapTheme());
@@ -324,6 +329,7 @@ export default function PlayApp() {
     setPlayerIndex(null);
     setPlayerNames([]);
     setPlayerIsBot([]);
+    setPlayerBotDifficulty([]);
     setPlayerColorIndices([]);
     setJoinCode("");
     setGame(null);
@@ -400,13 +406,21 @@ export default function PlayApp() {
     [socket],
   );
 
-  const emitAddBot = useCallback(() => {
-    if (!socket) return;
-    socket.emit("msg", { type: "ADD_BOT" });
-  }, [socket]);
+  const emitAddBot = useCallback(
+    (difficulty: BotDifficulty) => {
+      if (!socket) return;
+      socket.emit("msg", { type: "ADD_BOT", difficulty });
+    },
+    [socket],
+  );
 
   const emitSetBotLobby = useCallback(
-    (botPlayerIndex: number, name: string, colorIndex: PlayerColorIndex) => {
+    (
+      botPlayerIndex: number,
+      name: string,
+      colorIndex: PlayerColorIndex,
+      difficulty: BotDifficulty,
+    ) => {
       if (!socket) return;
       const n = name.trim().slice(0, 48);
       if (!n) return;
@@ -415,6 +429,7 @@ export default function PlayApp() {
         botPlayerIndex,
         name: n,
         colorIndex,
+        difficulty,
       });
     },
     [socket],
@@ -697,6 +712,17 @@ export default function PlayApp() {
         } else if (Array.isArray(m.playerNames)) {
           setPlayerIsBot(m.playerNames.map(() => false));
         }
+        if (
+          Array.isArray(m.playerBotDifficulty) &&
+          Array.isArray(m.playerNames) &&
+          m.playerBotDifficulty.length === m.playerNames.length
+        ) {
+          setPlayerBotDifficulty(
+            m.playerBotDifficulty as (BotDifficulty | null)[],
+          );
+        } else if (Array.isArray(m.playerNames)) {
+          setPlayerBotDifficulty(m.playerNames.map(() => null));
+        }
         if (Array.isArray(m.playerColorIndices)) {
           setPlayerColorIndices(m.playerColorIndices as PlayerColorIndex[]);
         }
@@ -884,6 +910,14 @@ export default function PlayApp() {
   const lobbyPlayerIsBotPadded = useMemo(
     () => playerNames.map((_, i) => playerIsBot[i] ?? false),
     [playerNames, playerIsBot],
+  );
+
+  const lobbyPlayerBotDifficultyPadded = useMemo<(BotDifficulty | null)[]>(
+    () =>
+      playerNames.map((_, i) =>
+        playerIsBot[i] ? (playerBotDifficulty[i] ?? "hard") : null,
+      ),
+    [playerNames, playerIsBot, playerBotDifficulty],
   );
 
   useEffect(() => {
@@ -1247,6 +1281,7 @@ export default function PlayApp() {
                 lobbyPlayerNames={playerNames}
                 lobbyPlayerColorIndices={playerColorIndices}
                 lobbyPlayerIsBot={lobbyPlayerIsBotPadded}
+                lobbyPlayerBotDifficulty={lobbyPlayerBotDifficultyPadded}
                 onSetPlayerColor={emitSetPlayerColor}
                 onSetBotLobby={isHost ? emitSetBotLobby : undefined}
                 viewerPlayerIndex={playerIndex}
@@ -1303,6 +1338,7 @@ export default function PlayApp() {
                 lobbyPlayerNames={playerNames}
                 lobbyPlayerColorIndices={playerColorIndices}
                 lobbyPlayerIsBot={lobbyPlayerIsBotPadded}
+                lobbyPlayerBotDifficulty={lobbyPlayerBotDifficultyPadded}
                 onSetPlayerColor={emitSetPlayerColor}
                 onSetBotLobby={isHost ? emitSetBotLobby : undefined}
                 viewerPlayerIndex={playerIndex}
@@ -1474,6 +1510,9 @@ export default function PlayApp() {
         ) : null}
       </AppShell>
       <AppToast toast={lobbyToast} />
+      {import.meta.env.DEV && game && playerIndex !== null ? (
+        <DevCheatPanel socket={socket} />
+      ) : null}
     </>
   );
 }

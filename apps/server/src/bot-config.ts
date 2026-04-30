@@ -1,0 +1,130 @@
+import type { BotDifficulty } from "@catan/shared";
+
+export type { BotDifficulty } from "@catan/shared";
+
+export type BotConfig = {
+  difficulty: BotDifficulty;
+
+  /** Multiplier on raw pip-weight (production) in placement scoring. */
+  pipWeight: number;
+  /** Bonus per distinct produced resource at a vertex. */
+  diversityWeight: number;
+  /** Reward for ore+wheat coverage (city anchor). */
+  cityKitWeight: number;
+  /** Reward for wood+brick coverage (road anchor). */
+  roadKitWeight: number;
+  /** Reward for landing on a useful port. */
+  portWeight: number;
+  /** Reward for empty expansion lanes around the vertex. */
+  expansionWeight: number;
+  /** Penalty for opponent settlements adjacent to the vertex. */
+  threatWeight: number;
+  /** Penalty for being on a coast (only 1–2 hexes touching). */
+  coastPenalty: number;
+  /** Bonus for a 6/8 (red) hex in the vertex's hexes. */
+  redNumberBonus: number;
+
+  /** Smart robber: target leader / largest hand / deny longest road. */
+  useSmartRobber: boolean;
+  /** Bonus weighting for placing the robber on the leader. */
+  blockLeaderWeight: number;
+  /** Hard bots steal from richest opponent of the candidates. */
+  pickRichestVictim: boolean;
+
+  /** Multi-step build planning that maximizes VP gain this turn. */
+  useBuildLookahead: boolean;
+  /** Will the bot deny the leader by refusing trades they could exploit? */
+  denyLeaderTrades: boolean;
+
+  /** Trade evaluator edges (how much advantage required to accept/offer). */
+  acceptTradeEdge: number;
+  offerTradeEdge: number;
+  /** When true, the bot prefers offers to non-leader humans. */
+  preferNonLeaderTradePartner: boolean;
+
+  /** Min total opponent stack of one resource before monopoly is played. */
+  monopolyMinGain: number;
+  /** Year-of-plenty: only when picks immediately enable a buy. */
+  yopRequireImmediateBuy: boolean;
+  /** Knight chase: play knight to overtake army leader. */
+  chaseLargestArmy: boolean;
+  /** Road building: only when it gains longest road or unlocks a top settlement. */
+  smartRoadBuilding: boolean;
+
+  /** Smart discard: keep wheat+ore when a city is on the build plan. */
+  useSmartDiscard: boolean;
+
+  /** Tiny noise added to ties so easy bots are less robotic. */
+  tieBreakerNoise: number;
+};
+
+export const BOT_CONFIG: Record<BotDifficulty, BotConfig> = {
+  easy: {
+    difficulty: "easy",
+    pipWeight: 1.0,
+    diversityWeight: 0.7,
+    cityKitWeight: 0.4,
+    roadKitWeight: 0.3,
+    portWeight: 0.4,
+    expansionWeight: 0.5,
+    threatWeight: 0.6,
+    coastPenalty: 0.3,
+    redNumberBonus: 0.4,
+
+    useSmartRobber: false,
+    blockLeaderWeight: 0.4,
+    pickRichestVictim: false,
+
+    useBuildLookahead: false,
+    denyLeaderTrades: false,
+
+    acceptTradeEdge: -0.05,
+    offerTradeEdge: 0.35,
+    preferNonLeaderTradePartner: false,
+
+    monopolyMinGain: 4,
+    yopRequireImmediateBuy: false,
+    chaseLargestArmy: false,
+    smartRoadBuilding: false,
+
+    useSmartDiscard: false,
+
+    tieBreakerNoise: 0.18,
+  },
+  hard: {
+    difficulty: "hard",
+    pipWeight: 1.0,
+    diversityWeight: 1.5,
+    cityKitWeight: 1.4,
+    roadKitWeight: 0.9,
+    portWeight: 1.2,
+    expansionWeight: 1.1,
+    threatWeight: 1.0,
+    coastPenalty: 0.7,
+    redNumberBonus: 0.7,
+
+    useSmartRobber: true,
+    blockLeaderWeight: 1.6,
+    pickRichestVictim: true,
+
+    useBuildLookahead: true,
+    denyLeaderTrades: true,
+
+    acceptTradeEdge: 0.45,
+    offerTradeEdge: 0.55,
+    preferNonLeaderTradePartner: true,
+
+    monopolyMinGain: 5,
+    yopRequireImmediateBuy: true,
+    chaseLargestArmy: true,
+    smartRoadBuilding: true,
+
+    useSmartDiscard: true,
+
+    tieBreakerNoise: 0.04,
+  },
+};
+
+export function botConfigFor(difficulty?: BotDifficulty | null): BotConfig {
+  return BOT_CONFIG[difficulty ?? "hard"];
+}

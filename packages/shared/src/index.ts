@@ -12,6 +12,10 @@ export const PLAYER_COLOR_SLOT_COUNT = 8;
 
 export const PLAYER_COLOR_SLOTS: PlayerColorIndex[] = [0, 1, 2, 3, 4, 5, 6, 7];
 
+export type BotDifficulty = "easy" | "hard";
+
+export const BOT_DIFFICULTIES: BotDifficulty[] = ["easy", "hard"];
+
 export type GameCommand =
   | {
       type: "START_GAME";
@@ -109,6 +113,8 @@ export type WireServerMessage =
       discardTimerPausedLeftMs?: number | null;
       playerColorIndices?: PlayerColorIndex[];
       playerIsBot?: boolean[];
+      /** Per-seat bot difficulty; null/undefined for human seats. */
+      playerBotDifficulty?: (BotDifficulty | null)[];
     }
   | { type: "JOINED"; roomCode: string; playerSecret: string; playerIndex: number }
   | {
@@ -144,12 +150,15 @@ export type WireClientMessage =
   | { type: "RETURN_TO_LOBBY" }
   | { type: "KICK_PLAYER"; playerIndex: number }
   | { type: "SET_PLAYER_COLOR"; colorIndex: PlayerColorIndex }
-  | { type: "ADD_BOT" }
+  | { type: "ADD_BOT"; difficulty?: BotDifficulty }
   | {
       type: "SET_BOT_LOBBY";
       botPlayerIndex: number;
       name: string;
       colorIndex: PlayerColorIndex;
+      difficulty?: BotDifficulty;
     }
   | { type: "COMMAND"; command: GameCommand }
-  | { type: "CHAT"; text: string };
+  | { type: "CHAT"; text: string }
+  | { type: "DEV_GIVE_RESOURCES"; resources: Partial<Record<Resource, number>> }
+  | { type: "DEV_GIVE_DEV_CARD"; kind: DevCardKind };

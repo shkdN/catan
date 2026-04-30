@@ -9,7 +9,11 @@ import {
 import type { GameState } from "@catan/engine";
 import { clearBotDrainSchedule, drainBotTurns } from "./bot-drain.js";
 import {
+  BOT_DIFFICULTIES,
   PLAYER_COLOR_SLOTS,
+  RESOURCES,
+  type BotDifficulty,
+  type DevCardKind,
   type GameCommand,
   type PlayerColorIndex,
   type PublicRoomSummary,
@@ -28,6 +32,7 @@ const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
 const staticRootEnv = process.env.STATIC_ROOT?.trim();
 /** When serving the built SPA, reflect the browser Origin so any host/port mapping works. */
 const corsOrigin: string | boolean = staticRootEnv ? true : CLIENT_ORIGIN;
+const DEV_MODE = process.env.NODE_ENV !== "production";
 
 type Player = {
   secret: string;
@@ -35,7 +40,13 @@ type Player = {
   socketIds: Set<string>;
   colorIndex: PlayerColorIndex;
   isBot: boolean;
+  /** Bot difficulty when isBot=true; undefined for humans. */
+  botDifficulty?: BotDifficulty;
 };
+
+function isValidBotDifficulty(value: unknown): value is BotDifficulty {
+  return typeof value === "string" && (BOT_DIFFICULTIES as string[]).includes(value);
+}
 
 type Room = {
   code: string;
@@ -146,6 +157,9 @@ function emitRoomState(room: Room, io: Server): void {
   const playerNames = room.players.map((p) => p.name);
   const playerColorIndices = room.players.map((p) => p.colorIndex);
   const playerIsBot = room.players.map((p) => p.isBot);
+  const playerBotDifficulty = room.players.map((p) =>
+    p.isBot ? (p.botDifficulty ?? "hard") : null,
+  );
   const rollOn = room.rollPhaseSecondsPerTurn != null && room.rollPhaseSecondsPerTurn > 0;
   const mainOn = room.mainPhaseSecondsPerTurn != null && room.mainPhaseSecondsPerTurn > 0;
   const discardOn = room.discardPhaseSecondsPerTurn != null && room.discardPhaseSecondsPerTurn > 0;
@@ -156,6 +170,7 @@ function emitRoomState(room: Room, io: Server): void {
     playerNames,
     playerColorIndices,
     playerIsBot,
+    playerBotDifficulty,
     roomPublic: room.isPublic,
     roomExpectedPlayers: room.game ? undefined : room.expectedPlayerCount,
     roomVictoryPointsToWin: room.game ? undefined : room.victoryPointsToWin,
@@ -980,6 +995,17 @@ io.on("connection", (socket) => {
       }
       target.name = trimmedName;
       target.colorIndex = c as PlayerColorIndex;
+      if (raw.difficulty !== undefined) {
+        if (!isValidBotDifficulty(raw.difficulty)) {
+          socket.emit("msg", {
+            type: "ERROR",
+            code: "ILLEGAL_MOVE",
+            message: "Invalid bot difficulty.",
+          } satisfies WireServerMessage);
+          return;
+        }
+        target.botDifficulty = raw.difficulty;
+      }
       room.version += 1;
       broadcastRoom(room, io);
       return;
@@ -1017,12 +1043,18 @@ io.on("connection", (socket) => {
         return;
       }
       const botNum = room.players.filter((p) => p.isBot).length + 1;
+      const requestedDifficulty = raw.difficulty;
+      const botDifficulty: BotDifficulty = isValidBotDifficulty(requestedDifficulty)
+        ? requestedDifficulty
+        : "hard";
+      const botLabel = botDifficulty === "easy" ? "Easy Bot" : "Hard Bot";
       room.players.push({
         secret: randomSecret(),
-        name: `Bot ${botNum}`,
+        name: `${botLabel} ${botNum}`,
         socketIds: new Set(),
         colorIndex: nextAvailableColor(room),
         isBot: true,
+        botDifficulty,
       });
       room.version += 1;
       broadcastRoom(room, io);
@@ -1303,6 +1335,48 @@ io.on("connection", (socket) => {
       room.game = result.value.state;
       room.version = room.game.version;
       broadcastRoom(room, io);
+    }
+
+    if (raw.type === "DEV_GIVE_RESOURCES" || raw.type === "DEV_GIVE_DEV_CARD") {
+      if (!DEV_MODE) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Dev cheats disabled in production",
+        } satisfies WireServerMessage);
+        return;
+      }
+      const sp = socketPlayer.get(socket.id);
+      if (!sp) return;
+      const room = rooms.get(sp.roomCode);
+      if (!room || !room.game) return;
+      const playerIndex = findPlayerIndex(room, sp.secret);
+      if (playerIndex < 0) return;
+
+      if (raw.type === "DEV_GIVE_RESOURCES") {
+        for (const r of RESOURCES) {
+          const requested = Math.floor(raw.resources[r] ?? 0);
+          if (!Number.isFinite(requested) || requested === 0) continue;
+          const available = room.game.bank[r] ?? 0;
+          const delta = Math.max(-room.game.resources[playerIndex]![r]!, Math.min(available, requested));
+          if (delta === 0) continue;
+          room.game.resources[playerIndex]![r] = (room.game.resources[playerIndex]![r] ?? 0) + delta;
+          room.game.bank[r] = (room.game.bank[r] ?? 0) - delta;
+        }
+      } else {
+        const validKinds: DevCardKind[] = ["knight", "vp", "monopoly", "year_of_plenty", "road_building"];
+        if (!validKinds.includes(raw.kind)) return;
+        const idx = room.game.devHands[playerIndex]!.length;
+        room.game.devHands[playerIndex]!.push({
+          id: `dev-cheat-${room.game.turnNumber}-${playerIndex}-${idx}-${Date.now()}`,
+          kind: raw.kind,
+          boughtOnTurn: -1,
+        });
+      }
+      room.game.version += 1;
+      room.version = room.game.version;
+      broadcastRoom(room, io);
+      return;
     }
   });
 

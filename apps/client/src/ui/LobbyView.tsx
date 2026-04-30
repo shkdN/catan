@@ -10,6 +10,7 @@ import { LobbyPlayerRoster } from "./LobbyPlayerRoster";
 import { LobbyRoomChat } from "./LobbyRoomChat";
 import { LobbyGameSettingsPreview } from "./LobbyGameSettingsPreview";
 import type { HostControlsProps, LobbyViewProps } from "./lobbyView.types";
+import type { BotDifficulty } from "@catan/shared";
 
 const VP_MIN = 3;
 const VP_MAX = 50;
@@ -258,6 +259,7 @@ function InRoomLobbyCard({
   lobbyPlayerNames,
   lobbyPlayerColorIndices,
   lobbyPlayerIsBot,
+  lobbyPlayerBotDifficulty,
   onSetPlayerColor,
   onSetBotLobby,
   viewerPlayerIndex,
@@ -290,6 +292,7 @@ function InRoomLobbyCard({
   | "lobbyPlayerNames"
   | "lobbyPlayerColorIndices"
   | "lobbyPlayerIsBot"
+  | "lobbyPlayerBotDifficulty"
   | "onSetPlayerColor"
   | "onSetBotLobby"
   | "viewerPlayerIndex"
@@ -319,6 +322,7 @@ function InRoomLobbyCard({
               lobbyPlayerNames={lobbyPlayerNames}
               lobbyPlayerColorIndices={lobbyPlayerColorIndices}
               lobbyPlayerIsBot={lobbyPlayerIsBot}
+              lobbyPlayerBotDifficulty={lobbyPlayerBotDifficulty}
               viewerPlayerIndex={viewerPlayerIndex}
               isHost={isHost}
               onKickPlayer={onKickPlayer}
@@ -328,8 +332,21 @@ function InRoomLobbyCard({
             />
             {isHost && onAddBot && lobbyPlayerNames.length < startCount ? (
               <div className="lobby-add-bot-row">
-                <button type="button" className="btn-ghost btn-compact" onClick={onAddBot}>
-                  Add bot
+                <button
+                  type="button"
+                  className="btn-ghost btn-compact"
+                  onClick={() => onAddBot("hard" satisfies BotDifficulty)}
+                  title="Adds a strong, planning-aware AI opponent"
+                >
+                  Add hard bot
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost btn-compact"
+                  onClick={() => onAddBot("easy" satisfies BotDifficulty)}
+                  title="Adds a casual AI opponent that plays simply"
+                >
+                  Add easy bot
                 </button>
               </div>
             ) : null}
@@ -429,6 +446,7 @@ function LobbyHomePanel({
   lobbyPlayerNames,
   lobbyPlayerColorIndices,
   lobbyPlayerIsBot,
+  lobbyPlayerBotDifficulty,
   onSetPlayerColor,
   onSetBotLobby,
   viewerPlayerIndex,
@@ -465,6 +483,7 @@ function LobbyHomePanel({
         lobbyPlayerNames={lobbyPlayerNames}
         lobbyPlayerColorIndices={lobbyPlayerColorIndices}
         lobbyPlayerIsBot={lobbyPlayerIsBot}
+        lobbyPlayerBotDifficulty={lobbyPlayerBotDifficulty}
         onSetPlayerColor={onSetPlayerColor}
         onSetBotLobby={onSetBotLobby}
         viewerPlayerIndex={viewerPlayerIndex}
@@ -543,6 +562,7 @@ export function LobbyView({ roomCardOnly = false, ...rest }: LobbyViewProps) {
         lobbyPlayerNames={rest.lobbyPlayerNames}
         lobbyPlayerColorIndices={rest.lobbyPlayerColorIndices}
         lobbyPlayerIsBot={rest.lobbyPlayerIsBot}
+        lobbyPlayerBotDifficulty={rest.lobbyPlayerBotDifficulty}
         onSetPlayerColor={rest.onSetPlayerColor}
         onSetBotLobby={rest.onSetBotLobby}
         viewerPlayerIndex={rest.viewerPlayerIndex}

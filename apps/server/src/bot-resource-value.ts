@@ -9,6 +9,7 @@ import {
 import type { GameState } from "@catan/engine";
 import type { Resource } from "@catan/shared";
 import { RESOURCES } from "@catan/shared";
+import type { BotContext } from "./bot-context.js";
 
 export type ResourceValues = Record<Resource, number>;
 
@@ -54,9 +55,11 @@ function canEverBuildRoad(game: GameState, pi: number): boolean {
   return legal.length > 0;
 }
 
+/** Ordered priority: cities first if we have settlements, then settlements, then roads, then dev. */
 export function botGoals(game: GameState, pi: number): BuildGoal[] {
   const goals: BuildGoal[] = [];
-  if (ownsAnySettlement(game, pi) && game.citiesBuilt[pi]! < 4) goals.push("city");
+  const haveSettlement = ownsAnySettlement(game, pi);
+  if (haveSettlement && game.citiesBuilt[pi]! < 4) goals.push("city");
   if (canEverBuildSettlement(game, pi)) goals.push("settlement");
   else if (canEverBuildRoad(game, pi)) goals.push("road");
   if (!goals.includes("road") && canEverBuildRoad(game, pi)) goals.push("road");
@@ -64,27 +67,54 @@ export function botGoals(game: GameState, pi: number): BuildGoal[] {
   return goals;
 }
 
-export function resourceValues(game: GameState, pi: number): ResourceValues {
+function emptyValues(): ResourceValues {
+  return { wood: 0.3, brick: 0.3, sheep: 0.3, wheat: 0.3, ore: 0.3 };
+}
+
+/**
+ * How much one extra card of each resource would help right now.
+ * Uses goal cost gaps weighted by goal priority + bank scarcity + income shortfall.
+ */
+export function resourceValues(
+  game: GameState,
+  pi: number,
+  ctx?: BotContext,
+): ResourceValues {
   const have = game.resources[pi]!;
-  const v: ResourceValues = {
-    wood: 0.3,
-    brick: 0.3,
-    sheep: 0.3,
-    wheat: 0.3,
-    ore: 0.3,
-  };
-  let weight = 1.6;
+  const v = emptyValues();
+  let weight = 1.7;
   for (const goal of botGoals(game, pi)) {
     const cost = GOAL_COSTS[goal];
     for (const r of RESOURCES) {
       const gap = Math.max(0, (cost[r] ?? 0) - (have[r] ?? 0));
       if (gap > 0) {
-        const candidate = weight + (gap > 1 ? 0.25 : 0);
+        const candidate = weight + (gap > 1 ? 0.3 : 0);
         if (candidate > v[r]) v[r] = candidate;
       }
     }
-    weight *= 0.6;
+    weight *= 0.62;
   }
+
+  if (ctx) {
+    /** Income shortfall raises value of a resource we generate slowly. */
+    const income = ctx.income[pi]!;
+    for (const r of RESOURCES) {
+      const shortfall = Math.max(0, 0.18 - income[r]);
+      v[r] += shortfall * 1.4;
+      v[r] += ctx.bankScarcity[r] * 0.15;
+    }
+    /** Stockpile penalty: more than 3 of one resource means it's nearly worthless to us. */
+    for (const r of RESOURCES) {
+      const surplus = Math.max(0, (have[r] ?? 0) - 3);
+      if (surplus > 0) v[r] = Math.max(0.1, v[r] - surplus * 0.18);
+    }
+    /** Late-game ore/wheat are gold for cities + dev cards. */
+    if (ctx.vpRemaining <= 4) {
+      v.ore += 0.3;
+      v.wheat += 0.3;
+    }
+  }
+
   return v;
 }
 
