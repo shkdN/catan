@@ -1595,6 +1595,11 @@ a {
   padding: 0;
 }
 
+/**
+ * Wraps the original empty-seat content so the row is clickable.
+ * Visual at rest matches the static placeholder; hover only nudges
+ * the parchment so it reads as interactive without changing the look.
+ */
 .lobby-empty-seat-btn {
   appearance: none;
   background: transparent;
@@ -1610,39 +1615,22 @@ a {
   border-radius: inherit;
   color: inherit;
   font: inherit;
-  transition: background 120ms ease, transform 120ms ease;
+  transition: background 140ms ease;
 }
 
 .lobby-empty-seat-btn:hover,
 .lobby-empty-seat-btn:focus-visible {
-  background: rgba(118, 88, 40, 0.12);
+  background: rgba(118, 88, 40, 0.07);
   outline: none;
 }
 
 .lobby-empty-seat-btn:focus-visible {
-  box-shadow: 0 0 0 2px rgba(184, 134, 11, 0.45);
+  box-shadow: 0 0 0 2px rgba(184, 134, 11, 0.4);
 }
 
 .lobby-empty-seat-btn:hover .lobby-crest-slot-placeholder,
 .lobby-empty-seat-btn:focus-visible .lobby-crest-slot-placeholder {
-  border-color: rgba(184, 134, 11, 0.7);
-  color: var(--color-bronze, #b8860b);
-}
-
-.lobby-empty-seat-btn:hover .lobby-crest-slot-glyph,
-.lobby-empty-seat-btn:focus-visible .lobby-crest-slot-glyph {
-  color: var(--color-bronze, #b8860b);
-}
-
-.lobby-empty-seat-body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-
-.lobby-empty-seat-name {
-  color: rgba(60, 36, 10, 0.78);
-  font-style: italic;
+  border-color: rgba(60, 36, 10, 0.5);
 }
 
 .lobby-add-bot-popover {
@@ -3602,6 +3590,10 @@ code {
 
 .win-modal-reopen:hover {
   filter: brightness(1.08);
+}
+
+.win-modal-reopen:active:not(:disabled) {
+  transform: translateX(-50%) translateY(1px);
 }
 
 .win-modal-eyebrow {

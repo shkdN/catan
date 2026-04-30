@@ -168,13 +168,14 @@ export function LobbyPlayerRoster({
                     }
                     aria-haspopup="menu"
                     aria-expanded={isPopoverOpen}
+                    aria-label={`Add a bot to seat ${i + 1}`}
                   >
                     <span className="lobby-crest-slot-placeholder" aria-hidden>
-                      <span className="lobby-crest-slot-glyph">+</span>
+                      <span className="lobby-crest-slot-glyph">?</span>
                     </span>
-                    <span className="lobby-crest-item-body lobby-empty-seat-body">
-                      <span className="lobby-crest-name lobby-empty-seat-name">
-                        Add a bot…
+                    <span className="lobby-crest-item-body">
+                      <span className="lobby-crest-name lobby-crest-name--empty">
+                        Waiting for settler…
                       </span>
                       <span className="lobby-crest-meta">Seat {i + 1}</span>
                     </span>
