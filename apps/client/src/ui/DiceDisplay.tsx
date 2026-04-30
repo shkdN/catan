@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 /** Pip positions in a 3×3 grid (0–8) for standard six-sided die layouts. */
 const PIP_CELLS: Record<number, number[]> = {
@@ -76,16 +76,12 @@ export function DiceDisplay({ a, b }: Props) {
     a: "die-spin-a-cw",
     b: "die-spin-b-ccw",
   });
-  const prevDiceRef = useRef<{ a: number | null; b: number | null }>({ a: null, b: null });
 
   useEffect(() => {
-    const prev = prevDiceRef.current;
-    prevDiceRef.current = { a, b };
     if (a == null || b == null) {
       setPhase("idle");
       return;
     }
-    if (prev.a === a && prev.b === b) return;
 
     if (prefersReducedMotion()) {
       setPhase("settled");
