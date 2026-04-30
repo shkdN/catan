@@ -28,12 +28,12 @@ export function LobbyPlayerRoster({
 }: LobbyPlayerRosterProps) {
   const [colorPickerTarget, setColorPickerTarget] = useState<LobbyColorPickerTarget | null>(null);
   const [addBotSeat, setAddBotSeat] = useState<number | null>(null);
-  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const openSeatRef = useRef<HTMLLIElement | null>(null);
 
   useEffect(() => {
     if (addBotSeat == null) return;
     const onPointerDown = (e: MouseEvent | TouchEvent) => {
-      const node = popoverRef.current;
+      const node = openSeatRef.current;
       if (node && e.target instanceof Node && node.contains(e.target)) return;
       setAddBotSeat(null);
     };
@@ -155,14 +155,17 @@ export function LobbyPlayerRoster({
             return (
               <li
                 key={`empty-${i}`}
+                ref={isPopoverOpen ? openSeatRef : null}
                 className={`lobby-crest-item lobby-crest-item--empty${
                   canAddBot ? " lobby-crest-item--addable" : ""
-                }${isPopoverOpen ? " lobby-crest-item--popover-open" : ""}`}
+                }${isPopoverOpen ? " lobby-crest-item--expanded" : ""}`}
               >
                 {canAddBot ? (
                   <button
                     type="button"
-                    className="lobby-empty-seat-btn"
+                    className={`lobby-empty-seat-btn${
+                      isPopoverOpen ? " lobby-empty-seat-btn--open" : ""
+                    }`}
                     onClick={() =>
                       setAddBotSeat((cur) => (cur === i ? null : i))
                     }
@@ -175,15 +178,17 @@ export function LobbyPlayerRoster({
                       aria-hidden
                     >
                       <span className="lobby-crest-slot-glyph lobby-empty-seat-glyph">
-                        +
+                        {isPopoverOpen ? "×" : "+"}
                       </span>
                     </span>
                     <span className="lobby-crest-item-body">
                       <span className="lobby-crest-name lobby-empty-seat-cta">
-                        Add a bot
+                        {isPopoverOpen ? "Pick difficulty" : "Add a bot"}
                       </span>
                       <span className="lobby-crest-meta">
-                        Seat {i + 1} · choose difficulty
+                        {isPopoverOpen
+                          ? "Tap a card below, or × to cancel"
+                          : `Seat ${i + 1} · choose difficulty`}
                       </span>
                     </span>
                   </button>
@@ -202,31 +207,40 @@ export function LobbyPlayerRoster({
                 )}
                 {isPopoverOpen ? (
                   <div
-                    ref={popoverRef}
-                    className="lobby-add-bot-popover"
+                    className="lobby-add-bot-options"
                     role="menu"
                     aria-label={`Add bot to seat ${i + 1}`}
                   >
                     <button
                       type="button"
-                      className="lobby-add-bot-option"
+                      className="lobby-add-bot-option lobby-add-bot-option--hard"
                       role="menuitem"
                       onClick={() => handlePickAddBotDifficulty("hard")}
                     >
-                      <span className="lobby-add-bot-option-title">Hard bot</span>
-                      <span className="lobby-add-bot-option-meta">
-                        Plans ahead, plays sharp
+                      <span className="lobby-add-bot-option-glyph" aria-hidden>
+                        ♛
+                      </span>
+                      <span className="lobby-add-bot-option-text">
+                        <span className="lobby-add-bot-option-title">Hard bot</span>
+                        <span className="lobby-add-bot-option-meta">
+                          Plans ahead, plays sharp
+                        </span>
                       </span>
                     </button>
                     <button
                       type="button"
-                      className="lobby-add-bot-option"
+                      className="lobby-add-bot-option lobby-add-bot-option--easy"
                       role="menuitem"
                       onClick={() => handlePickAddBotDifficulty("easy")}
                     >
-                      <span className="lobby-add-bot-option-title">Easy bot</span>
-                      <span className="lobby-add-bot-option-meta">
-                        Casual opponent that makes mistakes
+                      <span className="lobby-add-bot-option-glyph" aria-hidden>
+                        ♟
+                      </span>
+                      <span className="lobby-add-bot-option-text">
+                        <span className="lobby-add-bot-option-title">Easy bot</span>
+                        <span className="lobby-add-bot-option-meta">
+                          Casual opponent that makes mistakes
+                        </span>
                       </span>
                     </button>
                   </div>
