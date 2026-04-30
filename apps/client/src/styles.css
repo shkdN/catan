@@ -1679,12 +1679,17 @@ a {
   flex-direction: column;
   gap: 0.25rem;
   padding: 0.4rem;
-  background: var(--surface-parchment, rgba(244, 226, 188, 0.98));
-  border: 1px solid rgba(60, 36, 10, 0.25);
+  /** Solid parchment so the row underneath doesn't bleed through. */
+  background-color: var(--parchment, #f3e4c4);
+  background-image:
+    radial-gradient(ellipse 70% 45% at 30% 20%, rgba(255, 240, 210, 0.55), transparent 60%),
+    radial-gradient(ellipse 60% 45% at 80% 80%, rgba(118, 88, 40, 0.18), transparent 60%);
+  background-blend-mode: normal, multiply;
+  border: 1px solid var(--parchment-dark, #d9c49a);
   border-radius: 10px;
   box-shadow:
-    0 10px 24px rgba(0, 0, 0, 0.22),
-    0 2px 6px rgba(0, 0, 0, 0.14);
+    0 12px 28px rgba(0, 0, 0, 0.28),
+    0 3px 8px rgba(0, 0, 0, 0.18);
 }
 
 .lobby-add-bot-option {
