@@ -74,6 +74,15 @@ function HostLobbyControls({
     [setVictoryPointsToWin],
   );
 
+  const stepVp = useCallback(
+    (delta: number) => {
+      const next = clampVictoryPoints(victoryPointsToWin + delta);
+      setVpDraft(String(next));
+      setVictoryPointsToWin(next);
+    },
+    [victoryPointsToWin, setVictoryPointsToWin],
+  );
+
   return (
     <div className="lobby-host-settings">
       <div className="lobby-host-section">
@@ -92,19 +101,47 @@ function HostLobbyControls({
           </label>
           <label className="field">
             <span>Victory points</span>
-            <input
-              id={`${idPrefix}-vp-to-win`}
-              type="number"
-              inputMode="numeric"
-              min={VP_MIN}
-              max={VP_MAX}
-              step={1}
-              className="lobby-vp-input"
-              value={vpDraft}
-              onChange={onVpInputChange}
-              onBlur={commitVpFromDraft}
-              aria-label="Victory points required to win"
-            />
+            <div className="lobby-vp-stepper">
+              <input
+                id={`${idPrefix}-vp-to-win`}
+                type="number"
+                inputMode="numeric"
+                min={VP_MIN}
+                max={VP_MAX}
+                step={1}
+                className="lobby-vp-stepper-input"
+                value={vpDraft}
+                onChange={onVpInputChange}
+                onBlur={commitVpFromDraft}
+                aria-label="Victory points required to win"
+              />
+              <div className="lobby-vp-stepper-buttons">
+                <button
+                  type="button"
+                  className="lobby-vp-stepper-btn"
+                  tabIndex={-1}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => stepVp(1)}
+                  aria-label="Increase victory points"
+                >
+                  <svg viewBox="0 0 10 6" width="10" height="6" aria-hidden>
+                    <path d="M0 6 L5 0 L10 6 Z" fill="currentColor" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  className="lobby-vp-stepper-btn"
+                  tabIndex={-1}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => stepVp(-1)}
+                  aria-label="Decrease victory points"
+                >
+                  <svg viewBox="0 0 10 6" width="10" height="6" aria-hidden>
+                    <path d="M0 0 L5 6 L10 0 Z" fill="currentColor" />
+                  </svg>
+                </button>
+              </div>
+            </div>
           </label>
           <label className="field">
             <span>Roll timer</span>
