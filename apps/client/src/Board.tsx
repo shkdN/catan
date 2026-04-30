@@ -1,4 +1,4 @@
-import { createElement, useLayoutEffect, useRef, useState } from "react";
+import { createElement, memo, useLayoutEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import type { PlayerColorIndex, Resource } from "@catan/shared";
 import { colorSlotForPlayer, PLAYER_ROOF, PLAYER_STROKE } from "./playerColorTheme";
@@ -121,12 +121,10 @@ type Props = {
   onPickEdge: (e: number) => void;
   onPickHex: (h: number) => void;
   playerColorIndices?: PlayerColorIndex[];
-  /** Set by `BoardCanvas` so we can rematch backing-store size when map zoom changes. */
-  boardCanvasZoom?: number;
   visualDeltas?: GameVisualDeltas;
 };
 
-export default function Board({
+function Board({
   state,
   mapTheme,
   highlightVertices,
@@ -136,7 +134,6 @@ export default function Board({
   onPickEdge,
   onPickHex,
   playerColorIndices,
-  boardCanvasZoom = 1,
   visualDeltas: visualDeltasProp,
 }: Props) {
   const visualDeltas = visualDeltasProp ?? emptyGameVisualDeltas();
@@ -226,10 +223,9 @@ export default function Board({
     const el = wrapRef.current;
     if (!el) return;
     const sync = () => {
-      const r = el.getBoundingClientRect();
-      const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
-      const cw = Math.max(1, r.width);
-      const ch = Math.max(1, r.height);
+      const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+      const cw = Math.max(1, el.offsetWidth);
+      const ch = Math.max(1, el.offsetHeight);
       setBacking({
         rw: Math.round(cw * dpr),
         rh: Math.round(ch * dpr),
@@ -245,7 +241,7 @@ export default function Board({
       ro.disconnect();
       window.removeEventListener("resize", sync);
     };
-  }, [boardCanvasZoom]);
+  }, []);
 
   const useHiResBacking = backing && backing.rw > 0 && backing.rh > 0;
 
@@ -347,55 +343,6 @@ export default function Board({
             <stop offset="75%" stopColor="#061622" />
             <stop offset="100%" stopColor="#02080e" />
           </radialGradient>
-          <filter
-            id="oceanCaustic"
-            x="0%"
-            y="0%"
-            width="100%"
-            height="100%"
-            filterUnits="objectBoundingBox"
-            primitiveUnits="userSpaceOnUse"
-          >
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.012 0.018"
-              numOctaves="2"
-              seed="7"
-              result="noise"
-            />
-            <feColorMatrix
-              in="noise"
-              values="0 0 0 0 0.73
-                      0 0 0 0 0.88
-                      0 0 0 0 0.95
-                      0 0 0 0.5 0"
-              result="tinted"
-            />
-          </filter>
-          <filter
-            id="oceanGrain"
-            x="0%"
-            y="0%"
-            width="100%"
-            height="100%"
-            filterUnits="objectBoundingBox"
-            primitiveUnits="userSpaceOnUse"
-          >
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.9 0.9"
-              numOctaves="1"
-              seed="2"
-              result="grain"
-            />
-            <feColorMatrix
-              in="grain"
-              values="0 0 0 0 0.08
-                      0 0 0 0 0.14
-                      0 0 0 0 0.20
-                      0 0 0 0.4 0"
-            />
-          </filter>
           <radialGradient
             id="oceanGodRays"
             cx={(minX + maxX) / 2}
@@ -436,14 +383,6 @@ export default function Board({
               strokeWidth={1.5}
               fill="none"
             />
-            <animateTransform
-              attributeName="patternTransform"
-              type="translate"
-              from="0 0"
-              to="140 0"
-              dur="9s"
-              repeatCount="indefinite"
-            />
           </pattern>
           <pattern
             id="waterWavesNight"
@@ -473,14 +412,6 @@ export default function Board({
               strokeOpacity={0.2}
               strokeWidth={1.45}
               fill="none"
-            />
-            <animateTransform
-              attributeName="patternTransform"
-              type="translate"
-              from="0 0"
-              to="140 0"
-              dur="11s"
-              repeatCount="indefinite"
             />
           </pattern>
           <filter id="tileEdgeFade" x="-20%" y="-20%" width="140%" height="140%">
@@ -587,18 +518,6 @@ export default function Board({
           width={vx1 - vx0 + 8000}
           height={vy1 - vy0 + 8000}
           fill={isDark ? "url(#oceanDepthNight)" : "url(#oceanDepth)"}
-          pointerEvents="none"
-        />
-        {/* Painterly noise wash — breaks up the flat gradient */}
-        <rect
-          className="board-svg-ocean-grain"
-          x={vx0 - 4000}
-          y={vy0 - 4000}
-          width={vx1 - vx0 + 8000}
-          height={vy1 - vy0 + 8000}
-          fill="#0c2a3a"
-          opacity={0.18}
-          filter="url(#oceanGrain)"
           pointerEvents="none"
         />
         {/* Soft warm light leak from above (sunset / torch glow) */}
@@ -1280,3 +1199,5 @@ export default function Board({
     </div>
   );
 }
+
+export default memo(Board);

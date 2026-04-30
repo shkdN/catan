@@ -1154,6 +1154,46 @@ export default function PlayApp() {
     mainTimerPausedLeftMs,
   ]);
 
+  const handlePickVertex = useCallback(
+    (v: number) => {
+      if (!game) return;
+      if (game.phase === "SETUP_R1_SETTLEMENT" || game.phase === "SETUP_R2_SETTLEMENT")
+        send({ type: "PLACE_SETUP_SETTLEMENT", vertexId: v });
+      else if (game.phase === "MAIN" && actionMode === "settlement")
+        send({ type: "BUILD_SETTLEMENT", vertexId: v });
+      else if (game.phase === "MAIN" && actionMode === "city")
+        send({ type: "BUILD_CITY", vertexId: v });
+    },
+    [game, actionMode, send],
+  );
+
+  const handlePickEdge = useCallback(
+    (edgeId: number) => {
+      if (!game) return;
+      if (game.phase === "SETUP_R1_ROAD" || game.phase === "SETUP_R2_ROAD")
+        send({ type: "PLACE_SETUP_ROAD", edgeId });
+      else send({ type: "BUILD_ROAD", edgeId });
+    },
+    [game, send],
+  );
+
+  const handlePickHex = useCallback(
+    (hexId: number) => {
+      send({ type: "MOVE_ROBBER", hexId });
+    },
+    [send],
+  );
+
+  const handleRollDice = useCallback(() => {
+    send({ type: "ROLL_DICE" });
+  }, [send]);
+
+  const handleKnightBeforeRoll = useCallback(() => {
+    if (!game || playerIndex === null) return;
+    const idx = game.devHands[playerIndex].findIndex((c) => c.kind === "knight");
+    if (idx >= 0) send({ type: "PLAY_DEV_BEFORE_ROLL", handIndex: idx });
+  }, [game, playerIndex, send]);
+
   const joinRoomByCode = useCallback(
     (code: string) => {
       if (!socket) return;
@@ -1370,11 +1410,8 @@ export default function PlayApp() {
                   game={game}
                   viewerIsActive={Boolean(active)}
                   viewerIndex={playerIndex}
-                  onRollDice={() => send({ type: "ROLL_DICE" })}
-                  onKnightBeforeRoll={() => {
-                    const idx = game.devHands[playerIndex].findIndex((c) => c.kind === "knight");
-                    if (idx >= 0) send({ type: "PLAY_DEV_BEFORE_ROLL", handIndex: idx });
-                  }}
+                  onRollDice={handleRollDice}
+                  onKnightBeforeRoll={handleKnightBeforeRoll}
                 >
                   <Board
                     state={game}
@@ -1384,23 +1421,9 @@ export default function PlayApp() {
                     highlightEdges={he}
                     highlightHexes={hh}
                     visualDeltas={gameVisualDeltas}
-                    onPickVertex={(v) => {
-                      if (
-                        game.phase === "SETUP_R1_SETTLEMENT" ||
-                        game.phase === "SETUP_R2_SETTLEMENT"
-                      )
-                        send({ type: "PLACE_SETUP_SETTLEMENT", vertexId: v });
-                      else if (game.phase === "MAIN" && actionMode === "settlement")
-                        send({ type: "BUILD_SETTLEMENT", vertexId: v });
-                      else if (game.phase === "MAIN" && actionMode === "city")
-                        send({ type: "BUILD_CITY", vertexId: v });
-                    }}
-                    onPickEdge={(edgeId) => {
-                      if (game.phase === "SETUP_R1_ROAD" || game.phase === "SETUP_R2_ROAD")
-                        send({ type: "PLACE_SETUP_ROAD", edgeId });
-                      else send({ type: "BUILD_ROAD", edgeId });
-                    }}
-                    onPickHex={(hexId) => send({ type: "MOVE_ROBBER", hexId })}
+                    onPickVertex={handlePickVertex}
+                    onPickEdge={handlePickEdge}
+                    onPickHex={handlePickHex}
                   />
                 </BoardCanvas>
                 <MapGameToast toasts={mapToasts} />

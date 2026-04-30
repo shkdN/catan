@@ -1,13 +1,4 @@
-import {
-  cloneElement,
-  isValidElement,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { GameState } from "@catan/engine";
 import { DiceDisplay } from "./ui/DiceDisplay";
 
@@ -28,6 +19,11 @@ const PAN_SLOP = 8;
 /** Ignore accidental map clicks immediately after a pan. */
 const SUPPRESS_CLICK_MS = 380;
 
+function applyTransform(el: HTMLElement | null, x: number, y: number, zoom: number) {
+  if (!el) return;
+  el.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${zoom})`;
+}
+
 export function BoardCanvas({
   children,
   game,
@@ -37,8 +33,10 @@ export function BoardCanvas({
   onKnightBeforeRoll,
 }: Props) {
   const outerRef = useRef<HTMLDivElement>(null);
+  const panLayerRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const panRef = useRef({ x: 0, y: 0 });
+  const zoomRef = useRef(1);
   const suppressClickUntil = useRef(0);
   const panSession = useRef<{
     pointerId: number;
@@ -50,6 +48,12 @@ export function BoardCanvas({
     /** Only set after movement exceeds slop so simple taps reach the board SVG. */
     captureActive: boolean;
   } | null>(null);
+
+  // Re-apply transform whenever zoom (React state) changes.
+  useEffect(() => {
+    zoomRef.current = zoom;
+    applyTransform(panLayerRef.current, panRef.current.x, panRef.current.y, zoom);
+  }, [zoom]);
 
   useEffect(() => {
     const el = outerRef.current;
@@ -64,27 +68,25 @@ export function BoardCanvas({
   }, []);
 
   const resetView = useCallback(() => {
+    panRef.current = { x: 0, y: 0 };
+    applyTransform(panLayerRef.current, 0, 0, 1);
     setZoom(1);
-    setPan({ x: 0, y: 0 });
   }, []);
 
-  const onPanPointerDown = useCallback(
-    (e: React.PointerEvent) => {
-      if (e.button !== 0) return;
-      const t = e.target as HTMLElement | null;
-      if (t?.closest("button")) return;
-      panSession.current = {
-        pointerId: e.pointerId,
-        startClientX: e.clientX,
-        startClientY: e.clientY,
-        origPanX: pan.x,
-        origPanY: pan.y,
-        dragging: false,
-        captureActive: false,
-      };
-    },
-    [pan.x, pan.y],
-  );
+  const onPanPointerDown = useCallback((e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    const t = e.target as HTMLElement | null;
+    if (t?.closest("button")) return;
+    panSession.current = {
+      pointerId: e.pointerId,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      origPanX: panRef.current.x,
+      origPanY: panRef.current.y,
+      dragging: false,
+      captureActive: false,
+    };
+  }, []);
 
   const onPanPointerMove = useCallback((e: React.PointerEvent) => {
     const s = panSession.current;
@@ -102,7 +104,10 @@ export function BoardCanvas({
         /* ignore */
       }
     }
-    setPan({ x: s.origPanX + dx, y: s.origPanY + dy });
+    const nx = s.origPanX + dx;
+    const ny = s.origPanY + dy;
+    panRef.current = { x: nx, y: ny };
+    applyTransform(panLayerRef.current, nx, ny, zoomRef.current);
   }, []);
 
   const endPanSession = useCallback((e: React.PointerEvent) => {
@@ -152,22 +157,15 @@ export function BoardCanvas({
         </button>
       </div>
       <div
+        ref={panLayerRef}
         className="board-canvas-panlayer"
-        style={{
-          transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
-        }}
+        style={{ transform: "translate3d(0px, 0px, 0) scale(1)" }}
         onPointerDown={onPanPointerDown}
         onPointerMove={onPanPointerMove}
         onPointerUp={endPanSession}
         onPointerCancel={endPanSession}
       >
-        <div className="board-canvas-boardslot">
-          {isValidElement(children)
-            ? cloneElement(children as ReactElement<{ boardCanvasZoom?: number }>, {
-                boardCanvasZoom: zoom,
-              })
-            : children}
-        </div>
+        <div className="board-canvas-boardslot">{children}</div>
       </div>
 
       <div
