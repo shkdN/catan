@@ -4121,6 +4121,194 @@ code {
   }
 }
 
+.die-face--tumbling {
+  animation-duration: 0.62s;
+  animation-timing-function: cubic-bezier(0.32, 0.04, 0.42, 1);
+  animation-fill-mode: forwards;
+  z-index: 2;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 230, 0.85),
+    inset 0 -2px 4px rgba(91, 58, 34, 0.18),
+    0 4px 0 var(--wood-dark),
+    0 10px 22px rgba(10, 22, 32, 0.55),
+    0 0 22px rgba(230, 180, 88, 0.55);
+}
+
+.die-spin-a-cw {
+  animation-name: die-tumble-a-cw;
+}
+.die-spin-a-ccw {
+  animation-name: die-tumble-a-ccw;
+}
+.die-spin-b-cw {
+  animation-name: die-tumble-b-cw;
+}
+.die-spin-b-ccw {
+  animation-name: die-tumble-b-ccw;
+}
+
+@keyframes die-tumble-a-cw {
+  0% {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+  20% {
+    transform: translate(-4px, -8px) rotate(160deg) scale(1.18);
+  }
+  45% {
+    transform: translate(5px, -2px) rotate(360deg) scale(1.22);
+  }
+  70% {
+    transform: translate(-2px, -6px) rotate(540deg) scale(1.18);
+  }
+  100% {
+    transform: translate(0, 0) rotate(720deg) scale(1);
+  }
+}
+
+@keyframes die-tumble-a-ccw {
+  0% {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+  25% {
+    transform: translate(4px, -7px) rotate(-180deg) scale(1.2);
+  }
+  55% {
+    transform: translate(-4px, -3px) rotate(-380deg) scale(1.22);
+  }
+  80% {
+    transform: translate(3px, -5px) rotate(-560deg) scale(1.15);
+  }
+  100% {
+    transform: translate(0, 0) rotate(-720deg) scale(1);
+  }
+}
+
+@keyframes die-tumble-b-cw {
+  0% {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+  22% {
+    transform: translate(5px, -6px) rotate(200deg) scale(1.18);
+  }
+  50% {
+    transform: translate(-3px, -3px) rotate(420deg) scale(1.24);
+  }
+  75% {
+    transform: translate(4px, -7px) rotate(580deg) scale(1.16);
+  }
+  100% {
+    transform: translate(0, 0) rotate(720deg) scale(1);
+  }
+}
+
+@keyframes die-tumble-b-ccw {
+  0% {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+  20% {
+    transform: translate(-5px, -7px) rotate(-140deg) scale(1.2);
+  }
+  48% {
+    transform: translate(3px, -2px) rotate(-340deg) scale(1.22);
+  }
+  72% {
+    transform: translate(-4px, -8px) rotate(-540deg) scale(1.18);
+  }
+  100% {
+    transform: translate(0, 0) rotate(-720deg) scale(1);
+  }
+}
+
+.die-face--settled {
+  animation: die-settle 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  z-index: 2;
+}
+
+@keyframes die-settle {
+  0% {
+    transform: scale(1);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 250, 230, 0.85),
+      inset 0 -2px 4px rgba(91, 58, 34, 0.18),
+      0 2px 0 var(--wood-dark),
+      0 6px 14px rgba(10, 22, 32, 0.4),
+      0 0 24px rgba(230, 180, 88, 0.7);
+  }
+  35% {
+    transform: scale(1.22);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 250, 230, 0.95),
+      inset 0 -2px 4px rgba(91, 58, 34, 0.18),
+      0 5px 0 var(--wood-dark),
+      0 10px 18px rgba(10, 22, 32, 0.5),
+      0 0 28px rgba(255, 210, 130, 0.85);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 250, 230, 0.8),
+      inset 0 -2px 4px rgba(91, 58, 34, 0.18),
+      0 2px 0 var(--wood-dark),
+      0 6px 14px rgba(10, 22, 32, 0.4),
+      0 0 0 rgba(230, 180, 88, 0);
+  }
+}
+
+.dice-display-sum--tumbling {
+  opacity: 0.45;
+  filter: blur(1px);
+}
+
+.dice-display-sum--settled {
+  animation: dice-sum-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes dice-sum-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+    text-shadow:
+      0 1px 0 rgba(30, 16, 6, 0.6),
+      0 0 18px rgba(255, 210, 130, 0.95);
+  }
+  45% {
+    transform: scale(1.32);
+    opacity: 1;
+    text-shadow:
+      0 1px 0 rgba(30, 16, 6, 0.6),
+      0 0 22px rgba(255, 210, 130, 1);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+    text-shadow:
+      0 1px 0 rgba(30, 16, 6, 0.6),
+      0 0 8px rgba(230, 180, 88, 0.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .die-face--tumbling,
+  .die-face--settled {
+    animation: none;
+  }
+  .dice-display-sum--settled {
+    animation: dice-sum-pop-reduced 0.3s ease-out forwards;
+  }
+  .dice-display-sum--tumbling {
+    opacity: 1;
+    filter: none;
+  }
+  @keyframes dice-sum-pop-reduced {
+    0% {
+      opacity: 0.4;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
+}
+
 .die-cell {
   display: flex;
   align-items: center;
