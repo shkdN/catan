@@ -1665,40 +1665,69 @@ a {
 }
 
 /**
- * Expanded empty seat: switch from 3-col grid to a flex column so the trigger
- * sits on top and the two option cards expand inline below it. Solid background
- * means no bleed-through from the rows underneath, and inline rendering removes
- * the popover/z-index dance entirely.
+ * Active state for the seat trigger while the popover is open: gives the
+ * row a subtle press/lift so the floating popover clearly belongs to it.
  */
-.lobby-crest-item--expanded {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-  padding: 0 0 12px;
-  background: linear-gradient(180deg, #f3e3bf 0%, #e6cfa4 100%);
-  border-color: rgba(184, 134, 11, 0.65);
-  box-shadow:
-    0 2px 0 rgba(255, 247, 220, 0.4) inset,
-    0 8px 18px rgba(60, 36, 10, 0.18);
+.lobby-crest-item--popover-open {
+  z-index: 50;
+  border-color: var(--color-bronze, #b8860b);
 }
 
 .lobby-empty-seat-btn--open {
-  background: rgba(184, 134, 11, 0.12);
-  border-bottom: 1px dashed rgba(60, 36, 10, 0.22);
-  border-radius: 4px 4px 0 0;
+  background: rgba(184, 134, 11, 0.14);
 }
 
 .lobby-empty-seat-btn--open .lobby-empty-seat-placeholder {
   border-color: var(--color-bronze, #b8860b);
-  background: rgba(184, 134, 11, 0.18);
+  background: rgba(184, 134, 11, 0.2);
 }
 
-.lobby-add-bot-options {
+/**
+ * Floating popover anchored to the empty seat. Solid parchment gradient so
+ * nothing bleeds through, plus a strong drop shadow so it visibly hovers
+ * above the rest of the roster. Width matches the seat row.
+ */
+.lobby-add-bot-popover {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 0 14px;
+  padding: 8px;
+  background: linear-gradient(180deg, #f5e6c0 0%, #e6cfa1 100%);
+  border: 1px solid rgba(60, 36, 10, 0.45);
+  border-radius: 6px;
+  box-shadow:
+    0 1px 0 rgba(255, 247, 220, 0.55) inset,
+    0 14px 32px rgba(28, 14, 0, 0.32),
+    0 4px 10px rgba(28, 14, 0, 0.2);
+}
+
+/** Decorative tail pointing up to the trigger row. */
+.lobby-add-bot-popover::before,
+.lobby-add-bot-popover::after {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 32px;
+  width: 0;
+  height: 0;
+  border-style: solid;
+}
+
+.lobby-add-bot-popover::before {
+  border-width: 0 9px 9px 9px;
+  border-color: transparent transparent rgba(60, 36, 10, 0.45) transparent;
+}
+
+.lobby-add-bot-popover::after {
+  border-width: 0 8px 8px 8px;
+  border-color: transparent transparent #f5e6c0 transparent;
+  margin-bottom: -1px;
+  margin-left: 1px;
 }
 
 .lobby-add-bot-option {

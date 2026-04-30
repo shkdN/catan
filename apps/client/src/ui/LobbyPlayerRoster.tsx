@@ -158,7 +158,7 @@ export function LobbyPlayerRoster({
                 ref={isPopoverOpen ? openSeatRef : null}
                 className={`lobby-crest-item lobby-crest-item--empty${
                   canAddBot ? " lobby-crest-item--addable" : ""
-                }${isPopoverOpen ? " lobby-crest-item--expanded" : ""}`}
+                }${isPopoverOpen ? " lobby-crest-item--popover-open" : ""}`}
               >
                 {canAddBot ? (
                   <button
@@ -178,17 +178,15 @@ export function LobbyPlayerRoster({
                       aria-hidden
                     >
                       <span className="lobby-crest-slot-glyph lobby-empty-seat-glyph">
-                        {isPopoverOpen ? "×" : "+"}
+                        +
                       </span>
                     </span>
                     <span className="lobby-crest-item-body">
                       <span className="lobby-crest-name lobby-empty-seat-cta">
-                        {isPopoverOpen ? "Pick difficulty" : "Add a bot"}
+                        Add a bot
                       </span>
                       <span className="lobby-crest-meta">
-                        {isPopoverOpen
-                          ? "Tap a card below, or × to cancel"
-                          : `Seat ${i + 1} · choose difficulty`}
+                        Seat {i + 1} · choose difficulty
                       </span>
                     </span>
                   </button>
@@ -207,7 +205,7 @@ export function LobbyPlayerRoster({
                 )}
                 {isPopoverOpen ? (
                   <div
-                    className="lobby-add-bot-options"
+                    className="lobby-add-bot-popover"
                     role="menu"
                     aria-label={`Add bot to seat ${i + 1}`}
                   >
