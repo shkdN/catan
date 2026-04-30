@@ -10,7 +10,6 @@ import { LobbyPlayerRoster } from "./LobbyPlayerRoster";
 import { LobbyRoomChat } from "./LobbyRoomChat";
 import { LobbyGameSettingsPreview } from "./LobbyGameSettingsPreview";
 import type { HostControlsProps, LobbyViewProps } from "./lobbyView.types";
-import type { BotDifficulty } from "@catan/shared";
 
 const VP_MIN = 3;
 const VP_MAX = 50;
@@ -328,28 +327,9 @@ function InRoomLobbyCard({
               onKickPlayer={onKickPlayer}
               onSetPlayerColor={onSetPlayerColor}
               onSetBotLobby={onSetBotLobby}
+              onAddBot={onAddBot}
               expectedCount={startCount}
             />
-            {isHost && onAddBot && lobbyPlayerNames.length < startCount ? (
-              <div className="lobby-add-bot-row">
-                <button
-                  type="button"
-                  className="btn-ghost btn-compact"
-                  onClick={() => onAddBot("hard" satisfies BotDifficulty)}
-                  title="Adds a strong, planning-aware AI opponent"
-                >
-                  Add hard bot
-                </button>
-                <button
-                  type="button"
-                  className="btn-ghost btn-compact"
-                  onClick={() => onAddBot("easy" satisfies BotDifficulty)}
-                  title="Adds a casual AI opponent that plays simply"
-                >
-                  Add easy bot
-                </button>
-              </div>
-            ) : null}
             {isHost ? (
               <LobbyRoomChat
                 messages={chatMessages}

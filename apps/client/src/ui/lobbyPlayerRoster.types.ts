@@ -20,5 +20,6 @@ export type LobbyPlayerRosterProps = {
     colorIndex: PlayerColorIndex,
     difficulty: BotDifficulty,
   ) => void;
+  onAddBot?: (difficulty: BotDifficulty) => void;
   expectedCount: number;
 };

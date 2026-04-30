@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   PLAYER_COLOR_SLOT_COUNT,
   type BotDifficulty,
@@ -23,9 +23,40 @@ export function LobbyPlayerRoster({
   onKickPlayer,
   onSetPlayerColor,
   onSetBotLobby,
+  onAddBot,
   expectedCount,
 }: LobbyPlayerRosterProps) {
   const [colorPickerTarget, setColorPickerTarget] = useState<LobbyColorPickerTarget | null>(null);
+  const [addBotSeat, setAddBotSeat] = useState<number | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (addBotSeat == null) return;
+    const onPointerDown = (e: MouseEvent | TouchEvent) => {
+      const node = popoverRef.current;
+      if (node && e.target instanceof Node && node.contains(e.target)) return;
+      setAddBotSeat(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAddBotSeat(null);
+    };
+    window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("touchstart", onPointerDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("touchstart", onPointerDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [addBotSeat]);
+
+  const handlePickAddBotDifficulty = useCallback(
+    (difficulty: BotDifficulty) => {
+      setAddBotSeat(null);
+      onAddBot?.(difficulty);
+    },
+    [onAddBot],
+  );
 
   const slotsOtherThanViewer = useMemo(() => {
     if (viewerPlayerIndex == null) return new Set() as Set<PlayerColorIndex>;
@@ -119,15 +150,79 @@ export function LobbyPlayerRoster({
           const playerName = lobbyPlayerNames[i];
           const occupied = Boolean(playerName);
           if (!occupied) {
+            const canAddBot = Boolean(isHost && onAddBot);
+            const isPopoverOpen = canAddBot && addBotSeat === i;
             return (
-              <li key={`empty-${i}`} className="lobby-crest-item lobby-crest-item--empty">
-                <span className="lobby-crest-slot-placeholder" aria-hidden>
-                  <span className="lobby-crest-slot-glyph">?</span>
-                </span>
-                <div className="lobby-crest-item-body">
-                  <span className="lobby-crest-name lobby-crest-name--empty">Waiting for settler…</span>
-                  <span className="lobby-crest-meta">Seat {i + 1}</span>
-                </div>
+              <li
+                key={`empty-${i}`}
+                className={`lobby-crest-item lobby-crest-item--empty${
+                  canAddBot ? " lobby-crest-item--addable" : ""
+                }`}
+              >
+                {canAddBot ? (
+                  <button
+                    type="button"
+                    className="lobby-empty-seat-btn"
+                    onClick={() =>
+                      setAddBotSeat((cur) => (cur === i ? null : i))
+                    }
+                    aria-haspopup="menu"
+                    aria-expanded={isPopoverOpen}
+                  >
+                    <span className="lobby-crest-slot-placeholder" aria-hidden>
+                      <span className="lobby-crest-slot-glyph">+</span>
+                    </span>
+                    <span className="lobby-crest-item-body lobby-empty-seat-body">
+                      <span className="lobby-crest-name lobby-empty-seat-name">
+                        Add a bot…
+                      </span>
+                      <span className="lobby-crest-meta">Seat {i + 1}</span>
+                    </span>
+                  </button>
+                ) : (
+                  <>
+                    <span className="lobby-crest-slot-placeholder" aria-hidden>
+                      <span className="lobby-crest-slot-glyph">?</span>
+                    </span>
+                    <div className="lobby-crest-item-body">
+                      <span className="lobby-crest-name lobby-crest-name--empty">
+                        Waiting for settler…
+                      </span>
+                      <span className="lobby-crest-meta">Seat {i + 1}</span>
+                    </div>
+                  </>
+                )}
+                {isPopoverOpen ? (
+                  <div
+                    ref={popoverRef}
+                    className="lobby-add-bot-popover"
+                    role="menu"
+                    aria-label={`Add bot to seat ${i + 1}`}
+                  >
+                    <button
+                      type="button"
+                      className="lobby-add-bot-option"
+                      role="menuitem"
+                      onClick={() => handlePickAddBotDifficulty("hard")}
+                    >
+                      <span className="lobby-add-bot-option-title">Hard bot</span>
+                      <span className="lobby-add-bot-option-meta">
+                        Plans ahead, plays sharp
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="lobby-add-bot-option"
+                      role="menuitem"
+                      onClick={() => handlePickAddBotDifficulty("easy")}
+                    >
+                      <span className="lobby-add-bot-option-title">Easy bot</span>
+                      <span className="lobby-add-bot-option-meta">
+                        Casual opponent that makes mistakes
+                      </span>
+                    </button>
+                  </div>
+                ) : null}
               </li>
             );
           }

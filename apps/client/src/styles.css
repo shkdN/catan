@@ -1578,13 +1578,6 @@ a {
   border-radius: var(--radius-md);
 }
 
-.lobby-add-bot-row {
-  margin: 0.35rem 0 0.5rem;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
 .lobby-bot-difficulty {
   text-transform: uppercase;
 }
@@ -1595,6 +1588,116 @@ a {
 
 .lobby-bot-difficulty--easy {
   opacity: 0.75;
+}
+
+.lobby-crest-item--addable {
+  position: relative;
+  padding: 0;
+}
+
+.lobby-empty-seat-btn {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  margin: 0;
+  padding: 0.6rem 0.85rem;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+  border-radius: inherit;
+  color: inherit;
+  font: inherit;
+  transition: background 120ms ease, transform 120ms ease;
+}
+
+.lobby-empty-seat-btn:hover,
+.lobby-empty-seat-btn:focus-visible {
+  background: rgba(118, 88, 40, 0.12);
+  outline: none;
+}
+
+.lobby-empty-seat-btn:focus-visible {
+  box-shadow: 0 0 0 2px rgba(184, 134, 11, 0.45);
+}
+
+.lobby-empty-seat-btn:hover .lobby-crest-slot-placeholder,
+.lobby-empty-seat-btn:focus-visible .lobby-crest-slot-placeholder {
+  border-color: rgba(184, 134, 11, 0.7);
+  color: var(--color-bronze, #b8860b);
+}
+
+.lobby-empty-seat-btn:hover .lobby-crest-slot-glyph,
+.lobby-empty-seat-btn:focus-visible .lobby-crest-slot-glyph {
+  color: var(--color-bronze, #b8860b);
+}
+
+.lobby-empty-seat-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.lobby-empty-seat-name {
+  color: rgba(60, 36, 10, 0.78);
+  font-style: italic;
+}
+
+.lobby-add-bot-popover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0.85rem;
+  right: 0.85rem;
+  max-width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.4rem;
+  background: var(--surface-parchment, rgba(244, 226, 188, 0.98));
+  border: 1px solid rgba(60, 36, 10, 0.25);
+  border-radius: 10px;
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.22),
+    0 2px 6px rgba(0, 0, 0, 0.14);
+}
+
+.lobby-add-bot-option {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  color: inherit;
+  font: inherit;
+  transition: background 120ms ease;
+}
+
+.lobby-add-bot-option:hover,
+.lobby-add-bot-option:focus-visible {
+  background: rgba(184, 134, 11, 0.18);
+  outline: none;
+}
+
+.lobby-add-bot-option-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  color: rgba(60, 36, 10, 0.95);
+}
+
+.lobby-add-bot-option-meta {
+  font-size: 0.78rem;
+  color: rgba(60, 36, 10, 0.65);
+  line-height: 1.25;
 }
 
 .lobby-color-row {
