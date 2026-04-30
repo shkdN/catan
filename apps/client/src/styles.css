@@ -1590,7 +1590,12 @@ a {
   opacity: 0.75;
 }
 
+/**
+ * Override the parent's 3-column grid so the single button child takes the
+ * full row width — the row holds only one element when it's an add-bot trigger.
+ */
 .lobby-crest-item--addable {
+  display: block;
   position: relative;
   padding: 0;
   opacity: 1;
