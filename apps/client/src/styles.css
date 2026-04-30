@@ -1603,6 +1603,11 @@ a {
   border-color: rgba(184, 134, 11, 0.75);
 }
 
+/** Lift the whole row above its siblings while the popover is open. */
+.lobby-crest-item--popover-open {
+  z-index: 40;
+}
+
 /**
  * Empty-seat trigger: same medieval parchment row as the static placeholder,
  * but with a bronze "+" glyph and an explicit "Add a bot" call to action so

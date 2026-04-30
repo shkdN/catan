@@ -157,7 +157,7 @@ export function LobbyPlayerRoster({
                 key={`empty-${i}`}
                 className={`lobby-crest-item lobby-crest-item--empty${
                   canAddBot ? " lobby-crest-item--addable" : ""
-                }`}
+                }${isPopoverOpen ? " lobby-crest-item--popover-open" : ""}`}
               >
                 {canAddBot ? (
                   <button
