@@ -841,51 +841,64 @@ export default function PlayApp() {
     if (game?.phase !== "ENDED") setWinEndModalDismissed(false);
   }, [game?.phase]);
 
+  const stableHv = useRef<Set<number>>(new Set());
+  const stableHe = useRef<Set<number>>(new Set());
+  const stableHh = useRef<Set<number>>(new Set());
+
   const { hv, he, hh } = useMemo(() => {
     const v = new Set<number>();
     const e = new Set<number>();
     const h = new Set<number>();
-    if (!game || playerIndex === null || !active) return { hv: v, he: e, hh: h };
-    const g = game;
-    const p = playerIndex;
-    if (g.phase === "SETUP_R1_SETTLEMENT" || g.phase === "SETUP_R2_SETTLEMENT") {
-      legalSettlementVertices(g.graph, g.settlements, g.cities, g.roads, p, false).forEach((x) =>
-        v.add(x),
-      );
-    } else if (g.phase === "SETUP_R1_ROAD" || g.phase === "SETUP_R2_ROAD") {
-      if (g.lastSettlementVertex !== null)
-        legalRoadEdges(
-          g.graph,
-          p,
-          g.roads,
-          g.settlements,
-          g.cities,
-          g.lastSettlementVertex,
-        ).forEach((x) => e.add(x));
-    } else if (g.phase === "ROBBER_MOVE") {
-      for (let i = 0; i < g.graph.hexCount; i++) if (i !== g.robberHex) h.add(i);
-    } else if (g.phase === "MAIN" || g.phase === "ROAD_BUILDING") {
-      if (actionMode === "settlement") {
-        if (canPay(g.resources[p], COST_SETTLEMENT) && g.settlementsBuilt[p] < 5) {
-          legalSettlementVertices(g.graph, g.settlements, g.cities, g.roads, p, true).forEach((x) =>
-            v.add(x),
-          );
-        }
-      } else if (actionMode === "road" || g.phase === "ROAD_BUILDING") {
-        const setupV = null;
-        const legalE = legalRoadEdges(g.graph, p, g.roads, g.settlements, g.cities, setupV);
-        const payRoad =
-          g.phase === "MAIN" ? canPay(g.resources[p], COST_ROAD) && g.roadsBuilt[p] < 15 : true;
-        if (payRoad) legalE.forEach((x) => e.add(x));
-      } else if (actionMode === "city") {
-        if (canPay(g.resources[p], COST_CITY) && g.citiesBuilt[p] < 4) {
-          g.settlements.forEach((pl, vx) => {
-            if (pl === p) v.add(vx);
-          });
+    if (game && playerIndex !== null && active) {
+      const g = game;
+      const p = playerIndex;
+      if (g.phase === "SETUP_R1_SETTLEMENT" || g.phase === "SETUP_R2_SETTLEMENT") {
+        legalSettlementVertices(g.graph, g.settlements, g.cities, g.roads, p, false).forEach((x) =>
+          v.add(x),
+        );
+      } else if (g.phase === "SETUP_R1_ROAD" || g.phase === "SETUP_R2_ROAD") {
+        if (g.lastSettlementVertex !== null)
+          legalRoadEdges(
+            g.graph,
+            p,
+            g.roads,
+            g.settlements,
+            g.cities,
+            g.lastSettlementVertex,
+          ).forEach((x) => e.add(x));
+      } else if (g.phase === "ROBBER_MOVE") {
+        for (let i = 0; i < g.graph.hexCount; i++) if (i !== g.robberHex) h.add(i);
+      } else if (g.phase === "MAIN" || g.phase === "ROAD_BUILDING") {
+        if (actionMode === "settlement") {
+          if (canPay(g.resources[p], COST_SETTLEMENT) && g.settlementsBuilt[p] < 5) {
+            legalSettlementVertices(g.graph, g.settlements, g.cities, g.roads, p, true).forEach(
+              (x) => v.add(x),
+            );
+          }
+        } else if (actionMode === "road" || g.phase === "ROAD_BUILDING") {
+          const setupV = null;
+          const legalE = legalRoadEdges(g.graph, p, g.roads, g.settlements, g.cities, setupV);
+          const payRoad =
+            g.phase === "MAIN" ? canPay(g.resources[p], COST_ROAD) && g.roadsBuilt[p] < 15 : true;
+          if (payRoad) legalE.forEach((x) => e.add(x));
+        } else if (actionMode === "city") {
+          if (canPay(g.resources[p], COST_CITY) && g.citiesBuilt[p] < 4) {
+            g.settlements.forEach((pl, vx) => {
+              if (pl === p) v.add(vx);
+            });
+          }
         }
       }
     }
-    return { hv: v, he: e, hh: h };
+    const sameSet = (a: Set<number>, b: Set<number>) => {
+      if (a.size !== b.size) return false;
+      for (const x of a) if (!b.has(x)) return false;
+      return true;
+    };
+    if (!sameSet(stableHv.current, v)) stableHv.current = v;
+    if (!sameSet(stableHe.current, e)) stableHe.current = e;
+    if (!sameSet(stableHh.current, h)) stableHh.current = h;
+    return { hv: stableHv.current, he: stableHe.current, hh: stableHh.current };
   }, [game, playerIndex, active, actionMode]);
 
   const stealTargets = useMemo(() => {
@@ -1157,6 +1170,46 @@ export default function PlayApp() {
     mainTimerPausedLeftMs,
   ]);
 
+  const handlePickVertex = useCallback(
+    (v: number) => {
+      if (!game) return;
+      if (game.phase === "SETUP_R1_SETTLEMENT" || game.phase === "SETUP_R2_SETTLEMENT")
+        send({ type: "PLACE_SETUP_SETTLEMENT", vertexId: v });
+      else if (game.phase === "MAIN" && actionMode === "settlement")
+        send({ type: "BUILD_SETTLEMENT", vertexId: v });
+      else if (game.phase === "MAIN" && actionMode === "city")
+        send({ type: "BUILD_CITY", vertexId: v });
+    },
+    [game, actionMode, send],
+  );
+
+  const handlePickEdge = useCallback(
+    (edgeId: number) => {
+      if (!game) return;
+      if (game.phase === "SETUP_R1_ROAD" || game.phase === "SETUP_R2_ROAD")
+        send({ type: "PLACE_SETUP_ROAD", edgeId });
+      else send({ type: "BUILD_ROAD", edgeId });
+    },
+    [game, send],
+  );
+
+  const handlePickHex = useCallback(
+    (hexId: number) => {
+      send({ type: "MOVE_ROBBER", hexId });
+    },
+    [send],
+  );
+
+  const handleRollDice = useCallback(() => {
+    send({ type: "ROLL_DICE" });
+  }, [send]);
+
+  const handleKnightBeforeRoll = useCallback(() => {
+    if (!game || playerIndex === null) return;
+    const idx = game.devHands[playerIndex].findIndex((c) => c.kind === "knight");
+    if (idx >= 0) send({ type: "PLAY_DEV_BEFORE_ROLL", handIndex: idx });
+  }, [game, playerIndex, send]);
+
   const joinRoomByCode = useCallback(
     (code: string) => {
       if (!socket) return;
@@ -1374,11 +1427,8 @@ export default function PlayApp() {
                   game={game}
                   viewerIsActive={Boolean(active)}
                   viewerIndex={playerIndex}
-                  onRollDice={() => send({ type: "ROLL_DICE" })}
-                  onKnightBeforeRoll={() => {
-                    const idx = game.devHands[playerIndex].findIndex((c) => c.kind === "knight");
-                    if (idx >= 0) send({ type: "PLAY_DEV_BEFORE_ROLL", handIndex: idx });
-                  }}
+                  onRollDice={handleRollDice}
+                  onKnightBeforeRoll={handleKnightBeforeRoll}
                 >
                   <Board
                     state={game}
@@ -1388,23 +1438,9 @@ export default function PlayApp() {
                     highlightEdges={he}
                     highlightHexes={hh}
                     visualDeltas={gameVisualDeltas}
-                    onPickVertex={(v) => {
-                      if (
-                        game.phase === "SETUP_R1_SETTLEMENT" ||
-                        game.phase === "SETUP_R2_SETTLEMENT"
-                      )
-                        send({ type: "PLACE_SETUP_SETTLEMENT", vertexId: v });
-                      else if (game.phase === "MAIN" && actionMode === "settlement")
-                        send({ type: "BUILD_SETTLEMENT", vertexId: v });
-                      else if (game.phase === "MAIN" && actionMode === "city")
-                        send({ type: "BUILD_CITY", vertexId: v });
-                    }}
-                    onPickEdge={(edgeId) => {
-                      if (game.phase === "SETUP_R1_ROAD" || game.phase === "SETUP_R2_ROAD")
-                        send({ type: "PLACE_SETUP_ROAD", edgeId });
-                      else send({ type: "BUILD_ROAD", edgeId });
-                    }}
-                    onPickHex={(hexId) => send({ type: "MOVE_ROBBER", hexId })}
+                    onPickVertex={handlePickVertex}
+                    onPickEdge={handlePickEdge}
+                    onPickHex={handlePickHex}
                   />
                 </BoardCanvas>
                 <MapGameToast toasts={mapToasts} />
