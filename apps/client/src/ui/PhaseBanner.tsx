@@ -3,11 +3,13 @@ import { motion, AnimatePresence } from "framer-motion";
 import { totalVp, type GameState } from "@catan/engine";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { MapThemeToggle } from "./MapThemeToggle";
+import { MatchTimerBadge } from "./matchTimer/MatchTimerBadge";
 import type { MapTheme } from "./mapThemeToggle.types";
 
 type Props = {
   game: GameState;
   roomCode: string;
+  matchDurationLabel: string;
   playerNames: string[];
   viewerIndex: number;
   viewerIsActive: boolean;
@@ -48,6 +50,7 @@ function phaseShortLabel(phase: GameState["phase"]): string {
 export function PhaseBanner({
   game,
   roomCode,
+  matchDurationLabel,
   playerNames,
   viewerIndex,
   viewerIsActive,
@@ -94,6 +97,7 @@ export function PhaseBanner({
             <span className="phase-room-label">Room</span>
             <code className="phase-room-code">{roomCode}</code>
           </div>
+          <MatchTimerBadge label={matchDurationLabel} />
         </div>
 
         <div className="phase-banner-mid">

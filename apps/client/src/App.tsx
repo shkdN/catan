@@ -44,6 +44,7 @@ import { WinCelebrationModal } from "./ui/WinCelebrationModal";
 import { PlayerRoster } from "./ui/PlayerRoster";
 import { RoomJoinView } from "./ui/RoomJoinView";
 import { generateRandomName } from "./randomName";
+import { useMatchDuration } from "./hooks/useMatchDuration";
 import { computeGameVisualDeltas } from "./hooks/gameVisualDeltas/computeGameVisualDeltas";
 import { emptyGameVisualDeltas, type GameVisualDeltas } from "./hooks/gameVisualDeltas/types";
 import type { ChatEntry } from "./chat/types";
@@ -809,6 +810,8 @@ export default function PlayApp() {
 
   const active = game && playerIndex !== null && game.activePlayer === playerIndex;
 
+  const matchDurationLabel = useMatchDuration(game);
+
   useEffect(() => {
     if (!game || playerIndex === null) {
       prevBuildCountsRef.current = null;
@@ -1356,6 +1359,7 @@ export default function PlayApp() {
               <PhaseBanner
                 game={game}
                 roomCode={roomCode}
+                matchDurationLabel={matchDurationLabel}
                 playerNames={namesForRoster}
                 viewerIndex={playerIndex}
                 viewerIsActive={Boolean(active)}
