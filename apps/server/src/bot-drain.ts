@@ -9,7 +9,7 @@ import { chooseBotTradeResponse, needsTradeResponse } from "./bot-trade.js";
 
 export const BOT_INITIAL_DELAY_MS = 1550;
 export const BOT_STEP_DELAY_MS = 1200;
-export const BOT_TRADE_WAIT_MS = 6500;
+export const BOT_TRADE_WAIT_MS = 15000;
 
 export function botPostCommandDelayMs(cmd: GameCommand): number {
   switch (cmd.type) {
@@ -129,6 +129,16 @@ function pickBotResponder(room: RoomDrainSlice): number | null {
     if (needsTradeResponse(g, p)) return p;
   }
   return null;
+}
+
+function isOwnBroadcastFullyRejected(room: RoomDrainSlice): boolean {
+  const g = room.game;
+  if (!g) return false;
+  const o = g.tradeOffer;
+  if (!o || o.kind !== "broadcast") return false;
+  if (!room.players[o.from]?.isBot) return false;
+  if ((o.accepted ?? []).length > 0) return false;
+  return (o.rejected ?? []).length >= g.playerCount - 1;
 }
 
 function maintainTradeDeadline(room: RoomDrainSlice): void {
@@ -281,7 +291,8 @@ async function takeOneBotStep(
 
   maintainTradeDeadline(room);
   const deadline = room.botTradeDeadlineMs;
-  const forceResolveOwnTrade = deadline != null && Date.now() >= deadline;
+  const forceResolveOwnTrade =
+    (deadline != null && Date.now() >= deadline) || isOwnBroadcastFullyRejected(room);
   const alreadyOfferedThisTurn = room.botLastOfferTurnKey === turnKey(g);
 
   const cmd = chooseBotCommand(g, ap, {
