@@ -58,6 +58,44 @@ export type BotConfig = {
   tieBreakerNoise: number;
 };
 
+/**
+ * AI bots fall back to hard-bot heuristics whenever the LLM call fails or
+ * returns an unusable command. Sharing the hard config keeps fallback play
+ * strong without duplicating tuning numbers.
+ */
+const HARD_CONFIG: BotConfig = {
+  difficulty: "hard",
+  pipWeight: 1.0,
+  diversityWeight: 1.5,
+  cityKitWeight: 1.4,
+  roadKitWeight: 0.9,
+  portWeight: 1.2,
+  expansionWeight: 1.1,
+  threatWeight: 1.0,
+  coastPenalty: 0.7,
+  redNumberBonus: 0.7,
+
+  useSmartRobber: true,
+  blockLeaderWeight: 1.6,
+  pickRichestVictim: true,
+
+  useBuildLookahead: true,
+  denyLeaderTrades: true,
+
+  acceptTradeEdge: 0.45,
+  offerTradeEdge: 0.55,
+  preferNonLeaderTradePartner: true,
+
+  monopolyMinGain: 5,
+  yopRequireImmediateBuy: true,
+  chaseLargestArmy: true,
+  smartRoadBuilding: true,
+
+  useSmartDiscard: true,
+
+  tieBreakerNoise: 0.04,
+};
+
 export const BOT_CONFIG: Record<BotDifficulty, BotConfig> = {
   easy: {
     difficulty: "easy",
@@ -91,38 +129,8 @@ export const BOT_CONFIG: Record<BotDifficulty, BotConfig> = {
 
     tieBreakerNoise: 0.18,
   },
-  hard: {
-    difficulty: "hard",
-    pipWeight: 1.0,
-    diversityWeight: 1.5,
-    cityKitWeight: 1.4,
-    roadKitWeight: 0.9,
-    portWeight: 1.2,
-    expansionWeight: 1.1,
-    threatWeight: 1.0,
-    coastPenalty: 0.7,
-    redNumberBonus: 0.7,
-
-    useSmartRobber: true,
-    blockLeaderWeight: 1.6,
-    pickRichestVictim: true,
-
-    useBuildLookahead: true,
-    denyLeaderTrades: true,
-
-    acceptTradeEdge: 0.45,
-    offerTradeEdge: 0.55,
-    preferNonLeaderTradePartner: true,
-
-    monopolyMinGain: 5,
-    yopRequireImmediateBuy: true,
-    chaseLargestArmy: true,
-    smartRoadBuilding: true,
-
-    useSmartDiscard: true,
-
-    tieBreakerNoise: 0.04,
-  },
+  hard: HARD_CONFIG,
+  ai: { ...HARD_CONFIG, difficulty: "ai" },
 };
 
 export function botConfigFor(difficulty?: BotDifficulty | null): BotConfig {

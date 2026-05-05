@@ -113,6 +113,7 @@ export default function PlayApp() {
     (BotDifficulty | null)[]
   >([]);
   const [playerColorIndices, setPlayerColorIndices] = useState<PlayerColorIndex[]>([]);
+  const [aiBotAvailable, setAiBotAvailable] = useState(false);
   const [name, setName] = useState(() => readStoredPlayerName() ?? generateRandomName());
   const [mapTheme, setMapTheme] = useState<MapTheme>(() => readStoredMapTheme());
   const [joinCode, setJoinCode] = useState("");
@@ -728,6 +729,9 @@ export default function PlayApp() {
         }
         if (Array.isArray(m.playerColorIndices)) {
           setPlayerColorIndices(m.playerColorIndices as PlayerColorIndex[]);
+        }
+        if (typeof m.aiBotAvailable === "boolean") {
+          setAiBotAvailable(m.aiBotAvailable);
         }
         if (typeof m.roomPublic === "boolean") setRoomPublic(m.roomPublic);
         if (
@@ -1348,6 +1352,7 @@ export default function PlayApp() {
                 onSetBotLobby={isHost ? emitSetBotLobby : undefined}
                 viewerPlayerIndex={playerIndex}
                 onAddBot={isHost ? emitAddBot : undefined}
+                aiBotAvailable={aiBotAvailable}
                 chatMessages={chatMessages}
                 onSendChat={sendChat}
               />
@@ -1405,6 +1410,7 @@ export default function PlayApp() {
                 onSetBotLobby={isHost ? emitSetBotLobby : undefined}
                 viewerPlayerIndex={playerIndex}
                 onAddBot={isHost ? emitAddBot : undefined}
+                aiBotAvailable={aiBotAvailable}
                 chatMessages={chatMessages}
                 onSendChat={sendChat}
               />

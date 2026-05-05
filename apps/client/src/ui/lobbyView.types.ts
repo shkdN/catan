@@ -66,6 +66,7 @@ export type LobbyViewProps = {
   ) => void;
   viewerPlayerIndex: number | null;
   onAddBot?: (difficulty: BotDifficulty) => void;
+  aiBotAvailable: boolean;
   chatMessages: ChatEntry[];
   onSendChat: (text: string) => void;
 };

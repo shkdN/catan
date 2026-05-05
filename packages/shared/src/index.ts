@@ -12,9 +12,9 @@ export const PLAYER_COLOR_SLOT_COUNT = 8;
 
 export const PLAYER_COLOR_SLOTS: PlayerColorIndex[] = [0, 1, 2, 3, 4, 5, 6, 7];
 
-export type BotDifficulty = "easy" | "hard";
+export type BotDifficulty = "easy" | "hard" | "ai";
 
-export const BOT_DIFFICULTIES: BotDifficulty[] = ["easy", "hard"];
+export const BOT_DIFFICULTIES: BotDifficulty[] = ["easy", "hard", "ai"];
 
 export type GameCommand =
   | {
@@ -119,6 +119,8 @@ export type WireServerMessage =
       playerIsBot?: boolean[];
       /** Per-seat bot difficulty; null/undefined for human seats. */
       playerBotDifficulty?: (BotDifficulty | null)[];
+      /** True when the server has an OpenAI v1 chat-completions endpoint configured for AI bots. */
+      aiBotAvailable?: boolean;
     }
   | { type: "JOINED"; roomCode: string; playerSecret: string; playerIndex: number }
   | {

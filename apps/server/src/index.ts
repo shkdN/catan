@@ -1,3 +1,4 @@
+import "./load-env.js";
 import {
   autoDiscardSelection,
   createGameState,
@@ -7,6 +8,7 @@ import {
   pickAutoStealVictim,
 } from "@catan/engine";
 import type { GameState } from "@catan/engine";
+import { aiBotConfigured } from "./bot-ai.js";
 import { clearBotDrainSchedule, drainBotTurns } from "./bot-drain.js";
 import { createPersistence, type PersistedRoom } from "./persistence.js";
 import { generateRandomName } from "./random-name.js";
@@ -275,6 +277,7 @@ function emitRoomState(room: Room, io: Server): void {
     discardTimerPausedLeftMs: room.game && discardOn ? room.discardTimerPausedLeftMs : undefined,
     matchStartedAtMs: room.game ? room.matchStartedAtMs : null,
     matchEndedAtMs: room.game ? room.matchEndedAtMs : null,
+    aiBotAvailable: aiBotConfigured(),
   };
   for (const p of room.players) {
     for (const sid of p.socketIds) io.to(sid).emit("msg", msg);
@@ -282,9 +285,31 @@ function emitRoomState(room: Room, io: Server): void {
   persistence.saveRoom(snapshotRoomForPersistence(room));
 }
 
+function emitBotChat(room: Room, io: Server, playerIndex: number, text: string): void {
+  if (playerIndex < 0 || playerIndex >= room.players.length) return;
+  const cleaned = text.replace(/\r\n/g, "\n").trim().slice(0, 500);
+  if (!cleaned) return;
+  const playerName = room.players[playerIndex]!.name.trim() || `Player ${playerIndex}`;
+  io.to(room.code).emit("msg", {
+    type: "CHAT_MESSAGE",
+    playerIndex,
+    playerName,
+    text: cleaned,
+    at: Date.now(),
+  } satisfies WireServerMessage);
+}
+
+function botDrainOpts(room: Room, io: Server) {
+  return {
+    playerNames: room.players.map((p) => p.name),
+    emitChat: (playerIndex: number, text: string) =>
+      emitBotChat(room, io, playerIndex, text),
+  };
+}
+
 function broadcastRoom(room: Room, io: Server): void {
   emitRoomState(room, io);
-  drainBotTurns(room, io, emitRoomState);
+  drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
 }
 
 function emitPlayerPresence(io: Server, roomCode: string, msg: Extract<WireServerMessage, { type: "PLAYER_PRESENCE" }>): void {
@@ -383,7 +408,7 @@ function onDiscardTimerFire(room: Room, io: Server): void {
     room.version = g.version;
   }
   emitRoomState(room, io);
-  drainBotTurns(room, io, emitRoomState);
+  drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
 }
 
 function syncDiscardTimer(room: Room, io: Server): void {
@@ -447,13 +472,13 @@ function onRollTimerFire(room: Room, io: Server): void {
     room.rollTimerDeadlineMs = null;
     room.rollTimerPausedLeftMs = room.rollPhaseSecondsPerTurn * 1000;
     emitRoomState(room, io);
-    drainBotTurns(room, io, emitRoomState);
+    drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
     return;
   }
   room.game = r.value.state;
   room.version = room.game.version;
   emitRoomState(room, io);
-  drainBotTurns(room, io, emitRoomState);
+  drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
 }
 
 function onMainTimerFire(room: Room, io: Server): void {
@@ -469,13 +494,13 @@ function onMainTimerFire(room: Room, io: Server): void {
         room.mainTimerDeadlineMs = null;
         room.mainTimerPausedLeftMs = room.mainPhaseSecondsPerTurn * 1000;
         emitRoomState(room, io);
-        drainBotTurns(room, io, emitRoomState);
+        drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
         return;
       }
       room.game = r.value.state;
       room.version = room.game.version;
       emitRoomState(room, io);
-      drainBotTurns(room, io, emitRoomState);
+      drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
       return;
     }
     if (g.phase === "ROBBER_MOVE") {
@@ -485,7 +510,7 @@ function onMainTimerFire(room: Room, io: Server): void {
         room.mainTimerDeadlineMs = null;
         room.mainTimerPausedLeftMs = room.mainPhaseSecondsPerTurn * 1000;
         emitRoomState(room, io);
-        drainBotTurns(room, io, emitRoomState);
+        drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
         return;
       }
       const r = applyCommand(g, ap, { type: "MOVE_ROBBER", hexId: hex });
@@ -494,7 +519,7 @@ function onMainTimerFire(room: Room, io: Server): void {
         room.mainTimerDeadlineMs = null;
         room.mainTimerPausedLeftMs = room.mainPhaseSecondsPerTurn * 1000;
         emitRoomState(room, io);
-        drainBotTurns(room, io, emitRoomState);
+        drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
         return;
       }
       g = r.value.state;
@@ -502,7 +527,7 @@ function onMainTimerFire(room: Room, io: Server): void {
       room.version = g.version;
       if (g.phase !== "ROBBER_STEAL") {
         emitRoomState(room, io);
-        drainBotTurns(room, io, emitRoomState);
+        drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
         return;
       }
       continue;
@@ -514,7 +539,7 @@ function onMainTimerFire(room: Room, io: Server): void {
         room.mainTimerDeadlineMs = null;
         room.mainTimerPausedLeftMs = room.mainPhaseSecondsPerTurn * 1000;
         emitRoomState(room, io);
-        drainBotTurns(room, io, emitRoomState);
+        drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
         return;
       }
       const r = applyCommand(g, ap, { type: "CHOOSE_STEAL_TARGET", victimPlayerIndex: victim });
@@ -523,14 +548,14 @@ function onMainTimerFire(room: Room, io: Server): void {
         room.mainTimerDeadlineMs = null;
         room.mainTimerPausedLeftMs = room.mainPhaseSecondsPerTurn * 1000;
         emitRoomState(room, io);
-        drainBotTurns(room, io, emitRoomState);
+        drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
         return;
       }
       g = r.value.state;
       room.game = g;
       room.version = g.version;
       emitRoomState(room, io);
-      drainBotTurns(room, io, emitRoomState);
+      drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
       return;
     }
     return;
@@ -1426,7 +1451,7 @@ io.on("connection", (socket) => {
             message: result.error,
           } satisfies WireServerMessage);
         }
-        drainBotTurns(room, io, emitRoomState);
+        drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
         return;
       }
       room.game = result.value.state;

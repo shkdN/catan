@@ -263,6 +263,7 @@ function InRoomLobbyCard({
   onSetBotLobby,
   viewerPlayerIndex,
   onAddBot,
+  aiBotAvailable,
   chatMessages,
   onSendChat,
   version,
@@ -296,6 +297,7 @@ function InRoomLobbyCard({
   | "onSetBotLobby"
   | "viewerPlayerIndex"
   | "onAddBot"
+  | "aiBotAvailable"
   | "chatMessages"
   | "onSendChat"
 >) {
@@ -328,6 +330,7 @@ function InRoomLobbyCard({
               onSetPlayerColor={onSetPlayerColor}
               onSetBotLobby={onSetBotLobby}
               onAddBot={onAddBot}
+              aiBotAvailable={aiBotAvailable}
               expectedCount={startCount}
             />
             {isHost ? (
@@ -431,6 +434,7 @@ function LobbyHomePanel({
   onSetBotLobby,
   viewerPlayerIndex,
   onAddBot,
+  aiBotAvailable,
   chatMessages,
   onSendChat,
 }: Omit<LobbyViewProps, "roomCardOnly">) {
@@ -468,6 +472,7 @@ function LobbyHomePanel({
         onSetBotLobby={onSetBotLobby}
         viewerPlayerIndex={viewerPlayerIndex}
         onAddBot={onAddBot}
+        aiBotAvailable={aiBotAvailable}
         chatMessages={chatMessages}
         onSendChat={onSendChat}
         version={version}
@@ -547,6 +552,7 @@ export function LobbyView({ roomCardOnly = false, ...rest }: LobbyViewProps) {
         onSetBotLobby={rest.onSetBotLobby}
         viewerPlayerIndex={rest.viewerPlayerIndex}
         onAddBot={rest.onAddBot}
+        aiBotAvailable={rest.aiBotAvailable}
         chatMessages={rest.chatMessages}
         onSendChat={rest.onSendChat}
         version={rest.version}

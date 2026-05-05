@@ -134,7 +134,7 @@ function bestMaritime(
     }
   }
   /** Hard bots are stricter about wasting cards on bank trades. */
-  const minScore = ctx.config.difficulty === "hard" ? 0.35 : 0.0;
+  const minScore = ctx.config.difficulty !== "easy" ? 0.35 : 0.0;
   return best && best.score > minScore ? best.cmd : null;
 }
 

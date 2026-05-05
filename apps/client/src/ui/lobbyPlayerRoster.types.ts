@@ -21,5 +21,6 @@ export type LobbyPlayerRosterProps = {
     difficulty: BotDifficulty,
   ) => void;
   onAddBot?: (difficulty: BotDifficulty) => void;
+  aiBotAvailable?: boolean;
   expectedCount: number;
 };

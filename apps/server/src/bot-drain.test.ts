@@ -10,7 +10,7 @@ import {
 } from "./bot-drain.js";
 
 describe("drainBotTurns", () => {
-  it("schedules the first bot step after an initial delay, then advances", () => {
+  it("schedules the first bot step after an initial delay, then advances", async () => {
     vi.useFakeTimers();
     const game = createGameState(2, 11, true, 10);
     const ap = game.activePlayer;
@@ -27,10 +27,10 @@ describe("drainBotTurns", () => {
       emits++;
     });
     expect(emits).toBe(0);
-    vi.advanceTimersByTime(BOT_INITIAL_DELAY_MS);
+    await vi.advanceTimersByTimeAsync(BOT_INITIAL_DELAY_MS);
     expect(emits).toBeGreaterThanOrEqual(1);
     expect(room.game?.settlements.size ?? 0).toBeGreaterThanOrEqual(1);
-    vi.advanceTimersByTime(5000);
+    await vi.advanceTimersByTimeAsync(5000);
     expect(emits).toBeGreaterThanOrEqual(2);
     expect((room.game?.roads.size ?? 0) >= 1).toBe(true);
     expect(room.game?.activePlayer).not.toBe(ap);
@@ -38,7 +38,7 @@ describe("drainBotTurns", () => {
     vi.useRealTimers();
   });
 
-  it("makes a non-active bot respond to a direct trade offer", () => {
+  it("makes a non-active bot respond to a direct trade offer", async () => {
     vi.useFakeTimers();
     const g = createGameState(2, 42, true, 10);
     g.phase = "MAIN";
@@ -75,7 +75,7 @@ describe("drainBotTurns", () => {
     drainBotTurns(room, io, (r) => {
       lastGame = r.game;
     });
-    vi.advanceTimersByTime(BOT_INITIAL_DELAY_MS + 1);
+    await vi.advanceTimersByTimeAsync(BOT_INITIAL_DELAY_MS + 1);
     expect(lastGame).not.toBeNull();
     expect(lastGame!.tradeOffer).toBeNull();
     expect(lastGame!.resources[1]!.ore).toBe(1);
@@ -84,7 +84,7 @@ describe("drainBotTurns", () => {
     vi.useRealTimers();
   });
 
-  it("cancels its own broadcast trade when humans never respond", () => {
+  it("cancels its own broadcast trade when humans never respond", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(0));
     const g = createGameState(2, 42, true, 10);
@@ -119,14 +119,14 @@ describe("drainBotTurns", () => {
     drainBotTurns(room, io, (r) => {
       lastGame = r.game;
     });
-    vi.advanceTimersByTime(BOT_INITIAL_DELAY_MS + BOT_TRADE_WAIT_MS + 500);
+    await vi.advanceTimersByTimeAsync(BOT_INITIAL_DELAY_MS + BOT_TRADE_WAIT_MS + 500);
     expect(lastGame).not.toBeNull();
     expect(lastGame!.tradeOffer).toBeNull();
     clearBotDrainSchedule(room);
     vi.useRealTimers();
   });
 
-it("responds appropriately to a broadcast offer and lets active human keep control", () => {
+it("responds appropriately to a broadcast offer and lets active human keep control", async () => {
     vi.useFakeTimers();
     const g = createGameState(2, 42, true, 10);
     g.phase = "MAIN";
@@ -164,7 +164,7 @@ it("responds appropriately to a broadcast offer and lets active human keep contr
     drainBotTurns(room, io, (r) => {
       lastGame = r.game;
     });
-    vi.advanceTimersByTime(BOT_INITIAL_DELAY_MS + 1);
+    await vi.advanceTimersByTimeAsync(BOT_INITIAL_DELAY_MS + 1);
     expect(lastGame).not.toBeNull();
     const o = lastGame!.tradeOffer!;
     expect(o.from).toBe(0);

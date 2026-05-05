@@ -24,6 +24,7 @@ export function LobbyPlayerRoster({
   onSetPlayerColor,
   onSetBotLobby,
   onAddBot,
+  aiBotAvailable,
   expectedCount,
 }: LobbyPlayerRosterProps) {
   const [colorPickerTarget, setColorPickerTarget] = useState<LobbyColorPickerTarget | null>(null);
@@ -118,7 +119,11 @@ export function LobbyPlayerRoster({
         lobbyPlayerColorIndices[botIndex] ??
         ((botIndex % PLAYER_COLOR_SLOT_COUNT) as PlayerColorIndex);
       const current = lobbyPlayerBotDifficulty[botIndex] ?? "hard";
-      const next: BotDifficulty = current === "hard" ? "easy" : "hard";
+      // Cycle: hard → easy → ai (when available) → hard
+      let next: BotDifficulty;
+      if (current === "hard") next = "easy";
+      else if (current === "easy") next = aiBotAvailable ? "ai" : "hard";
+      else next = "hard";
       onSetBotLobby(botIndex, nm, color, next);
     },
     [
@@ -126,6 +131,7 @@ export function LobbyPlayerRoster({
       lobbyPlayerNames,
       lobbyPlayerColorIndices,
       lobbyPlayerBotDifficulty,
+      aiBotAvailable,
     ],
   );
 
@@ -241,6 +247,24 @@ export function LobbyPlayerRoster({
                         </span>
                       </span>
                     </button>
+                    {aiBotAvailable ? (
+                      <button
+                        type="button"
+                        className="lobby-add-bot-option lobby-add-bot-option--ai"
+                        role="menuitem"
+                        onClick={() => handlePickAddBotDifficulty("ai")}
+                      >
+                        <span className="lobby-add-bot-option-glyph" aria-hidden>
+                          ✦
+                        </span>
+                        <span className="lobby-add-bot-option-text">
+                          <span className="lobby-add-bot-option-title">AI bot</span>
+                          <span className="lobby-add-bot-option-meta">
+                            LLM-driven opponent · may chat
+                          </span>
+                        </span>
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
               </li>
@@ -290,9 +314,15 @@ export function LobbyPlayerRoster({
                   {isBot && botDifficulty ? (
                     <span
                       className={`lobby-crest-badge-you lobby-bot-difficulty lobby-bot-difficulty--${botDifficulty}`}
-                      title={botDifficulty === "hard" ? "Hard bot — plans ahead, plays sharp" : "Easy bot — casual, makes mistakes"}
+                      title={
+                        botDifficulty === "hard"
+                          ? "Hard bot — plans ahead, plays sharp"
+                          : botDifficulty === "easy"
+                          ? "Easy bot — casual, makes mistakes"
+                          : "AI bot — LLM-driven, may chat"
+                      }
                     >
-                      {botDifficulty === "hard" ? "Hard" : "Easy"}
+                      {botDifficulty === "hard" ? "Hard" : botDifficulty === "easy" ? "Easy" : "AI"}
                     </span>
                   ) : null}
                   {isViewer ? <span className="lobby-crest-badge-you">You</span> : null}
@@ -327,13 +357,25 @@ export function LobbyPlayerRoster({
                     type="button"
                     className="btn-ghost btn-compact"
                     onClick={() => handleToggleDifficulty(i)}
-                    title={
-                      (botDifficulty ?? "hard") === "hard"
-                        ? "Switch to easy bot"
-                        : "Switch to hard bot"
-                    }
+                    title={(() => {
+                      const cur = botDifficulty ?? "hard";
+                      if (cur === "hard") return "Switch to easy bot";
+                      if (cur === "easy") {
+                        return aiBotAvailable
+                          ? "Switch to AI bot"
+                          : "Switch to hard bot";
+                      }
+                      return "Switch to hard bot";
+                    })()}
                   >
-                    {(botDifficulty ?? "hard") === "hard" ? "→ Easy" : "→ Hard"}
+                    {(() => {
+                      const cur = botDifficulty ?? "hard";
+                      if (cur === "hard") return "→ Easy";
+                      if (cur === "easy") {
+                        return aiBotAvailable ? "→ AI" : "→ Hard";
+                      }
+                      return "→ Hard";
+                    })()}
                   </button>
                 ) : null}
                 {isHost && !isHostSlot ? (

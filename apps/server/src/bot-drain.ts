@@ -2,6 +2,7 @@ import { applyCommand } from "@catan/engine";
 import type { GameState } from "@catan/engine";
 import type { BotDifficulty, GameCommand } from "@catan/shared";
 import type { Server } from "socket.io";
+import { aiBotConfigured, chooseBotCommandAi } from "./bot-ai.js";
 import { botConfigFor } from "./bot-config.js";
 import { chooseBotCommand, chooseBotDiscard } from "./bot-policy.js";
 import { chooseBotTradeResponse, needsTradeResponse } from "./bot-trade.js";
@@ -65,6 +66,15 @@ export type RoomDrainSlice = {
   botDrainTimer?: ReturnType<typeof setTimeout> | null;
   botTradeDeadlineMs?: number | null;
   botLastOfferTurnKey?: string | null;
+  /** AbortController for any in-flight async bot step (e.g. an AI HTTP call). */
+  botStepAborter?: AbortController | null;
+};
+
+export type DrainOptions = {
+  /** Player display names, indexed by playerIndex. Used to label AI prompts. */
+  playerNames?: ReadonlyArray<string>;
+  /** Called to broadcast a CHAT_MESSAGE on behalf of a bot (AI flavor chat). */
+  emitChat?: (playerIndex: number, text: string) => void;
 };
 
 function turnKey(g: GameState): string {
@@ -75,6 +85,10 @@ export function clearBotDrainSchedule(room: RoomDrainSlice): void {
   if (room.botDrainTimer != null) {
     clearTimeout(room.botDrainTimer);
     room.botDrainTimer = null;
+  }
+  if (room.botStepAborter) {
+    room.botStepAborter.abort();
+    room.botStepAborter = null;
   }
 }
 
@@ -125,13 +139,75 @@ function maintainTradeDeadline(room: RoomDrainSlice): void {
 }
 
 type StepResult =
-  | { applied: true; command: GameCommand }
+  | {
+      applied: true;
+      command: GameCommand;
+      /** Optional flavor chat the bot wants broadcast after the move applies. */
+      chat?: { playerIndex: number; text: string };
+    }
   | { applied: false; waitUntilMs?: number };
 
-function takeOneBotStep(room: RoomDrainSlice): StepResult {
+/**
+ * Apply `cmd` for `playerIndex` against the room's current game and update
+ * derived drain state (trade deadline, last offer turn-key). Returns the
+ * StepResult the caller should propagate. If `room.game` has shifted since
+ * the command was chosen (e.g. an awaited AI call resolved after a user
+ * command was applied), the apply is skipped.
+ */
+function applyAndUpdate(
+  room: RoomDrainSlice,
+  capturedGame: GameState,
+  playerIndex: number,
+  cmd: GameCommand,
+  chat?: string,
+): StepResult {
+  if (room.game !== capturedGame) return { applied: false };
+  const r = applyCommand(capturedGame, playerIndex, cmd);
+  if (!r.ok) return { applied: false };
+  const turnKeyBefore = turnKey(capturedGame);
+  room.game = r.value.state;
+  room.version = room.game.version;
+  if (!room.game.tradeOffer) room.botTradeDeadlineMs = null;
+  if (cmd.type === "OFFER_TRADE" || cmd.type === "OFFER_BROADCAST_TRADE") {
+    room.botLastOfferTurnKey = turnKeyBefore;
+  } else if (cmd.type === "END_TURN") {
+    room.botLastOfferTurnKey = null;
+  }
+  return {
+    applied: true,
+    command: cmd,
+    chat: chat ? { playerIndex, text: chat } : undefined,
+  };
+}
+
+/**
+ * If this bot is configured for AI play and the AI endpoint is reachable,
+ * try to get a move from the LLM. Returns null on any failure (no env, abort,
+ * malformed response, illegal command), so the caller can fall back to the
+ * heuristic bot.
+ */
+async function tryAiPick(
+  game: GameState,
+  playerIndex: number,
+  difficulty: BotDifficulty | undefined,
+  playerNames: ReadonlyArray<string>,
+  signal: AbortSignal,
+): Promise<{ cmd: GameCommand; chat?: string } | null> {
+  if (difficulty !== "ai") return null;
+  if (!aiBotConfigured()) return null;
+  return chooseBotCommandAi(game, playerIndex, playerNames, signal);
+}
+
+async function takeOneBotStep(
+  room: RoomDrainSlice,
+  opts: DrainOptions,
+  signal: AbortSignal,
+): Promise<StepResult> {
   if (!room.game || room.game.phase === "ENDED") return { applied: false };
   const g = room.game;
+  const playerNames = opts.playerNames ?? room.players.map((_, i) => `Player ${i}`);
 
+  // 1. DISCARD phase — any bot owing cards picks them.
   if (g.phase === "DISCARD") {
     const botIdxs = [...g.discardRequired.keys()]
       .filter((i) => room.players[i]?.isBot)
@@ -140,41 +216,61 @@ function takeOneBotStep(room: RoomDrainSlice): StepResult {
     const p = botIdxs[0]!;
     const need = g.discardRequired.get(p);
     if (need === undefined) return { applied: false };
-    const config = botConfigFor(botDifficultyFor(room, p));
+    const diff = botDifficultyFor(room, p);
+
+    const ai = await tryAiPick(g, p, diff, playerNames, signal);
+    if (ai && !signal.aborted) {
+      const out = applyAndUpdate(room, g, p, ai.cmd, ai.chat);
+      if (out.applied) return out;
+    }
+
+    if (signal.aborted) return { applied: false };
+    const config = botConfigFor(diff);
     const cards = chooseBotDiscard(g, p, need, config);
-    const cmd: GameCommand = { type: "DISCARD", cards };
-    const r = applyCommand(g, p, cmd);
-    if (!r.ok) return { applied: false };
-    room.game = r.value.state;
-    room.version = room.game.version;
-    return { applied: true, command: cmd };
+    return applyAndUpdate(room, g, p, { type: "DISCARD", cards });
   }
 
+  // 2. MAIN-phase trade response from a non-active bot.
   if (g.phase === "MAIN") {
     const responderPi = pickBotResponder(room);
     if (responderPi != null) {
-      const config = botConfigFor(botDifficultyFor(room, responderPi));
+      const diff = botDifficultyFor(room, responderPi);
+
+      const ai = await tryAiPick(g, responderPi, diff, playerNames, signal);
+      if (ai && !signal.aborted) {
+        const out = applyAndUpdate(room, g, responderPi, ai.cmd, ai.chat);
+        if (out.applied) return out;
+      }
+
+      if (signal.aborted) return { applied: false };
+      const config = botConfigFor(diff);
       const resp = chooseBotTradeResponse(g, responderPi, config);
       if (resp) {
-        const r = applyCommand(g, responderPi, resp);
-        if (r.ok) {
-          room.game = r.value.state;
-          room.version = room.game.version;
-          return { applied: true, command: resp };
-        }
+        const out = applyAndUpdate(room, g, responderPi, resp);
+        if (out.applied) return out;
       }
     }
   }
 
+  // 3. Active player bot turn.
   const ap = g.activePlayer;
   if (ap < 0 || ap >= room.players.length || !room.players[ap]!.isBot) {
     return { applied: false };
   }
 
+  const diff = botDifficultyFor(room, ap);
+
+  const ai = await tryAiPick(g, ap, diff, playerNames, signal);
+  if (ai && !signal.aborted) {
+    const out = applyAndUpdate(room, g, ap, ai.cmd, ai.chat);
+    if (out.applied) return out;
+  }
+
+  if (signal.aborted) return { applied: false };
+
   maintainTradeDeadline(room);
   const deadline = room.botTradeDeadlineMs;
   const forceResolveOwnTrade = deadline != null && Date.now() >= deadline;
-
   const alreadyOfferedThisTurn = room.botLastOfferTurnKey === turnKey(g);
 
   const cmd = chooseBotCommand(g, ap, {
@@ -182,7 +278,7 @@ function takeOneBotStep(room: RoomDrainSlice): StepResult {
     isBot: isBotArray(room),
     forceResolveOwnTrade,
     alreadyOfferedThisTurn,
-    difficulty: botDifficultyFor(room, ap),
+    difficulty: diff,
   });
 
   if (!cmd) {
@@ -192,18 +288,7 @@ function takeOneBotStep(room: RoomDrainSlice): StepResult {
     return { applied: false };
   }
 
-  const r = applyCommand(g, ap, cmd);
-  if (!r.ok) return { applied: false };
-  const turnKeyBefore = turnKey(g);
-  room.game = r.value.state;
-  room.version = room.game.version;
-  if (!room.game.tradeOffer) room.botTradeDeadlineMs = null;
-  if (cmd.type === "OFFER_TRADE" || cmd.type === "OFFER_BROADCAST_TRADE") {
-    room.botLastOfferTurnKey = turnKeyBefore;
-  } else if (cmd.type === "END_TURN") {
-    room.botLastOfferTurnKey = null;
-  }
-  return { applied: true, command: cmd };
+  return applyAndUpdate(room, g, ap, cmd);
 }
 
 function hasPendingBotWork(room: RoomDrainSlice): boolean {
@@ -222,31 +307,59 @@ function scheduleStep<R extends RoomDrainSlice>(
   io: Server,
   emitRoomState: (room: R, io: Server) => void,
   delayMs: number,
+  opts: DrainOptions,
 ): void {
   if (!hasPendingBotWork(room)) return;
   const clamped = Math.max(0, delayMs);
   room.botDrainTimer = setTimeout(() => {
     room.botDrainTimer = null;
-    const res = takeOneBotStep(room);
-    if (res.applied) {
-      room.version = room.game!.version;
-      emitRoomState(room, io);
-      scheduleStep(room, io, emitRoomState, botPostCommandDelayMs(res.command));
-      return;
-    }
-    if (res.waitUntilMs != null) {
-      const wait = Math.max(BOT_STEP_DELAY_MS, res.waitUntilMs - Date.now());
-      scheduleStep(room, io, emitRoomState, wait);
-    }
+    void runStepCycle(room, io, emitRoomState, opts);
   }, clamped);
+}
+
+async function runStepCycle<R extends RoomDrainSlice>(
+  room: R,
+  io: Server,
+  emitRoomState: (room: R, io: Server) => void,
+  opts: DrainOptions,
+): Promise<void> {
+  const aborter = new AbortController();
+  room.botStepAborter = aborter;
+  let res: StepResult;
+  try {
+    res = await takeOneBotStep(room, opts, aborter.signal);
+  } finally {
+    if (room.botStepAborter === aborter) room.botStepAborter = null;
+  }
+
+  if (aborter.signal.aborted) return;
+
+  if (res.applied) {
+    room.version = room.game!.version;
+    emitRoomState(room, io);
+    if (res.chat && opts.emitChat) {
+      try {
+        opts.emitChat(res.chat.playerIndex, res.chat.text);
+      } catch (e) {
+        console.warn("[bot-drain] emitChat failed:", (e as Error).message);
+      }
+    }
+    scheduleStep(room, io, emitRoomState, botPostCommandDelayMs(res.command), opts);
+    return;
+  }
+  if (res.waitUntilMs != null) {
+    const wait = Math.max(BOT_STEP_DELAY_MS, res.waitUntilMs - Date.now());
+    scheduleStep(room, io, emitRoomState, wait, opts);
+  }
 }
 
 export function drainBotTurns<R extends RoomDrainSlice>(
   room: R,
   io: Server,
   emitRoomState: (room: R, io: Server) => void,
+  opts?: DrainOptions,
 ): void {
   clearBotDrainSchedule(room);
   if (!room.game || room.game.phase === "ENDED") return;
-  scheduleStep(room, io, emitRoomState, BOT_INITIAL_DELAY_MS);
+  scheduleStep(room, io, emitRoomState, BOT_INITIAL_DELAY_MS, opts ?? {});
 }

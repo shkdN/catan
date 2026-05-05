@@ -1590,6 +1590,11 @@ a {
   opacity: 0.75;
 }
 
+.lobby-bot-difficulty--ai {
+  color: #7c5cff;
+  text-shadow: 0 0 6px rgba(124, 92, 255, 0.4);
+}
+
 .lobby-crest-item--addable {
   position: relative;
   padding: 0;
@@ -1780,6 +1785,12 @@ a {
 
 .lobby-add-bot-option--easy .lobby-add-bot-option-glyph {
   color: rgba(60, 36, 10, 0.65);
+}
+
+.lobby-add-bot-option--ai .lobby-add-bot-option-glyph {
+  color: #7c5cff;
+  border-color: rgba(124, 92, 255, 0.6);
+  background: rgba(124, 92, 255, 0.12);
 }
 
 .lobby-add-bot-option-text {
