@@ -85,6 +85,8 @@ type Room = {
   matchStartedAtMs: number | null;
   /** Wall-clock ms captured the first time we observed the game entering ENDED. Frozen after that. */
   matchEndedAtMs: number | null;
+  /** Recent chat (capped). In-memory only; reset on server restart. Surfaced to AI bots so they can address banter. */
+  chatLog: { playerIndex: number; playerName: string; text: string; at: number }[];
 };
 
 function nextAvailableColor(room: Room): PlayerColorIndex {
@@ -178,6 +180,7 @@ function restoreRoomFromPersistence(p: PersistedRoom): Room {
     botLastOfferTurnKey: p.botLastOfferTurnKey,
     matchStartedAtMs: p.matchStartedAtMs,
     matchEndedAtMs: p.matchEndedAtMs,
+    chatLog: [],
   };
 }
 
@@ -285,17 +288,35 @@ function emitRoomState(room: Room, io: Server): void {
   persistence.saveRoom(snapshotRoomForPersistence(room));
 }
 
+/**
+ * Recent chat is exposed to AI bots so they can address banter when they
+ * play. Bounded to keep prompts small; oldest messages drop off first.
+ */
+const CHAT_LOG_CAPACITY = 15;
+
+function recordChat(
+  room: Room,
+  entry: { playerIndex: number; playerName: string; text: string; at: number },
+): void {
+  room.chatLog.push(entry);
+  if (room.chatLog.length > CHAT_LOG_CAPACITY) {
+    room.chatLog.splice(0, room.chatLog.length - CHAT_LOG_CAPACITY);
+  }
+}
+
 function emitBotChat(room: Room, io: Server, playerIndex: number, text: string): void {
   if (playerIndex < 0 || playerIndex >= room.players.length) return;
   const cleaned = text.replace(/\r\n/g, "\n").trim().slice(0, 500);
   if (!cleaned) return;
   const playerName = room.players[playerIndex]!.name.trim() || `Player ${playerIndex}`;
+  const at = Date.now();
+  recordChat(room, { playerIndex, playerName, text: cleaned, at });
   io.to(room.code).emit("msg", {
     type: "CHAT_MESSAGE",
     playerIndex,
     playerName,
     text: cleaned,
-    at: Date.now(),
+    at,
   } satisfies WireServerMessage);
 }
 
@@ -304,6 +325,7 @@ function botDrainOpts(room: Room, io: Server) {
     playerNames: room.players.map((p) => p.name),
     emitChat: (playerIndex: number, text: string) =>
       emitBotChat(room, io, playerIndex, text),
+    recentChat: () => room.chatLog.slice(),
   };
 }
 
@@ -713,6 +735,7 @@ io.on("connection", (socket) => {
         botLastOfferTurnKey: null,
         matchStartedAtMs: null,
         matchEndedAtMs: null,
+        chatLog: [],
       };
       rooms.set(code, room);
       socketPlayer.set(socket.id, { roomCode: code, secret: hostSecret });
@@ -1294,6 +1317,7 @@ io.on("connection", (socket) => {
       if (!text) return;
       const playerName = room.players[playerIndex]!.name.trim() || `Player ${playerIndex}`;
       const at = Date.now();
+      recordChat(room, { playerIndex, playerName, text, at });
       io.to(room.code).emit("msg", {
         type: "CHAT_MESSAGE",
         playerIndex,

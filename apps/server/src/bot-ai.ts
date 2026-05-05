@@ -40,6 +40,13 @@ export type BotAiResult = {
   chat?: string;
 };
 
+export type ChatHistoryEntry = {
+  playerIndex: number;
+  playerName: string;
+  text: string;
+  at: number;
+};
+
 type AiEnv = {
   baseUrl: string;
   model: string;
@@ -57,7 +64,7 @@ You will receive a compact JSON description of the current game state and a list
 
 Rules:
 - "command" is REQUIRED. Pick a legal move from the provided "legalOptions" hint when one is offered, otherwise emit a command consistent with the phase.
-- "chat" is OPTIONAL. Use it for short flavorful banter (under 80 chars). Skip it most turns. Examples: "Sheep again, of course.", "Risky placement!", "Trade?".
+- "chat" is OPTIONAL. Use it for short flavorful banter (under 80 chars). Skip it most turns. Examples: "Sheep again, of course.", "Risky placement!", "Trade?". If recent chat shows another player addressing you or asking a question, prefer to reply briefly via this field.
 - Do NOT include any prose, markdown, or commentary outside the JSON object.
 
 Resources are exactly these strings: "wood", "brick", "sheep", "wheat", "ore".
@@ -127,7 +134,12 @@ export function aiBotConfigured(): boolean {
  * Build the user-message payload — compact game state summary plus a
  * phase-specific list of legal options to nudge the LLM toward valid IDs.
  */
-function buildUserPrompt(game: GameState, selfIndex: number, playerNames: ReadonlyArray<string>): string {
+function buildUserPrompt(
+  game: GameState,
+  selfIndex: number,
+  playerNames: ReadonlyArray<string>,
+  recentChat: ReadonlyArray<ChatHistoryEntry>,
+): string {
   const players = [];
   for (let p = 0; p < game.playerCount; p++) {
     players.push({
@@ -157,6 +169,15 @@ function buildUserPrompt(game: GameState, selfIndex: number, playerNames: Readon
       }
     : null;
 
+  const chatTrimmed = recentChat
+    .slice(-12)
+    .map((c) => ({
+      from: c.playerIndex,
+      name: c.playerName,
+      isYou: c.playerIndex === selfIndex,
+      text: c.text.length > 240 ? `${c.text.slice(0, 237)}...` : c.text,
+    }));
+
   const summary = {
     you: {
       index: selfIndex,
@@ -169,6 +190,7 @@ function buildUserPrompt(game: GameState, selfIndex: number, playerNames: Readon
       })),
       vp: totalVp(game, selfIndex),
     },
+    recentChat: chatTrimmed,
     phase: game.phase,
     turnNumber: game.turnNumber,
     activePlayer: game.activePlayer,
@@ -569,13 +591,14 @@ export async function chooseBotCommandAi(
   game: GameState,
   selfIndex: number,
   playerNames: ReadonlyArray<string>,
+  recentChat: ReadonlyArray<ChatHistoryEntry>,
   signal: AbortSignal,
 ): Promise<BotAiResult | null> {
   const env = readEnv();
   if (!env) return null;
   if (signal.aborted) return null;
 
-  const userPrompt = buildUserPrompt(game, selfIndex, playerNames);
+  const userPrompt = buildUserPrompt(game, selfIndex, playerNames, recentChat);
   const content = await callLlm(env, userPrompt, signal);
   if (!content || signal.aborted) return null;
 

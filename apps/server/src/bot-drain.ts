@@ -70,11 +70,20 @@ export type RoomDrainSlice = {
   botStepAborter?: AbortController | null;
 };
 
+export type ChatLogEntry = {
+  playerIndex: number;
+  playerName: string;
+  text: string;
+  at: number;
+};
+
 export type DrainOptions = {
   /** Player display names, indexed by playerIndex. Used to label AI prompts. */
   playerNames?: ReadonlyArray<string>;
   /** Called to broadcast a CHAT_MESSAGE on behalf of a bot (AI flavor chat). */
   emitChat?: (playerIndex: number, text: string) => void;
+  /** Snapshot of recent chat (oldest first). Surfaced to AI bots so they can address banter. */
+  recentChat?: () => ReadonlyArray<ChatLogEntry>;
 };
 
 function turnKey(g: GameState): string {
@@ -191,11 +200,12 @@ async function tryAiPick(
   playerIndex: number,
   difficulty: BotDifficulty | undefined,
   playerNames: ReadonlyArray<string>,
+  recentChat: ReadonlyArray<ChatLogEntry>,
   signal: AbortSignal,
 ): Promise<{ cmd: GameCommand; chat?: string } | null> {
   if (difficulty !== "ai") return null;
   if (!aiBotConfigured()) return null;
-  return chooseBotCommandAi(game, playerIndex, playerNames, signal);
+  return chooseBotCommandAi(game, playerIndex, playerNames, recentChat, signal);
 }
 
 async function takeOneBotStep(
@@ -206,6 +216,7 @@ async function takeOneBotStep(
   if (!room.game || room.game.phase === "ENDED") return { applied: false };
   const g = room.game;
   const playerNames = opts.playerNames ?? room.players.map((_, i) => `Player ${i}`);
+  const recentChat = opts.recentChat ? opts.recentChat() : [];
 
   // 1. DISCARD phase — any bot owing cards picks them.
   if (g.phase === "DISCARD") {
@@ -218,7 +229,7 @@ async function takeOneBotStep(
     if (need === undefined) return { applied: false };
     const diff = botDifficultyFor(room, p);
 
-    const ai = await tryAiPick(g, p, diff, playerNames, signal);
+    const ai = await tryAiPick(g, p, diff, playerNames, recentChat, signal);
     if (ai && !signal.aborted) {
       const out = applyAndUpdate(room, g, p, ai.cmd, ai.chat);
       if (out.applied) return out;
@@ -236,7 +247,7 @@ async function takeOneBotStep(
     if (responderPi != null) {
       const diff = botDifficultyFor(room, responderPi);
 
-      const ai = await tryAiPick(g, responderPi, diff, playerNames, signal);
+      const ai = await tryAiPick(g, responderPi, diff, playerNames, recentChat, signal);
       if (ai && !signal.aborted) {
         const out = applyAndUpdate(room, g, responderPi, ai.cmd, ai.chat);
         if (out.applied) return out;
@@ -260,7 +271,7 @@ async function takeOneBotStep(
 
   const diff = botDifficultyFor(room, ap);
 
-  const ai = await tryAiPick(g, ap, diff, playerNames, signal);
+  const ai = await tryAiPick(g, ap, diff, playerNames, recentChat, signal);
   if (ai && !signal.aborted) {
     const out = applyAndUpdate(room, g, ap, ai.cmd, ai.chat);
     if (out.applied) return out;
