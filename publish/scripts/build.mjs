@@ -34,7 +34,7 @@ await esbuild.build({
   platform: "node",
   format: "esm",
   target: "node18",
-  external: ["express", "cors", "socket.io"],
+  external: ["express", "cors", "socket.io", "better-sqlite3"],
   banner: {
     js: "import { createRequire } from 'module'; const require = createRequire(import.meta.url);",
   },

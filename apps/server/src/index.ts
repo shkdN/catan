@@ -8,6 +8,7 @@ import {
 } from "@catan/engine";
 import type { GameState } from "@catan/engine";
 import { clearBotDrainSchedule, drainBotTurns } from "./bot-drain.js";
+import { createPersistence, type PersistedRoom } from "./persistence.js";
 import { generateRandomName } from "./random-name.js";
 import {
   BOT_DIFFICULTIES,
@@ -98,6 +99,86 @@ const socketPlayer = new Map<
   { roomCode: string; secret: string }
 >();
 
+const persistence = createPersistence();
+
+function snapshotRoomForPersistence(room: Room): Parameters<typeof persistence.saveRoom>[0] {
+  return {
+    code: room.code,
+    hostSecret: room.hostSecret,
+    players: room.players.map((p) => ({
+      secret: p.secret,
+      name: p.name,
+      colorIndex: p.colorIndex,
+      isBot: p.isBot,
+      botDifficulty: p.botDifficulty,
+    })),
+    game: room.game,
+    version: room.version,
+    isPublic: room.isPublic,
+    expectedPlayerCount: room.expectedPlayerCount,
+    victoryPointsToWin: room.victoryPointsToWin,
+    rollPhaseSecondsPerTurn: room.rollPhaseSecondsPerTurn,
+    mainPhaseSecondsPerTurn: room.mainPhaseSecondsPerTurn,
+    discardPhaseSecondsPerTurn: room.discardPhaseSecondsPerTurn,
+    rollTimerDeadlineMs: room.rollTimerDeadlineMs,
+    rollTimerPausedLeftMs: room.rollTimerPausedLeftMs,
+    rollTimerAnchorKey: room.rollTimerAnchorKey,
+    mainTimerDeadlineMs: room.mainTimerDeadlineMs,
+    mainTimerPausedLeftMs: room.mainTimerPausedLeftMs,
+    mainTimerAnchorKey: room.mainTimerAnchorKey,
+    discardTimerDeadlineMs: room.discardTimerDeadlineMs,
+    discardTimerPausedLeftMs: room.discardTimerPausedLeftMs,
+    discardTimerAnchorKey: room.discardTimerAnchorKey,
+    botTradeDeadlineMs: room.botTradeDeadlineMs,
+    botLastOfferTurnKey: room.botLastOfferTurnKey,
+    matchStartedAtMs: room.matchStartedAtMs,
+    matchEndedAtMs: room.matchEndedAtMs,
+  };
+}
+
+/** Rebuild a Room from a persisted snapshot. Sockets/timer handles are reset; deadlines are
+ * cleared so reconnecting players get a fresh phase window after a restart instead of an
+ * immediately-expired timer. */
+function restoreRoomFromPersistence(p: PersistedRoom): Room {
+  return {
+    code: p.code,
+    hostSecret: p.hostSecret,
+    players: p.players.map((pp) => ({
+      secret: pp.secret,
+      name: pp.name,
+      socketIds: new Set<string>(),
+      colorIndex: pp.colorIndex,
+      isBot: pp.isBot,
+      botDifficulty: pp.botDifficulty,
+    })),
+    game: p.game ? persistence.hydrateGame(p.game) : null,
+    version: p.version,
+    isPublic: p.isPublic,
+    expectedPlayerCount: p.expectedPlayerCount,
+    victoryPointsToWin: p.victoryPointsToWin,
+    rollPhaseSecondsPerTurn: p.rollPhaseSecondsPerTurn,
+    mainPhaseSecondsPerTurn: p.mainPhaseSecondsPerTurn,
+    discardPhaseSecondsPerTurn: p.discardPhaseSecondsPerTurn,
+    rollTimerDeadlineMs: null,
+    rollTimerPausedLeftMs: null,
+    rollTimerAnchorKey: p.rollTimerAnchorKey,
+    rollTimerHandle: null,
+    mainTimerDeadlineMs: null,
+    mainTimerPausedLeftMs: null,
+    mainTimerAnchorKey: p.mainTimerAnchorKey,
+    mainTimerHandle: null,
+    discardTimerDeadlineMs: null,
+    discardTimerPausedLeftMs: null,
+    discardTimerAnchorKey: p.discardTimerAnchorKey,
+    discardTimerHandle: null,
+    botDrainTimer: null,
+    botTradeDeadlineMs: null,
+    botLastOfferTurnKey: p.botLastOfferTurnKey,
+    matchStartedAtMs: p.matchStartedAtMs,
+    matchEndedAtMs: p.matchEndedAtMs,
+  };
+}
+
 /** Pre-game: defer removing a player so RECONNECT can win (React StrictMode / quick refresh). */
 const LOBBY_EVICT_DELAY_MS = 2800;
 const lobbyEvictTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -121,6 +202,7 @@ function performLobbyEviction(roomCode: string, secret: string, io: Server): voi
   room.players.splice(idx, 1);
   if (room.players.length === 0) {
     rooms.delete(roomCode);
+    persistence.deleteRoom(roomCode);
   } else {
     if (wasHost) room.hostSecret = room.players[0]!.secret;
     emitPlayerPresence(io, roomCode, {
@@ -197,6 +279,7 @@ function emitRoomState(room: Room, io: Server): void {
   for (const p of room.players) {
     for (const sid of p.socketIds) io.to(sid).emit("msg", msg);
   }
+  persistence.saveRoom(snapshotRoomForPersistence(room));
 }
 
 function broadcastRoom(room: Room, io: Server): void {
@@ -1419,6 +1502,43 @@ io.on("connection", (socket) => {
     socketPlayer.delete(socket.id);
   });
 });
+
+/** Drop persisted rooms (and any matching in-memory state) untouched for longer than 30 days. */
+const STALE_ROOM_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const STALE_SWEEP_INTERVAL_MS = 60 * 60 * 1000;
+
+function sweepStaleRooms(): void {
+  const dropped = persistence.pruneOlderThan(Date.now() - STALE_ROOM_TTL_MS);
+  if (dropped.length === 0) return;
+  for (const code of dropped) {
+    const room = rooms.get(code);
+    if (!room) continue;
+    clearBotDrainSchedule(room);
+    clearPhaseTimersState(room);
+    rooms.delete(code);
+  }
+  console.log(`[persistence] swept ${dropped.length} stale room(s) (>30d).`);
+}
+
+function restorePersistedRooms(): void {
+  const saved = persistence.loadAllRooms();
+  if (saved.length === 0) return;
+  for (const p of saved) {
+    try {
+      const room = restoreRoomFromPersistence(p);
+      rooms.set(room.code, room);
+      broadcastRoom(room, io);
+    } catch (err) {
+      console.warn(`[persistence] failed to restore room ${p.code}:`, err);
+      persistence.deleteRoom(p.code);
+    }
+  }
+  console.log(`Restored ${rooms.size} room(s) from disk.`);
+}
+
+sweepStaleRooms();
+restorePersistedRooms();
+setInterval(sweepStaleRooms, STALE_SWEEP_INTERVAL_MS).unref();
 
 const HOST = process.env.HOST?.trim() || undefined;
 httpServer.listen(PORT, HOST, () => {
