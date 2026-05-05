@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { GameState } from "@catan/engine";
 
 function formatMatchDuration(ms: number): string {
@@ -12,37 +12,25 @@ function formatMatchDuration(ms: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-export function useMatchDuration(game: GameState | null): string {
-  const [matchStartedAtMs, setMatchStartedAtMs] = useState<number | null>(null);
-  const [frozenElapsedMs, setFrozenElapsedMs] = useState<number | null>(null);
+export function useMatchDuration(
+  game: GameState | null,
+  matchStartedAtMs: number | null,
+  matchEndedAtMs: number | null,
+): string {
   const [tick, setTick] = useState(0);
 
-  useLayoutEffect(() => {
-    if (!game) {
-      setMatchStartedAtMs(null);
-      setFrozenElapsedMs(null);
-      return;
-    }
-    setMatchStartedAtMs((prev) => prev ?? Date.now());
-  }, [game]);
-
-  useLayoutEffect(() => {
-    if (!game || game.phase !== "ENDED" || matchStartedAtMs === null) return;
-    setFrozenElapsedMs((prev) => prev ?? Date.now() - matchStartedAtMs);
-  }, [game, game?.phase, matchStartedAtMs]);
+  const isEnded = game?.phase === "ENDED" && matchEndedAtMs !== null;
+  const shouldTick = game !== null && matchStartedAtMs !== null && !isEnded;
 
   useEffect(() => {
-    if (!game || game.phase === "ENDED") return;
+    if (!shouldTick) return;
     const id = window.setInterval(() => setTick((n) => n + 1), 1000);
     return () => window.clearInterval(id);
-  }, [game, game?.phase]);
+  }, [shouldTick]);
 
   return useMemo(() => {
     if (!game || matchStartedAtMs === null) return "0:00";
-    const ms =
-      game.phase === "ENDED" && frozenElapsedMs !== null
-        ? frozenElapsedMs
-        : Date.now() - matchStartedAtMs;
-    return formatMatchDuration(Math.max(0, ms));
-  }, [game, matchStartedAtMs, frozenElapsedMs, tick]);
+    const endMs = isEnded ? matchEndedAtMs! : Date.now();
+    return formatMatchDuration(Math.max(0, endMs - matchStartedAtMs));
+  }, [game, matchStartedAtMs, matchEndedAtMs, isEnded, tick]);
 }

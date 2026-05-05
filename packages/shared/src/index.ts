@@ -111,6 +111,10 @@ export type WireServerMessage =
       roomDiscardPhaseSecondsPerTurn?: number | null;
       discardTimerDeadlineMs?: number | null;
       discardTimerPausedLeftMs?: number | null;
+      /** Wall-clock ms when the game was first created on the server. Survives client refresh. */
+      matchStartedAtMs?: number | null;
+      /** Wall-clock ms captured when the game first entered the ENDED phase. */
+      matchEndedAtMs?: number | null;
       playerColorIndices?: PlayerColorIndex[];
       playerIsBot?: boolean[];
       /** Per-seat bot difficulty; null/undefined for human seats. */

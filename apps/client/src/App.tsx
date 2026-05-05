@@ -136,6 +136,8 @@ export default function PlayApp() {
   >(null);
   const [discardTimerDeadlineMs, setDiscardTimerDeadlineMs] = useState<number | null>(null);
   const [discardTimerPausedLeftMs, setDiscardTimerPausedLeftMs] = useState<number | null>(null);
+  const [matchStartedAtMs, setMatchStartedAtMs] = useState<number | null>(null);
+  const [matchEndedAtMs, setMatchEndedAtMs] = useState<number | null>(null);
   const [roomPublic, setRoomPublic] = useState(false);
   const [createAsPublic, setCreateAsPublic] = useState(false);
   const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[]>([]);
@@ -763,6 +765,8 @@ export default function PlayApp() {
           setMainTimerPausedLeftMs(mainOn ? (m.mainTimerPausedLeftMs ?? null) : null);
           setDiscardTimerDeadlineMs(discardOn ? (m.discardTimerDeadlineMs ?? null) : null);
           setDiscardTimerPausedLeftMs(discardOn ? (m.discardTimerPausedLeftMs ?? null) : null);
+          setMatchStartedAtMs(m.matchStartedAtMs ?? null);
+          setMatchEndedAtMs(m.matchEndedAtMs ?? null);
         } else {
           setGame(null);
           setRollTimerDeadlineMs(null);
@@ -771,6 +775,8 @@ export default function PlayApp() {
           setMainTimerPausedLeftMs(null);
           setDiscardTimerDeadlineMs(null);
           setDiscardTimerPausedLeftMs(null);
+          setMatchStartedAtMs(null);
+          setMatchEndedAtMs(null);
         }
       }
     });
@@ -810,7 +816,7 @@ export default function PlayApp() {
 
   const active = game && playerIndex !== null && game.activePlayer === playerIndex;
 
-  const matchDurationLabel = useMatchDuration(game);
+  const matchDurationLabel = useMatchDuration(game, matchStartedAtMs, matchEndedAtMs);
 
   useEffect(() => {
     if (!game || playerIndex === null) {

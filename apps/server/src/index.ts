@@ -78,6 +78,10 @@ type Room = {
   botDrainTimer: ReturnType<typeof setTimeout> | null;
   botTradeDeadlineMs: number | null;
   botLastOfferTurnKey: string | null;
+  /** Wall-clock ms the current game was created. Survives client refresh; reset when a new game is started. */
+  matchStartedAtMs: number | null;
+  /** Wall-clock ms captured the first time we observed the game entering ENDED. Frozen after that. */
+  matchEndedAtMs: number | null;
 };
 
 function nextAvailableColor(room: Room): PlayerColorIndex {
@@ -154,6 +158,9 @@ function emitRoomState(room: Room, io: Server): void {
   syncRollTimer(room, io);
   syncMainTimer(room, io);
   syncDiscardTimer(room, io);
+  if (room.game && room.game.phase === "ENDED" && room.matchEndedAtMs === null) {
+    room.matchEndedAtMs = Date.now();
+  }
   const raw = room.game ? gameStateToJson(room.game) : null;
   const playerNames = room.players.map((p) => p.name);
   const playerColorIndices = room.players.map((p) => p.colorIndex);
@@ -184,6 +191,8 @@ function emitRoomState(room: Room, io: Server): void {
     mainTimerPausedLeftMs: room.game && mainOn ? room.mainTimerPausedLeftMs : undefined,
     discardTimerDeadlineMs: room.game && discardOn ? room.discardTimerDeadlineMs : undefined,
     discardTimerPausedLeftMs: room.game && discardOn ? room.discardTimerPausedLeftMs : undefined,
+    matchStartedAtMs: room.game ? room.matchStartedAtMs : null,
+    matchEndedAtMs: room.game ? room.matchEndedAtMs : null,
   };
   for (const p of room.players) {
     for (const sid of p.socketIds) io.to(sid).emit("msg", msg);
@@ -594,6 +603,8 @@ io.on("connection", (socket) => {
         botDrainTimer: null,
         botTradeDeadlineMs: null,
         botLastOfferTurnKey: null,
+        matchStartedAtMs: null,
+        matchEndedAtMs: null,
       };
       rooms.set(code, room);
       socketPlayer.set(socket.id, { roomCode: code, secret: hostSecret });
@@ -1096,6 +1107,8 @@ io.on("connection", (socket) => {
       room.game = null;
       room.botTradeDeadlineMs = null;
       room.botLastOfferTurnKey = null;
+      room.matchStartedAtMs = null;
+      room.matchEndedAtMs = null;
       room.version += 1;
       broadcastRoom(room, io);
       return;
@@ -1306,6 +1319,8 @@ io.on("connection", (socket) => {
           room.victoryPointsToWin,
         );
         room.version = 1;
+        room.matchStartedAtMs = Date.now();
+        room.matchEndedAtMs = null;
         broadcastRoom(room, io);
         return;
       }
