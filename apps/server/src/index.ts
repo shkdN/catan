@@ -1245,6 +1245,87 @@ io.on("connection", (socket) => {
       return;
     }
 
+    if (raw.type === "LEAVE_ROOM") {
+      const sp = socketPlayer.get(socket.id);
+      if (!sp) return;
+      const room = rooms.get(sp.roomCode);
+      if (!room) {
+        socketPlayer.delete(socket.id);
+        return;
+      }
+      const idx = findPlayerIndex(room, sp.secret);
+      if (idx < 0) {
+        socketPlayer.delete(socket.id);
+        return;
+      }
+      const leaver = room.players[idx]!;
+      const leaverName = leaver.name;
+      const wasHost = leaver.secret === room.hostSecret;
+      cancelLobbyEvict(leaver.secret);
+
+      // Detach every socket bound to this player so they can't keep acting in the room.
+      for (const sid of leaver.socketIds) {
+        socketPlayer.delete(sid);
+        io.sockets.sockets.get(sid)?.leave(room.code);
+      }
+      leaver.socketIds.clear();
+
+      if (!room.game) {
+        // Lobby: remove the seat outright so the host can still start the match.
+        room.players.splice(idx, 1);
+        if (room.players.length === 0) {
+          clearBotDrainSchedule(room);
+          clearPhaseTimersState(room);
+          rooms.delete(room.code);
+          persistence.deleteRoom(room.code);
+          return;
+        }
+        if (wasHost) room.hostSecret = room.players[0]!.secret;
+        room.version += 1;
+        emitPlayerPresence(io, room.code, {
+          type: "PLAYER_PRESENCE",
+          event: "left",
+          playerIndex: idx,
+          playerName: leaverName,
+          reason: "leave",
+        });
+        broadcastRoom(room, io);
+        return;
+      }
+
+      // Mid-game: convert the seat to a bot so the engine state stays valid and play can continue.
+      // Invalidate the secret so the leaver cannot reconnect into the now-bot seat.
+      leaver.isBot = true;
+      leaver.botDifficulty = leaver.botDifficulty ?? "hard";
+      leaver.secret = randomSecret();
+      if (wasHost) {
+        const nextHuman = room.players.find((p) => !p.isBot);
+        if (nextHuman) room.hostSecret = nextHuman.secret;
+        else room.hostSecret = leaver.secret;
+      }
+      room.version += 1;
+
+      const everyoneIsBot = room.players.every((p) => p.isBot);
+      if (everyoneIsBot) {
+        // No humans left to watch the match — tear it down rather than letting bots play forever.
+        clearBotDrainSchedule(room);
+        clearPhaseTimersState(room);
+        rooms.delete(room.code);
+        persistence.deleteRoom(room.code);
+        return;
+      }
+
+      emitPlayerPresence(io, room.code, {
+        type: "PLAYER_PRESENCE",
+        event: "left",
+        playerIndex: idx,
+        playerName: leaverName,
+        reason: "leave",
+      });
+      broadcastRoom(room, io);
+      return;
+    }
+
     if (raw.type === "KICK_PLAYER") {
       const sp = socketPlayer.get(socket.id);
       if (!sp) {

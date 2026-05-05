@@ -538,6 +538,10 @@ export default function PlayApp() {
   ]);
 
   const leaveRoom = useCallback(() => {
+    const sock = socketRef.current;
+    if (sock?.connected) {
+      sock.emit("msg", { type: "LEAVE_ROOM" });
+    }
     dismissLobbyToast();
     skipHomeUrlSyncRef.current = true;
     resetConnectionFromRoom();

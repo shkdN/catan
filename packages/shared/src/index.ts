@@ -87,7 +87,7 @@ export type PublicRoomSummary = {
 
 export type RoomInviteStatus = "open" | "not_found" | "started" | "full";
 
-export type PlayerPresenceReason = "kick" | "lobby_timeout";
+export type PlayerPresenceReason = "kick" | "lobby_timeout" | "leave";
 
 export type WireServerMessage =
   | {
@@ -154,6 +154,8 @@ export type WireClientMessage =
     }
   /** Host only: clear finished game and return everyone to the lobby (waiting room). */
   | { type: "RETURN_TO_LOBBY" }
+  /** Self-leave: remove from lobby outright, or convert to a bot mid-game so play can continue. */
+  | { type: "LEAVE_ROOM" }
   | { type: "KICK_PLAYER"; playerIndex: number }
   | { type: "SET_PLAYER_COLOR"; colorIndex: PlayerColorIndex }
   | { type: "ADD_BOT"; difficulty?: BotDifficulty }
