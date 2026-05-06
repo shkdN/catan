@@ -5,9 +5,10 @@ import { botConfigFor } from "./bot-config.js";
 import { chooseBotCommand, chooseBotDiscard } from "./bot-policy.js";
 
 /**
- * Drive a full bot-vs-bot game to completion using the heuristic.
- * Verifies the bot AI never gets stuck and produces a clean ENDED state
- * with a winner inside a sane move budget.
+ * Drive a full bot-vs-bot game to completion using the pure heuristic
+ * (no MCTS — `suppressRollouts: true`). This stays a fast regression
+ * canary for the heuristic path; MCTS-vs-MCTS games are exercised in
+ * `bot-mcts.test.ts` with smaller per-decision budgets.
  */
 function pickCommand(
   game: GameState,
@@ -26,6 +27,8 @@ function pickCommand(
     forceResolveOwnTrade: true,
     alreadyOfferedThisTurn: alreadyOffered,
     difficulty: "hard",
+    suppressRollouts: true,
+    suppressTradeOffers: false,
   });
 }
 

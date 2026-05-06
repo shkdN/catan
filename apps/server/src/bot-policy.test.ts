@@ -31,6 +31,7 @@ describe("chooseBotCommand", () => {
       isBot: [true, false],
       forceResolveOwnTrade: false,
       alreadyOfferedThisTurn: false,
+      suppressRollouts: true,
     });
     expect(free?.type).toBe("OFFER_BROADCAST_TRADE");
 
@@ -39,6 +40,7 @@ describe("chooseBotCommand", () => {
       isBot: [true, false],
       forceResolveOwnTrade: false,
       alreadyOfferedThisTurn: true,
+      suppressRollouts: true,
     });
     expect(locked?.type).toBe("END_TURN");
   });
@@ -46,13 +48,20 @@ describe("chooseBotCommand", () => {
   it("setup settlement then road applies", () => {
     let g = createGameState(2, 7, false, 10);
     const ap = g.activePlayer;
-    const c1 = chooseBotCommand(g, ap);
+    const ctx = {
+      playerCount: 2,
+      isBot: [true, true] as readonly boolean[],
+      forceResolveOwnTrade: false,
+      alreadyOfferedThisTurn: false,
+      suppressRollouts: true,
+    };
+    const c1 = chooseBotCommand(g, ap, ctx);
     expect(c1?.type).toBe("PLACE_SETUP_SETTLEMENT");
     const r1 = applyCommand(g, ap, c1!);
     expect(r1.ok).toBe(true);
     g = r1.value.state;
     expect(g.phase).toMatch(/^SETUP_.*_ROAD$/);
-    const c2 = chooseBotCommand(g, ap);
+    const c2 = chooseBotCommand(g, ap, ctx);
     expect(c2?.type).toBe("PLACE_SETUP_ROAD");
     const r2 = applyCommand(g, ap, c2!);
     expect(r2.ok).toBe(true);
@@ -79,6 +88,7 @@ describe("chooseBotCommand", () => {
       isBot: [true, false],
       forceResolveOwnTrade: false,
       alreadyOfferedThisTurn: true,
+      suppressRollouts: true,
     });
     expect(cmd?.type).not.toBe("BUILD_ROAD");
   });

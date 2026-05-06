@@ -42,11 +42,12 @@ export type BuildOption = {
   remaining: Hand;
 };
 
-function pickBestSettlement(
+function pickTopSettlements(
   game: GameState,
   selfIndex: number,
   ctx: BotContext,
-): { vertexId: number; score: number } | null {
+  topK: number,
+): Array<{ vertexId: number; score: number }> {
   const legal = legalSettlementVertices(
     game.graph,
     game.settlements,
@@ -55,47 +56,43 @@ function pickBestSettlement(
     selfIndex,
     true,
   );
-  if (legal.length === 0) return null;
+  if (legal.length === 0) return [];
   const vals = resourceValues(game, selfIndex, ctx);
-  let best = legal[0]!;
-  let bestScore = -Infinity;
-  for (const v of legal) {
-    const s = scoreSettlementVertex(game, v, selfIndex, vals, ctx);
-    if (s > bestScore) {
-      bestScore = s;
-      best = v;
-    }
-  }
-  return { vertexId: best, score: bestScore };
+  const scored = legal.map((v) => ({
+    vertexId: v,
+    score: scoreSettlementVertex(game, v, selfIndex, vals, ctx),
+  }));
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, Math.max(1, topK));
 }
 
-function pickBestCity(
+function pickTopCities(
   game: GameState,
   selfIndex: number,
   ctx: BotContext,
-): { vertexId: number; score: number } | null {
+  topK: number,
+): Array<{ vertexId: number; score: number }> {
   const vals = resourceValues(game, selfIndex, ctx);
-  let best: number | null = null;
-  let bestScore = -Infinity;
+  const scored: Array<{ vertexId: number; score: number }> = [];
   for (const [vid, pid] of game.settlements) {
     if (pid !== selfIndex) continue;
     /** A city doubles production at this vertex; weight pip-value heavily. */
-    const s = scoreSettlementVertex(game, vid, selfIndex, vals, ctx) * 1.65;
-    if (s > bestScore) {
-      bestScore = s;
-      best = vid;
-    }
+    scored.push({
+      vertexId: vid,
+      score: scoreSettlementVertex(game, vid, selfIndex, vals, ctx) * 1.65,
+    });
   }
-  if (best == null) return null;
-  return { vertexId: best, score: bestScore };
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, Math.max(1, topK));
 }
 
-/** Pick the best road that's actually worth building (gated by roadIsWorthBuilding). */
-function pickBestRoad(
+/** Pick the top-K roads that are actually worth building (gated by roadIsWorthBuilding). */
+function pickTopRoads(
   game: GameState,
   selfIndex: number,
   ctx: BotContext,
-): { edgeId: number; score: number } | null {
+  topK: number,
+): Array<{ edgeId: number; score: number }> {
   const legal = legalRoadEdges(
     game.graph,
     selfIndex,
@@ -104,20 +101,19 @@ function pickBestRoad(
     game.cities,
     null,
   );
-  if (legal.length === 0) return null;
+  if (legal.length === 0) return [];
   const vals = resourceValues(game, selfIndex, ctx);
-  let best: number | null = null;
-  let bestScore = -Infinity;
+  const scored: Array<{ edgeId: number; score: number }> = [];
   for (const e of legal) {
     if (!roadIsWorthBuilding(game, e, selfIndex, ctx)) continue;
-    const s = scoreRoadTowardExpansion(game, e, selfIndex, vals, ctx);
-    if (s > bestScore) {
-      bestScore = s;
-      best = e;
-    }
+    scored.push({
+      edgeId: e,
+      score: scoreRoadTowardExpansion(game, e, selfIndex, vals, ctx),
+    });
   }
-  if (best == null) return null;
-  return { edgeId: best, score: bestScore };
+  if (scored.length === 0) return [];
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, Math.max(1, topK));
 }
 
 /**
@@ -137,12 +133,17 @@ function estimatedVpCardChance(game: GameState): number {
 /**
  * Generate all immediately-affordable build options from current hand
  * and rank them by VP gain plus long-term value.
+ *
+ * `topK` controls how many alternative settlements/cities/roads to include
+ * per kind. The default `topK = 1` matches the original heuristic behavior.
+ * MCTS calls this with `topK = 2` to widen the candidate set.
  */
 export function generateBuildOptions(
   game: GameState,
   selfIndex: number,
   hand: Hand,
   ctx: BotContext,
+  topK = 1,
 ): BuildOption[] {
   const out: BuildOption[] = [];
 
@@ -151,8 +152,7 @@ export function generateBuildOptions(
     game.citiesBuilt[selfIndex]! < 4 &&
     canPay(hand, COST_CITY as Hand)
   ) {
-    const c = pickBestCity(game, selfIndex, ctx);
-    if (c) {
+    for (const c of pickTopCities(game, selfIndex, ctx, topK)) {
       out.push({
         cmd: { type: "BUILD_CITY", vertexId: c.vertexId },
         vp: 1,
@@ -168,8 +168,7 @@ export function generateBuildOptions(
     game.settlementsBuilt[selfIndex]! < 5 &&
     canPay(hand, COST_SETTLEMENT as Hand)
   ) {
-    const s = pickBestSettlement(game, selfIndex, ctx);
-    if (s) {
+    for (const s of pickTopSettlements(game, selfIndex, ctx, topK)) {
       out.push({
         cmd: { type: "BUILD_SETTLEMENT", vertexId: s.vertexId },
         vp: 1,
@@ -185,14 +184,13 @@ export function generateBuildOptions(
     game.roadsBuilt[selfIndex]! < 15 &&
     canPay(hand, COST_ROAD as Hand)
   ) {
-    const r = pickBestRoad(game, selfIndex, ctx);
-    if (r) {
-      const myRoads = game.roadsBuilt[selfIndex] ?? 0;
-      const lr = game.longestRoadPlayer;
-      let lrBonus = 0;
-      if (lr !== selfIndex && myRoads >= 4) lrBonus = 0.6;
-      if (lr === selfIndex) lrBonus = 0.2;
-      const lrVp = lr !== selfIndex && myRoads + 1 >= 5 ? 1.5 : 0;
+    const myRoads = game.roadsBuilt[selfIndex] ?? 0;
+    const lr = game.longestRoadPlayer;
+    let lrBonus = 0;
+    if (lr !== selfIndex && myRoads >= 4) lrBonus = 0.6;
+    if (lr === selfIndex) lrBonus = 0.2;
+    const lrVp = lr !== selfIndex && myRoads + 1 >= 5 ? 1.5 : 0;
+    for (const r of pickTopRoads(game, selfIndex, ctx, topK)) {
       out.push({
         cmd: { type: "BUILD_ROAD", edgeId: r.edgeId },
         vp: lrVp,

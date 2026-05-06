@@ -100,6 +100,7 @@ describe("bot difficulty plumbing", () => {
       forceResolveOwnTrade: false,
       alreadyOfferedThisTurn: false,
       difficulty: "hard",
+      suppressRollouts: true,
     });
     expect(cmd?.type).toBe("BUILD_CITY");
   });
