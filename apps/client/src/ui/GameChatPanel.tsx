@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { memo, useEffect, useId, useRef, useState } from "react";
 import type { PlayerColorIndex } from "@catan/shared";
 import type { ChatEntry } from "../chat/types";
 import { colorSlotForPlayer, PLAYER_ACCENT } from "../playerColorTheme";
@@ -12,7 +12,7 @@ type Props = {
   onSend: (text: string) => void;
 };
 
-export function GameChatPanel({ messages, viewerIndex, playerColorIndices, onSend }: Props) {
+export const GameChatPanel = memo(function GameChatPanel({ messages, viewerIndex, playerColorIndices, onSend }: Props) {
   const formId = useId();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState("");
@@ -86,4 +86,4 @@ export function GameChatPanel({ messages, viewerIndex, playerColorIndices, onSen
       </form>
     </div>
   );
-}
+});

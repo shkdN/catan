@@ -1,7 +1,10 @@
+import type { Resource } from "@catan/shared";
 import { RESOURCES } from "@catan/shared";
 import type { BoardGraph } from "@catan/engine";
 import type { GameState } from "@catan/engine";
 import { emptyGameVisualDeltas, type GameVisualDeltas } from "./types";
+
+const EMPTY_BANK_DELTA = Object.freeze({}) as Partial<Record<Resource, number>>;
 
 function buildVertexToEdgeLists(g: BoardGraph): number[][] {
   const a: number[][] = Array.from({ length: g.vertexCount }, () => []);
@@ -67,6 +70,7 @@ export function computeGameVisualDeltas(
   viewerIndex: number,
 ): GameVisualDeltas {
   const o = emptyGameVisualDeltas();
+  o.bankDelta = EMPTY_BANK_DELTA;
   if (next.version <= prev.version) return o;
 
   for (const e of next.roads.keys()) {
@@ -98,10 +102,15 @@ export function computeGameVisualDeltas(
     }
   }
 
+  let bankDeltaMut: Partial<Record<Resource, number>> | null = null;
   for (const r of RESOURCES) {
     const d = (next.bank[r] ?? 0) - (prev.bank[r] ?? 0);
-    if (d !== 0) o.bankDelta[r] = d;
+    if (d !== 0) {
+      if (bankDeltaMut === null) bankDeltaMut = {};
+      bankDeltaMut[r] = d;
+    }
   }
+  if (bankDeltaMut !== null) o.bankDelta = bankDeltaMut;
   o.devDeckDelta = next.devDeck.length - prev.devDeck.length;
   o.activePlayerChanged = prev.activePlayer !== next.activePlayer;
   o.phaseChanged = prev.phase !== next.phase;
@@ -115,7 +124,7 @@ export function computeGameVisualDeltas(
     o.spawningSettlementVertices.size > 0 ||
     o.newCityAtVertices.size > 0
   ) {
-    o.bankDelta = {};
+    o.bankDelta = EMPTY_BANK_DELTA;
   }
 
   return o;

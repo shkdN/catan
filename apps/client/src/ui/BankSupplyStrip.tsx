@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { Resource } from "@catan/shared";
 import { RESOURCES } from "@catan/shared";
 import { ResourceGlyph } from "./ResourceGlyph";
@@ -10,7 +11,7 @@ type Props = {
   devDeckDelta?: number;
 };
 
-export function BankSupplyStrip({ bank, devDeckRemaining, bankDelta, devDeckDelta = 0 }: Props) {
+export const BankSupplyStrip = memo(function BankSupplyStrip({ bank, devDeckRemaining, bankDelta, devDeckDelta = 0 }: Props) {
   return (
     <section className="bank-strip" aria-label="Bank supply">
       <header className="bank-strip-header">Bank</header>
@@ -44,4 +45,4 @@ export function BankSupplyStrip({ bank, devDeckRemaining, bankDelta, devDeckDelt
       </div>
     </section>
   );
-}
+});

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import type { LogEntry } from "../gameLogEvents";
 import { ResourcePile } from "./ResourcePile";
 
@@ -6,7 +6,7 @@ type Props = {
   entries: LogEntry[];
 };
 
-function LogLine({ entry }: { entry: LogEntry }) {
+const LogLine = memo(function LogLine({ entry }: { entry: LogEntry }) {
   const tone = entry.tone ?? "info";
   return (
     <div className={`game-event-log-line game-event-log-line--${tone}`}>
@@ -26,9 +26,9 @@ function LogLine({ entry }: { entry: LogEntry }) {
       </span>
     </div>
   );
-}
+});
 
-export function GameEventLog({ entries }: Props) {
+export const GameEventLog = memo(function GameEventLog({ entries }: Props) {
   const scrollerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -44,4 +44,4 @@ export function GameEventLog({ entries }: Props) {
       ))}
     </div>
   );
-}
+});

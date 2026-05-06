@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { motion, LayoutGroup } from "framer-motion";
 import type { GameState } from "@catan/engine";
 import { longestRoadLength, totalCards, totalVp, visibleVp } from "@catan/engine";
@@ -20,7 +21,7 @@ type Props = {
   orientation?: "row" | "column";
 };
 
-export function PlayerRoster({
+export const PlayerRoster = memo(function PlayerRoster({
   game,
   viewerIndex,
   playerNames,
@@ -165,4 +166,4 @@ export function PlayerRoster({
     </div>
     </LayoutGroup>
   );
-}
+});

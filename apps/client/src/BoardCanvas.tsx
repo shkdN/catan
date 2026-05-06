@@ -11,9 +11,13 @@ type Props = {
   onKnightBeforeRoll: () => void;
 };
 
-const ZOOM_MIN = 0.42;
+const ZOOM_MIN = 0.85;
 const ZOOM_MAX = 2.4;
 const ZOOM_STEP = 0.09;
+/** Drag is allowed up to this fraction of the panel even at zoom 1, so the
+ * board can be nudged off-center for a better view. Beyond zoom 1, the bound
+ * grows with the scaled content extent. */
+const BASE_PAN_FRACTION = 0.25;
 /** Pixels moved before treating pointer gesture as pan (not a map click). */
 const PAN_SLOP = 8;
 /** Ignore accidental map clicks immediately after a pan. */
@@ -22,6 +26,28 @@ const SUPPRESS_CLICK_MS = 380;
 function applyTransform(el: HTMLElement | null, x: number, y: number, zoom: number) {
   if (!el) return;
   el.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${zoom})`;
+}
+
+/**
+ * Pan is bounded to keep the board content close to the visible panel. At any
+ * zoom, drag is allowed within `max(BASE_PAN_FRACTION * panel, (zoom-1) * panel/2)`
+ * — so dragging always works (the lower bound), and at higher zoom the bound
+ * grows so you can reach the edges of the scaled content.
+ */
+function clampPan(x: number, y: number, zoom: number, el: HTMLElement | null) {
+  if (!el) return { x, y };
+  const w = el.clientWidth;
+  const h = el.clientHeight;
+  const baseX = w * BASE_PAN_FRACTION;
+  const baseY = h * BASE_PAN_FRACTION;
+  const zoomX = ((zoom - 1) * w) / 2;
+  const zoomY = ((zoom - 1) * h) / 2;
+  const maxX = Math.max(baseX, Math.abs(zoomX));
+  const maxY = Math.max(baseY, Math.abs(zoomY));
+  return {
+    x: Math.min(maxX, Math.max(-maxX, x)),
+    y: Math.min(maxY, Math.max(-maxY, y)),
+  };
 }
 
 export function BoardCanvas({
@@ -49,10 +75,13 @@ export function BoardCanvas({
     captureActive: boolean;
   } | null>(null);
 
-  // Re-apply transform whenever zoom (React state) changes.
+  // Re-apply transform whenever zoom (React state) changes. Clamping pan to the
+  // new zoom keeps the scaled content covering the panel.
   useEffect(() => {
     zoomRef.current = zoom;
-    applyTransform(panLayerRef.current, panRef.current.x, panRef.current.y, zoom);
+    const clamped = clampPan(panRef.current.x, panRef.current.y, zoom, panLayerRef.current);
+    panRef.current = clamped;
+    applyTransform(panLayerRef.current, clamped.x, clamped.y, zoom);
   }, [zoom]);
 
   useEffect(() => {
@@ -104,10 +133,9 @@ export function BoardCanvas({
         /* ignore */
       }
     }
-    const nx = s.origPanX + dx;
-    const ny = s.origPanY + dy;
-    panRef.current = { x: nx, y: ny };
-    applyTransform(panLayerRef.current, nx, ny, zoomRef.current);
+    const clamped = clampPan(s.origPanX + dx, s.origPanY + dy, zoomRef.current, panLayerRef.current);
+    panRef.current = clamped;
+    applyTransform(panLayerRef.current, clamped.x, clamped.y, zoomRef.current);
   }, []);
 
   const endPanSession = useCallback((e: React.PointerEvent) => {

@@ -25,6 +25,8 @@ import {
 } from "@catan/engine";
 import Board from "./Board";
 import { BoardCanvas } from "./BoardCanvas";
+import { BoardCanvasView } from "./board/canvas/BoardCanvasView";
+import { useBoardImpl } from "./board/canvas/useBoardImpl";
 import { deriveGameLogEvents, logEntryToPlainText, type LogEntry } from "./gameLogEvents";
 import { emptyResourceBag } from "./tradeDraft";
 import { AppShell } from "./ui/AppShell";
@@ -116,6 +118,7 @@ export default function PlayApp() {
   const [aiBotAvailable, setAiBotAvailable] = useState(false);
   const [name, setName] = useState(() => readStoredPlayerName() ?? generateRandomName());
   const [mapTheme, setMapTheme] = useState<MapTheme>(() => readStoredMapTheme());
+  const boardImpl = useBoardImpl();
   const [joinCode, setJoinCode] = useState("");
   const [game, setGame] = useState<GameState | null>(null);
   const [version, setVersion] = useState(0);
@@ -1446,18 +1449,33 @@ export default function PlayApp() {
                   onRollDice={handleRollDice}
                   onKnightBeforeRoll={handleKnightBeforeRoll}
                 >
-                  <Board
-                    state={game}
-                    mapTheme={mapTheme}
-                    playerColorIndices={playerColorIndices}
-                    highlightVertices={hv}
-                    highlightEdges={he}
-                    highlightHexes={hh}
-                    visualDeltas={gameVisualDeltas}
-                    onPickVertex={handlePickVertex}
-                    onPickEdge={handlePickEdge}
-                    onPickHex={handlePickHex}
-                  />
+                  {boardImpl === "canvas" ? (
+                    <BoardCanvasView
+                      state={game}
+                      mapTheme={mapTheme}
+                      playerColorIndices={playerColorIndices}
+                      highlightVertices={hv}
+                      highlightEdges={he}
+                      highlightHexes={hh}
+                      visualDeltas={gameVisualDeltas}
+                      onPickVertex={handlePickVertex}
+                      onPickEdge={handlePickEdge}
+                      onPickHex={handlePickHex}
+                    />
+                  ) : (
+                    <Board
+                      state={game}
+                      mapTheme={mapTheme}
+                      playerColorIndices={playerColorIndices}
+                      highlightVertices={hv}
+                      highlightEdges={he}
+                      highlightHexes={hh}
+                      visualDeltas={gameVisualDeltas}
+                      onPickVertex={handlePickVertex}
+                      onPickEdge={handlePickEdge}
+                      onPickHex={handlePickHex}
+                    />
+                  )}
                 </BoardCanvas>
                 <MapGameToast toasts={mapToasts} />
                 <AnimatePresence>
