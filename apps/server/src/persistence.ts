@@ -1,5 +1,5 @@
-import Database from "better-sqlite3";
-import path from "path";
+import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, writeSync } from "node:fs";
+import path from "node:path";
 import { gameStateFromJson, gameStateToJson } from "@catan/engine";
 import type { GameState, SerializedGameState } from "@catan/engine";
 import type { BotDifficulty, PlayerColorIndex } from "@catan/shared";
@@ -52,8 +52,83 @@ export type Persistence = {
 };
 
 /**
+ * On-disk file format. We keep `updatedAt` per row so `pruneOlderThan` works
+ * the same as the SQLite schema this module replaced. Rooms are stored as a
+ * map keyed by code so saves are O(1).
+ */
+type FileShape = {
+  rooms: Record<string, { updatedAt: number; data: PersistedRoom }>;
+};
+
+function emptyFile(): FileShape {
+  return { rooms: {} };
+}
+
+function parseFile(raw: string): FileShape | null {
+  try {
+    const obj = JSON.parse(raw) as unknown;
+    if (!obj || typeof obj !== "object") return null;
+    const rooms = (obj as { rooms?: unknown }).rooms;
+    if (!rooms || typeof rooms !== "object") return null;
+    /** Light validation; deeper validation is on a per-room basis at load. */
+    return { rooms: rooms as FileShape["rooms"] };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Atomic write: write to `<path>.tmp`, fsync, rename to `<path>`. The rename
+ * is atomic on every modern filesystem we'd plausibly hit, so a crash
+ * mid-write leaves either the old or the new file intact — never a partial.
+ */
+function atomicWrite(filePath: string, contents: string): void {
+  const dir = path.dirname(filePath);
+  mkdirSync(dir, { recursive: true });
+  const tmpPath = `${filePath}.tmp`;
+  const fd = openSync(tmpPath, "w");
+  try {
+    writeSync(fd, contents);
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  renameSync(tmpPath, filePath);
+}
+
+function loadFile(filePath: string): FileShape {
+  let raw: string;
+  try {
+    raw = readFileSync(filePath, "utf-8");
+  } catch (err: unknown) {
+    if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return emptyFile();
+    console.warn(`[persistence] failed to read ${filePath}:`, err);
+    return emptyFile();
+  }
+  const parsed = parseFile(raw);
+  if (!parsed) {
+    /**
+     * Most likely scenario: the file was a SQLite database (binary) before
+     * we switched away from better-sqlite3. Log once and start clean — any
+     * active games at the time of upgrade are lost, but the file itself is
+     * just a cache of resumable rooms.
+     */
+    console.warn(
+      `[persistence] ${filePath} is not parseable JSON — starting with an empty room cache.`,
+    );
+    return emptyFile();
+  }
+  return parsed;
+}
+
+/**
  * Disk-backed persistence so an in-progress match survives a server restart.
- * Set GLASSWICK_DB_PATH=:memory: (or GLASSWICK_NO_PERSIST=1) to skip disk I/O.
+ * Set GLASSWICK_NO_PERSIST=1 to skip disk I/O entirely.
+ *
+ * Storage backend: a single JSON file at GLASSWICK_DB_PATH (default
+ * ./glasswick.db). One file rather than per-room files keeps the read path
+ * trivial; the working set (a handful of rooms, ~1 KB each) is tiny enough
+ * that whole-file rewrites are cheap on every save.
  */
 export function createPersistence(): Persistence {
   if (process.env.GLASSWICK_NO_PERSIST === "1") {
@@ -67,29 +142,20 @@ export function createPersistence(): Persistence {
     };
   }
 
-  const dbPath =
+  const filePath =
     process.env.GLASSWICK_DB_PATH?.trim() ||
     path.resolve(process.cwd(), "glasswick.db");
 
-  const db = new Database(dbPath);
-  db.pragma("journal_mode = WAL");
-  db.pragma("synchronous = NORMAL");
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS rooms (
-      code TEXT PRIMARY KEY,
-      data TEXT NOT NULL,
-      updated_at INTEGER NOT NULL
-    );
-  `);
+  /** In-memory cache; the JSON file mirrors it on every mutation. */
+  const state: FileShape = loadFile(filePath);
 
-  const upsert = db.prepare(
-    `INSERT INTO rooms (code, data, updated_at) VALUES (?, ?, ?)
-     ON CONFLICT(code) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
-  );
-  const del = db.prepare(`DELETE FROM rooms WHERE code = ?`);
-  const selectAll = db.prepare(`SELECT data FROM rooms ORDER BY updated_at ASC`);
-  const selectStaleCodes = db.prepare(`SELECT code FROM rooms WHERE updated_at < ?`);
-  const deleteStale = db.prepare(`DELETE FROM rooms WHERE updated_at < ?`);
+  function flush(): void {
+    try {
+      atomicWrite(filePath, JSON.stringify(state));
+    } catch (err) {
+      console.warn(`[persistence] flush failed for ${filePath}:`, err);
+    }
+  }
 
   return {
     saveRoom(room) {
@@ -98,53 +164,48 @@ export function createPersistence(): Persistence {
           ...room,
           game: room.game ? gameStateToJson(room.game) : null,
         };
-        upsert.run(room.code, JSON.stringify(persisted), Date.now());
+        state.rooms[room.code] = { updatedAt: Date.now(), data: persisted };
+        flush();
       } catch (err) {
         console.warn(`[persistence] saveRoom failed for ${room.code}:`, err);
       }
     },
     deleteRoom(code) {
       try {
-        del.run(code);
+        if (!(code in state.rooms)) return;
+        delete state.rooms[code];
+        flush();
       } catch (err) {
         console.warn(`[persistence] deleteRoom failed for ${code}:`, err);
       }
     },
     loadAllRooms() {
-      try {
-        const rows = selectAll.all() as { data: string }[];
-        const out: PersistedRoom[] = [];
-        for (const row of rows) {
-          try {
-            out.push(JSON.parse(row.data) as PersistedRoom);
-          } catch (err) {
-            console.warn(`[persistence] skipping unparsable row:`, err);
-          }
+      const out: PersistedRoom[] = [];
+      const entries = Object.values(state.rooms);
+      entries.sort((a, b) => a.updatedAt - b.updatedAt);
+      for (const row of entries) {
+        try {
+          out.push(row.data);
+        } catch (err) {
+          console.warn(`[persistence] skipping unloadable row:`, err);
         }
-        return out;
-      } catch (err) {
-        console.warn(`[persistence] loadAllRooms failed:`, err);
-        return [];
       }
+      return out;
     },
     pruneOlderThan(cutoffMs) {
-      try {
-        const rows = selectStaleCodes.all(cutoffMs) as { code: string }[];
-        if (rows.length === 0) return [];
-        deleteStale.run(cutoffMs);
-        return rows.map((r) => r.code);
-      } catch (err) {
-        console.warn(`[persistence] pruneOlderThan failed:`, err);
-        return [];
+      const dropped: string[] = [];
+      for (const [code, row] of Object.entries(state.rooms)) {
+        if (row.updatedAt < cutoffMs) {
+          dropped.push(code);
+          delete state.rooms[code];
+        }
       }
+      if (dropped.length > 0) flush();
+      return dropped;
     },
     hydrateGame: gameStateFromJson,
     close() {
-      try {
-        db.close();
-      } catch {
-        // best-effort
-      }
+      /** No persistent file handle to release with this backend. */
     },
   };
 }
