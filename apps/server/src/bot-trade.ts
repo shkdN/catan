@@ -108,6 +108,25 @@ export function chooseBotTradeResponse(
     ) {
       return { type: "REJECT_TRADE" };
     }
+
+    /**
+     * Archetype-aware refusal: if the trade would hand the offerer a resource
+     * they specifically need for their inferred strategy (city / road / army),
+     * require a meaningfully better gain to accept. Mild gap → reject.
+     */
+    const opp = ctx.opponents[o.from];
+    if (opp && opp.goalResources.size > 0) {
+      let feedingGoal = false;
+      for (const r of RESOURCES) {
+        if ((o.want[r] ?? 0) > 0 && opp.goalResources.has(r)) {
+          feedingGoal = true;
+          break;
+        }
+      }
+      if (feedingGoal && gain - cost < cfg.acceptTradeEdge + 0.5) {
+        return { type: "REJECT_TRADE" };
+      }
+    }
   }
 
   if (gain >= cost + cfg.acceptTradeEdge) return { type: "ACCEPT_TRADE" };

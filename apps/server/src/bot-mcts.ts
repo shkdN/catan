@@ -72,8 +72,72 @@ export function mctsContextForSetup(cfg: BotConfig, signal?: AbortSignal): MctsC
   };
 }
 
-/** Heuristic prior weight blended into MCTS mean — stabilizes tiny per-candidate samples. */
-const PRIOR_WEIGHT = 0.25;
+/**
+ * PUCT exploration constant. Standard AlphaZero uses 1.0–2.5; we sit in the
+ * middle. With evaluator output normalized to ~[-1, +1] and prior as a softmax
+ * probability, this balances mean exploitation against prior-biased exploration.
+ */
+const C_PUCT = 1.5;
+
+/** Softmax temperature for converting heuristic scores into a prior distribution. */
+const PRIOR_TEMP = 4.0;
+
+/** Convert raw heuristic scores to a probability distribution via softmax. */
+function priorSoftmax(scores: number[], temp: number): number[] {
+  if (scores.length === 0) return [];
+  let max = -Infinity;
+  for (const s of scores) if (s > max) max = s;
+  const t = Math.max(0.1, temp);
+  const exp = scores.map((s) => Math.exp((s - max) / t));
+  let sum = 0;
+  for (const e of exp) sum += e;
+  if (sum === 0) return scores.map(() => 1 / scores.length);
+  return exp.map((e) => e / sum);
+}
+
+/**
+ * One PUCT-search node — child of an implicit root that represents the live
+ * decision point. We pre-apply the candidate command before scoring, so each
+ * node's `state` is already one ply ahead.
+ */
+type PuctNode = {
+  cmd: GameCommand;
+  state: GameState;
+  prior: number;
+  visits: number;
+  totalScore: number;
+};
+
+function selectPuctChild(nodes: PuctNode[], parentVisits: number): PuctNode {
+  let best = nodes[0]!;
+  let bestScore = -Infinity;
+  const sqrtParent = Math.sqrt(Math.max(1, parentVisits));
+  for (const n of nodes) {
+    const mean = n.visits === 0 ? 0 : n.totalScore / n.visits;
+    const u = (C_PUCT * n.prior * sqrtParent) / (1 + n.visits);
+    const score = mean + u;
+    if (score > bestScore) {
+      bestScore = score;
+      best = n;
+    }
+  }
+  return best;
+}
+
+function pickMostVisited(nodes: PuctNode[]): PuctNode {
+  let best = nodes[0]!;
+  for (const n of nodes) {
+    /** Prefer most visits; break ties by mean rollout score. */
+    if (n.visits > best.visits) {
+      best = n;
+    } else if (n.visits === best.visits && n.visits > 0) {
+      const meanN = n.totalScore / n.visits;
+      const meanB = best.totalScore / best.visits;
+      if (meanN > meanB) best = n;
+    }
+  }
+  return best;
+}
 
 function aborted(mctsCtx: MctsContext): boolean {
   if (mctsCtx.signal?.aborted) return true;
@@ -174,6 +238,55 @@ function enumerateMainCandidates(
   return out;
 }
 
+/**
+ * Build the PUCT tree of candidate children pre-applied from `game`. Returns
+ * null if no candidate is legal (in which case the caller falls back to the
+ * heuristic).
+ */
+function buildPuctNodes(
+  game: GameState,
+  selfIndex: number,
+  candidates: Candidate[],
+): PuctNode[] {
+  const nodes: PuctNode[] = [];
+  const rawScores: number[] = [];
+  for (const c of candidates) {
+    const r = applyCommand(game, selfIndex, c.cmd);
+    if (!r.ok) continue;
+    rawScores.push(c.heuristicScore);
+    nodes.push({
+      cmd: c.cmd,
+      state: r.value.state,
+      prior: 0,
+      visits: 0,
+      totalScore: 0,
+    });
+  }
+  const probs = priorSoftmax(rawScores, PRIOR_TEMP);
+  for (let i = 0; i < nodes.length; i++) nodes[i]!.prior = probs[i]!;
+  return nodes;
+}
+
+/**
+ * PUCT main loop: select the most-promising node by mean + prior-weighted
+ * exploration, simulate one rollout, backpropagate. Loop until budget exhausts.
+ */
+function runPuctSearch(
+  nodes: PuctNode[],
+  selfIndex: number,
+  mctsCtx: MctsContext,
+): void {
+  let totalVisits = 0;
+  while (totalVisits < mctsCtx.rolloutBudget) {
+    if (aborted(mctsCtx)) break;
+    const node = selectPuctChild(nodes, totalVisits);
+    const score = runRollout(node.state, selfIndex, mctsCtx.rolloutDepth, mctsCtx);
+    node.visits += 1;
+    node.totalScore += score;
+    totalVisits += 1;
+  }
+}
+
 export function mctsPickMainAction(
   game: GameState,
   selfIndex: number,
@@ -186,44 +299,29 @@ export function mctsPickMainAction(
   const candidates = enumerateMainCandidates(game, selfIndex, ctx);
   if (candidates.length === 0) return null;
 
-  const perCandidate = Math.max(1, Math.floor(mctsCtx.rolloutBudget / candidates.length));
+  const nodes = buildPuctNodes(game, selfIndex, candidates);
+  if (nodes.length === 0) return null;
 
-  let best: { cmd: GameCommand; value: number } | null = null;
-  let totalRollouts = 0;
+  runPuctSearch(nodes, selfIndex, mctsCtx);
 
-  for (const c of candidates) {
-    if (aborted(mctsCtx)) break;
-
-    const next = applyCommand(game, selfIndex, c.cmd);
-    if (!next.ok) continue;
-
-    let sum = 0;
-    let count = 0;
-    for (let i = 0; i < perCandidate; i++) {
-      if (aborted(mctsCtx)) break;
-      if (totalRollouts >= mctsCtx.rolloutBudget) break;
-      sum += runRollout(next.value.state, selfIndex, mctsCtx.rolloutDepth, mctsCtx);
-      count++;
-      totalRollouts++;
+  /** No rollouts completed (deadline hit immediately) → fall back to highest prior. */
+  const totalVisits = nodes.reduce((acc, n) => acc + n.visits, 0);
+  if (totalVisits === 0) {
+    let bestPriorIdx = 0;
+    for (let i = 1; i < nodes.length; i++) {
+      if (nodes[i]!.prior > nodes[bestPriorIdx]!.prior) bestPriorIdx = i;
     }
-
-    /** Empty samples → prior dominates; full samples → mean dominates. */
-    const mean = count > 0 ? sum / count : c.heuristicScore;
-    const value = (1 - PRIOR_WEIGHT) * mean + PRIOR_WEIGHT * c.heuristicScore;
-
-    if (!best || value > best.value) {
-      best = { cmd: c.cmd, value };
-    }
+    return nodes[bestPriorIdx]!.cmd;
   }
 
-  return best?.cmd ?? null;
+  return pickMostVisited(nodes).cmd;
 }
 
 /**
  * For setup, narrow the legal vertices to the top-K by heuristic score then
- * roll out from each. Each rollout drives the rest of setup (R2 placements
- * for opponents, then MAIN for everyone) using the heuristic, evaluates at
- * depth limit, and returns mean × prior-weighted score.
+ * run PUCT search across them. Each rollout drives the rest of setup (R2
+ * placements for opponents, then MAIN for everyone) via the heuristic, then
+ * the leaf evaluator scores the truncated state.
  */
 export function mctsPickSetupVertex(
   game: GameState,
@@ -238,7 +336,6 @@ export function mctsPickSetupVertex(
 
   const cfg = ctx.config;
   const topK = Math.max(1, cfg.setupCandidateK);
-  const perCandidate = Math.max(1, cfg.setupRollouts);
 
   const values = resourceValues(game, selfIndex, ctx);
   const scored = legal.map((v) => ({
@@ -249,20 +346,17 @@ export function mctsPickSetupVertex(
   const candidates = scored.slice(0, topK);
   if (candidates.length === 0) return null;
 
-  let best: { v: number; value: number } | null = null;
-
+  /** Pre-apply each candidate (settlement + paired heuristic road) to get a search node. */
+  type SetupNode = PuctNode & { vertexId: number };
+  const setupNodes: SetupNode[] = [];
+  const rawScores: number[] = [];
   for (const c of candidates) {
-    if (aborted(mctsCtx)) break;
-
-    /** Place the settlement. */
     const placed = applyCommand(game, selfIndex, {
       type: "PLACE_SETUP_SETTLEMENT",
       vertexId: c.v,
     });
     if (!placed.ok) continue;
 
-    /** If the engine moved us to SETUP_*_ROAD, pick the best heuristic road and apply it
-     *  so the rollout starts after the paired road placement. */
     let stateAfter = placed.value.state;
     if (stateAfter.phase === "SETUP_R1_ROAD" || stateAfter.phase === "SETUP_R2_ROAD") {
       const roadLegal = legalRoadEdges(
@@ -291,21 +385,32 @@ export function mctsPickSetupVertex(
       }
     }
 
-    let sum = 0;
-    let count = 0;
-    for (let i = 0; i < perCandidate; i++) {
-      if (aborted(mctsCtx)) break;
-      sum += runRollout(stateAfter, selfIndex, mctsCtx.rolloutDepth, mctsCtx);
-      count++;
-    }
-
-    const mean = count > 0 ? sum / count : c.score;
-    const value = (1 - PRIOR_WEIGHT) * mean + PRIOR_WEIGHT * c.score;
-
-    if (!best || value > best.value) {
-      best = { v: c.v, value };
-    }
+    rawScores.push(c.score);
+    setupNodes.push({
+      cmd: { type: "PLACE_SETUP_SETTLEMENT", vertexId: c.v },
+      state: stateAfter,
+      prior: 0,
+      visits: 0,
+      totalScore: 0,
+      vertexId: c.v,
+    });
   }
 
-  return best?.v ?? null;
+  if (setupNodes.length === 0) return null;
+  const probs = priorSoftmax(rawScores, PRIOR_TEMP);
+  for (let i = 0; i < setupNodes.length; i++) setupNodes[i]!.prior = probs[i]!;
+
+  runPuctSearch(setupNodes, selfIndex, mctsCtx);
+
+  const totalVisits = setupNodes.reduce((acc, n) => acc + n.visits, 0);
+  if (totalVisits === 0) {
+    /** Deadline hit before any rollout — fall back to highest prior. */
+    let bestPriorIdx = 0;
+    for (let i = 1; i < setupNodes.length; i++) {
+      if (setupNodes[i]!.prior > setupNodes[bestPriorIdx]!.prior) bestPriorIdx = i;
+    }
+    return setupNodes[bestPriorIdx]!.vertexId;
+  }
+
+  return (pickMostVisited(setupNodes) as SetupNode).vertexId;
 }

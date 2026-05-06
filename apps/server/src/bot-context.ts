@@ -17,6 +17,16 @@ export type PortInfo = {
 /** Strategy archetype derived from the player's existing production mix. */
 export type StrategyArchetype = "city" | "road" | "balanced" | "unknown";
 
+/** Per-opponent inference: their strategy and the resources we should not feed them. */
+export type OpponentInsight = {
+  archetype: StrategyArchetype;
+  /**
+   * Resources we should be reluctant to give in trades — feeding their goal.
+   * Empty for "unknown" archetypes.
+   */
+  goalResources: Set<Resource>;
+};
+
 export type BotContext = {
   config: BotConfig;
   /** Visible VP per player (settlements + cities + 2 LR + 2 LA). */
@@ -43,6 +53,8 @@ export type BotContext = {
   bankScarcity: Record<Resource, number>;
   /** Self's strategy archetype based on current production mix. */
   archetype: StrategyArchetype;
+  /** Per-player opponent inference (length = playerCount; self entry is informational). */
+  opponents: OpponentInsight[];
   /** True when the active phase is one of SETUP_*. */
   inSetup: boolean;
   /** True when we are placing the second setup settlement. */
@@ -127,6 +139,43 @@ function computeArchetype(pips: Record<Resource, number>): StrategyArchetype {
   return "balanced";
 }
 
+/**
+ * Infer per-opponent strategy + the resources we should not feed them.
+ *
+ * Uses the production mix as the primary signal; lifts to "city" or "road"
+ * earlier than self-archetype because we want to deny trades aggressively
+ * (false positives are cheap — we just refuse a marginal trade).
+ */
+function buildOpponentInsight(
+  g: GameState,
+  pips: Record<Resource, number>,
+  pi: number,
+): OpponentInsight {
+  const archetype = computeArchetype(pips);
+  const goalResources = new Set<Resource>();
+  if (archetype === "city") {
+    goalResources.add("ore");
+    goalResources.add("wheat");
+  } else if (archetype === "road") {
+    goalResources.add("wood");
+    goalResources.add("brick");
+  }
+  /** Late-game knight chase signal: many played knights → they want sheep/wheat/ore. */
+  const playedKnights = g.playedKnights[pi] ?? 0;
+  if (playedKnights >= 2) {
+    goalResources.add("sheep");
+    goalResources.add("wheat");
+    goalResources.add("ore");
+  }
+  /** If they hold longest road or are 1-2 away, more wood/brick is dangerous. */
+  const myRoads = g.roadsBuilt[pi] ?? 0;
+  if (g.longestRoadPlayer === pi || myRoads >= 4) {
+    goalResources.add("wood");
+    goalResources.add("brick");
+  }
+  return { archetype, goalResources };
+}
+
 function isSetupPhase(phase: GameState["phase"]): boolean {
   return (
     phase === "SETUP_R1_SETTLEMENT" ||
@@ -169,6 +218,10 @@ export function buildBotContext(
     bankScarcity[r] = Math.max(0, 1 - (g.bank[r] ?? 0) / 19);
   }
   const archetype = computeArchetype(pips[selfIndex]!);
+  const opponents: OpponentInsight[] = Array.from(
+    { length: g.playerCount },
+    (_, p) => buildOpponentInsight(g, pips[p]!, p),
+  );
   const inSetup = isSetupPhase(g.phase);
   const inSetupR2 = isSetupR2(g.phase);
   const earlyGame = g.turnNumber <= 8;
@@ -188,6 +241,7 @@ export function buildBotContext(
     vpRemaining,
     bankScarcity,
     archetype,
+    opponents,
     inSetup,
     inSetupR2,
     earlyGame,

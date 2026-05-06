@@ -87,6 +87,38 @@ describe("bot difficulty plumbing", () => {
     expect(hex).not.toBe(g.robberHex);
   });
 
+  it("hard bot refuses to feed an opponent's city archetype", () => {
+    const g = mainGame();
+    /** Place opponent (player 0) on multiple ore+wheat hexes so they're a clear city player. */
+    let placed = 0;
+    for (let h = 0; h < g.graph.hexCount && placed < 2; h++) {
+      const t = g.terrain[h];
+      if (t !== "ore" && t !== "wheat") continue;
+      const num = g.number[h];
+      if (num !== 5 && num !== 6 && num !== 8 && num !== 9) continue;
+      const verts = g.graph.hexVertices[h] ?? [];
+      const free = verts.find((v) => !g.settlements.has(v) && !g.cities.has(v));
+      if (free == null) continue;
+      g.settlements.set(free, 0);
+      g.settlementsBuilt[0] = (g.settlementsBuilt[0] ?? 0) + 1;
+      placed++;
+    }
+    if (placed === 0) return; /** Couldn't construct a city archetype on this seed — skip. */
+    /** We have a settlement on a wood/brick hex (player 1 baseline from mainGame()). */
+    g.resources[0] = { wood: 0, brick: 0, sheep: 0, wheat: 1, ore: 0 };
+    g.resources[1] = { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 1 };
+    g.tradeOffer = {
+      kind: "direct",
+      from: 0,
+      to: 1,
+      give: { wheat: 1 },
+      want: { ore: 1 },
+    };
+    const resp = chooseBotTradeResponse(g, 1, botConfigFor("hard"));
+    /** Trade is value-neutral but feeds their city kit → reject. */
+    expect(resp?.type).toBe("REJECT_TRADE");
+  });
+
   it("chooseBotCommand respects the difficulty in BotDrainContext", () => {
     const g = mainGame();
     /** A clearly affordable city we can take next turn. */

@@ -5,12 +5,20 @@ import { botConfigFor } from "./bot-config.js";
 import { buildBotContext } from "./bot-context.js";
 import { resourceValues, valueOfBundle } from "./bot-resource-value.js";
 
-/** Terminal scores dominate any leaf evaluation. */
-const TERMINAL_WIN = 1000;
-const TERMINAL_LOSS = -1000;
+/**
+ * Terminal scores. The evaluator returns values in roughly [-1, +1] so that
+ * PUCT's exploration term (~1) and rollout means stay on the same scale —
+ * standard `c_puct ≈ 1.5` works without per-state normalization.
+ */
+const TERMINAL_WIN = 1.0;
+const TERMINAL_LOSS = -1.0;
 
 /**
  * Score a state from `selfIndex`'s POV. Higher is better for self.
+ *
+ * Output range:
+ *   - ENDED: ±1.0 (winner dominates).
+ *   - Otherwise: typically [-0.6, +0.6], occasionally near ±1 for late-game positions.
  *
  * The evaluator is the leaf value function for depth-limited rollouts in
  * `bot-mcts.ts`. It blends visible-VP differential (the dominant signal) with
@@ -55,5 +63,11 @@ export function evaluateState(state: GameState, selfIndex: number): number {
   let roadResidual = myRoads * 0.05;
   if (state.longestRoadPlayer === selfIndex) roadResidual += 1.5;
 
-  return vpDelta * 4 + incomeResidual * 0.6 + handResidual * 0.4 + roadResidual * 0.2;
+  /**
+   * Compose and normalize. vpDelta * 4 is the dominant term; total swing on a
+   * pre-terminal state is roughly ±40. Divide by 50 → ±0.8 typical, with
+   * room for the occasional terminal-adjacent state to push past ±1.
+   */
+  const raw = vpDelta * 4 + incomeResidual * 0.6 + handResidual * 0.4 + roadResidual * 0.2;
+  return Math.max(-0.95, Math.min(0.95, raw / 50));
 }

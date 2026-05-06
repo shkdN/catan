@@ -35,10 +35,11 @@ describe("runRollout", () => {
     g.winner = 0;
     const cfg = botConfigFor("hard");
     const mctsCtx = mctsContextForMain(cfg);
+    /** Evaluator is normalized to roughly [-1, +1] so PUCT exploration math works. */
     const score = runRollout(g, 0, 14, mctsCtx);
-    expect(score).toBeGreaterThan(500);
+    expect(score).toBeGreaterThan(0.9);
     const lossScore = runRollout(g, 1, 14, mctsCtx);
-    expect(lossScore).toBeLessThan(-500);
+    expect(lossScore).toBeLessThan(-0.9);
   });
 
   it("does not mutate the input state's RNG", () => {
