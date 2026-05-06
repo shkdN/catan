@@ -57,4 +57,29 @@ describe("chooseBotCommand", () => {
     const r2 = applyCommand(g, ap, c2!);
     expect(r2.ok).toBe(true);
   });
+
+  it("does not build a road when we have only road resources and no LR potential", () => {
+    const g = createGameState(2, 42, true, 10);
+    g.phase = "MAIN";
+    g.dice = [3, 4];
+    g.activePlayer = 0;
+    for (let p = 0; p < g.playerCount; p++) {
+      g.resources[p] = { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 };
+    }
+    const v0 = g.graph.hexVertices[0]![0]!;
+    const v1 = g.graph.hexVertices[g.graph.hexCount - 1]![3]!;
+    g.settlements.set(v0, 0);
+    g.settlements.set(v1, 1);
+    g.settlementsBuilt[0] = 1;
+    g.settlementsBuilt[1] = 1;
+    /** Just one wood+brick — not enough to also pay for a settlement, no LR tempo. */
+    g.resources[0] = { wood: 1, brick: 1, sheep: 0, wheat: 0, ore: 0 };
+    const cmd = chooseBotCommand(g, 0, {
+      playerCount: 2,
+      isBot: [true, false],
+      forceResolveOwnTrade: false,
+      alreadyOfferedThisTurn: true,
+    });
+    expect(cmd?.type).not.toBe("BUILD_ROAD");
+  });
 });

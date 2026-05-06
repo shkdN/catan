@@ -13,6 +13,7 @@ import { RESOURCES } from "@catan/shared";
 import type { BotContext } from "./bot-context.js";
 import { resourceValues } from "./bot-resource-value.js";
 import {
+  roadIsWorthBuilding,
   scoreRoadTowardExpansion,
   scoreSettlementVertex,
 } from "./bot-scoring.js";
@@ -78,8 +79,8 @@ function pickBestCity(
   let bestScore = -Infinity;
   for (const [vid, pid] of game.settlements) {
     if (pid !== selfIndex) continue;
-    /** A city is worth roughly 2x the production of the settlement (production doubles). */
-    const s = scoreSettlementVertex(game, vid, selfIndex, vals, ctx) * 1.6;
+    /** A city doubles production at this vertex; weight pip-value heavily. */
+    const s = scoreSettlementVertex(game, vid, selfIndex, vals, ctx) * 1.65;
     if (s > bestScore) {
       bestScore = s;
       best = vid;
@@ -89,6 +90,7 @@ function pickBestCity(
   return { vertexId: best, score: bestScore };
 }
 
+/** Pick the best road that's actually worth building (gated by roadIsWorthBuilding). */
 function pickBestRoad(
   game: GameState,
   selfIndex: number,
@@ -104,16 +106,32 @@ function pickBestRoad(
   );
   if (legal.length === 0) return null;
   const vals = resourceValues(game, selfIndex, ctx);
-  let best = legal[0]!;
+  let best: number | null = null;
   let bestScore = -Infinity;
   for (const e of legal) {
+    if (!roadIsWorthBuilding(game, e, selfIndex, ctx)) continue;
     const s = scoreRoadTowardExpansion(game, e, selfIndex, vals, ctx);
     if (s > bestScore) {
       bestScore = s;
       best = e;
     }
   }
+  if (best == null) return null;
   return { edgeId: best, score: bestScore };
+}
+
+/**
+ * Estimate the VP-card share of the dev deck (based on what's been seen
+ * and the standard deck composition: 14 knights, 5 VP, 2 each of mono/yop/rb).
+ * The bank only tells us deck size, not composition, so we approximate.
+ */
+function estimatedVpCardChance(game: GameState): number {
+  const remaining = game.devDeck.length;
+  if (remaining <= 0) return 0;
+  /** Standard deck = 25 cards; 5 VP. As cards are drawn we don't know which kinds left. */
+  const baseRate = 5 / 25;
+  /** Slight adjustment: late game (small deck) may skew either way; use baseline. */
+  return baseRate;
 }
 
 /**
@@ -162,7 +180,7 @@ export function generateBuildOptions(
     }
   }
 
-  /** ROAD — only worth scoring if it heads somewhere useful. */
+  /** ROAD — only if it grabs longest road or unlocks a settlement we'll take. */
   if (
     game.roadsBuilt[selfIndex]! < 15 &&
     canPay(hand, COST_ROAD as Hand)
@@ -174,17 +192,18 @@ export function generateBuildOptions(
       let lrBonus = 0;
       if (lr !== selfIndex && myRoads >= 4) lrBonus = 0.6;
       if (lr === selfIndex) lrBonus = 0.2;
+      const lrVp = lr !== selfIndex && myRoads + 1 >= 5 ? 1.5 : 0;
       out.push({
         cmd: { type: "BUILD_ROAD", edgeId: r.edgeId },
-        vp: lr !== selfIndex && myRoads + 1 >= 5 ? 1.5 : 0,
+        vp: lrVp,
         longTerm: r.score * 0.5 + lrBonus,
-        score: r.score * 0.5 + lrBonus,
+        score: lrVp * 4 + r.score * 0.5 + lrBonus,
         remaining: pay(hand, COST_ROAD as Hand),
       });
     }
   }
 
-  /** DEV CARD — VP cards (1/5 chance), knights for army race, utility cards. */
+  /** DEV CARD — VP cards (estimated chance), knights for army race, utility cards. */
   if (game.devDeck.length > 0 && canPay(hand, COST_DEV as Hand)) {
     const knightChase =
       ctx.config.chaseLargestArmy &&
@@ -192,8 +211,10 @@ export function generateBuildOptions(
       (game.playedKnights[selfIndex] ?? 0) >= 1
         ? 0.5
         : 0;
-    /** Estimated VP = 1/5 chance * 1 + small expected longestVP from longest army. */
-    const expectedVp = 0.2 + knightChase * 0.3;
+    const vpChance = estimatedVpCardChance(game);
+    /** Endgame: a hidden VP card may close the game; weigh higher. */
+    const endgameBoost = ctx.endGame ? 0.2 : 0;
+    const expectedVp = vpChance + endgameBoost + knightChase * 0.2;
     out.push({
       cmd: { type: "BUY_DEV_CARD" },
       vp: expectedVp,
@@ -231,7 +252,7 @@ export function chooseBestBuild(
       ctx,
     );
     const followScore = followUps[0]?.score ?? 0;
-    const combined = first.score + followScore * 0.5;
+    const combined = first.score + followScore * 0.55;
     if (!best || combined > best.combined) {
       best = { opt: first, combined };
     }

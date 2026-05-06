@@ -90,11 +90,18 @@ function bestMaritime(
         score: number;
       }
     | null = null;
+
+  /** When the hand is bloated (>7 cards), be more aggressive about converting surplus. */
+  const handSize = ctx.hands[selfIndex] ?? 0;
+  const overhanded = handSize > 7;
+
   for (const give of RESOURCES) {
-    if (values[give] > 0.7) continue;
+    /** Don't trade away high-value resources unless we have a true surplus. */
+    const hasSurplus = (pr[give] ?? 0) >= 4;
+    if (!hasSurplus && values[give] > 0.85) continue;
     for (const take of RESOURCES) {
       if (give === take) continue;
-      if (values[take] <= values[give]) continue;
+      if (values[take] <= values[give] - 0.05) continue;
       for (const [giveAmount, takeAmount] of [
         [2, 1],
         [3, 1],
@@ -115,7 +122,10 @@ function bestMaritime(
           )
         ) {
           /** Score = surplus we shed × low value, vs needed take × high value. */
-          const score = values[take] * takeAmount - values[give] * giveAmount;
+          let score = values[take] * takeAmount - values[give] * giveAmount;
+          /** Bonus if we'd unstuck a buy. */
+          if (giveAmount === 2) score += 0.15;
+          if (overhanded) score += 0.25;
           if (!best || score > best.score) {
             best = {
               cmd: {
@@ -133,8 +143,9 @@ function bestMaritime(
       }
     }
   }
-  /** Hard bots are stricter about wasting cards on bank trades. */
-  const minScore = ctx.config.difficulty !== "easy" ? 0.35 : 0.0;
+  /** Threshold: easy bots accept break-even; hard bots need a real edge — unless overhanded. */
+  let minScore = ctx.config.difficulty !== "easy" ? 0.3 : -0.05;
+  if (overhanded) minScore = -0.1;
   return best && best.score > minScore ? best.cmd : null;
 }
 
@@ -186,7 +197,7 @@ export function chooseBotCommand(
   }
 
   if (phase === "PRE_ROLL") {
-    const pre = chooseBotPreRollDev(game, selfIndex);
+    const pre = chooseBotPreRollDev(game, selfIndex, botCtx);
     if (pre) return pre;
     return { type: "ROLL_DICE" };
   }
@@ -243,11 +254,8 @@ export function chooseBotCommand(
     /** Plan the strongest immediate buy (city > settlement > road > dev) with lookahead. */
     const buy = chooseBestBuild(game, selfIndex, botCtx);
     if (buy) {
-      /** Reject "road" if the score is too poor (don't waste resources on dead-end roads). */
-      if (buy.cmd.type === "BUILD_ROAD" && buy.score < 0.4) {
-        /** Skip the road; consider trades / dev / end turn instead. */
-      } else if (buy.cmd.type === "BUY_DEV_CARD") {
-        /** Skip dev when our hand is large and we'd rather build / trade. */
+      if (buy.cmd.type === "BUY_DEV_CARD") {
+        /** Don't burn dev when our hand is bloated — push us toward building / trading first. */
         const handSize = botCtx.hands[selfIndex] ?? 0;
         if (handSize <= 7 || botCtx.config.difficulty === "easy") {
           return buy.cmd;

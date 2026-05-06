@@ -14,6 +14,9 @@ export type PortInfo = {
   threeForOne: boolean;
 };
 
+/** Strategy archetype derived from the player's existing production mix. */
+export type StrategyArchetype = "city" | "road" | "balanced" | "unknown";
+
 export type BotContext = {
   config: BotConfig;
   /** Visible VP per player (settlements + cities + 2 LR + 2 LA). */
@@ -28,6 +31,8 @@ export type BotContext = {
   hands: number[];
   /** Estimated income per player per resource: pips/36 per turn. */
   income: Record<Resource, number>[];
+  /** Pip-weight totals per player per resource (income * 36 — easier to reason about). */
+  pips: Record<Resource, number>[];
   /** Total expected income per player (sum of resource pips/36). */
   totalIncome: number[];
   /** Port privileges per player. */
@@ -36,6 +41,16 @@ export type BotContext = {
   vpRemaining: number;
   /** Resource scarcity in bank: low = scarce. */
   bankScarcity: Record<Resource, number>;
+  /** Self's strategy archetype based on current production mix. */
+  archetype: StrategyArchetype;
+  /** True when the active phase is one of SETUP_*. */
+  inSetup: boolean;
+  /** True when we are placing the second setup settlement. */
+  inSetupR2: boolean;
+  /** True when fewer than ~8 main-phase turns have elapsed (early game). */
+  earlyGame: boolean;
+  /** True when we are within 2 VP of winning (late game). */
+  endGame: boolean;
 };
 
 function emptyResources(): Record<Resource, number> {
@@ -102,6 +117,29 @@ function computeLeader(g: GameState, vis: number[]): number | null {
   return max >= 3 ? leader : null;
 }
 
+function computeArchetype(pips: Record<Resource, number>): StrategyArchetype {
+  const total = pips.wood + pips.brick + pips.sheep + pips.wheat + pips.ore;
+  if (total < 1.5) return "unknown";
+  const cityShare = (pips.ore + pips.wheat) / total;
+  const roadShare = (pips.wood + pips.brick) / total;
+  if (cityShare >= 0.55 && pips.ore >= 1.5) return "city";
+  if (roadShare >= 0.55 && pips.wood >= 1.5) return "road";
+  return "balanced";
+}
+
+function isSetupPhase(phase: GameState["phase"]): boolean {
+  return (
+    phase === "SETUP_R1_SETTLEMENT" ||
+    phase === "SETUP_R1_ROAD" ||
+    phase === "SETUP_R2_SETTLEMENT" ||
+    phase === "SETUP_R2_ROAD"
+  );
+}
+
+function isSetupR2(phase: GameState["phase"]): boolean {
+  return phase === "SETUP_R2_SETTLEMENT" || phase === "SETUP_R2_ROAD";
+}
+
 export function buildBotContext(
   g: GameState,
   selfIndex: number,
@@ -115,6 +153,11 @@ export function buildBotContext(
     (_, p) => totalCards(g.resources[p]!),
   );
   const income = computeIncome(g);
+  const pips: Record<Resource, number>[] = income.map((r) => {
+    const out: Record<Resource, number> = emptyResources();
+    for (const k of RESOURCES) out[k] = r[k] * 36;
+    return out;
+  });
   const totalIncome = income.map((r) =>
     RESOURCES.reduce((a, k) => a + r[k], 0),
   );
@@ -125,6 +168,12 @@ export function buildBotContext(
   for (const r of RESOURCES) {
     bankScarcity[r] = Math.max(0, 1 - (g.bank[r] ?? 0) / 19);
   }
+  const archetype = computeArchetype(pips[selfIndex]!);
+  const inSetup = isSetupPhase(g.phase);
+  const inSetupR2 = isSetupR2(g.phase);
+  const earlyGame = g.turnNumber <= 8;
+  const vpRemaining = Math.max(0, g.victoryPointsToWin - myTotal);
+  const endGame = vpRemaining <= 2;
   return {
     config,
     visibleVp: vis,
@@ -133,9 +182,15 @@ export function buildBotContext(
     amLeader: leader === selfIndex,
     hands,
     income,
+    pips,
     totalIncome,
     ports,
-    vpRemaining: Math.max(0, g.victoryPointsToWin - myTotal),
+    vpRemaining,
     bankScarcity,
+    archetype,
+    inSetup,
+    inSetupR2,
+    earlyGame,
+    endGame,
   };
 }

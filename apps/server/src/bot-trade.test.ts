@@ -115,6 +115,17 @@ describe("chooseBotTradeOffer", () => {
     };
     expect(chooseBotTradeOffer(g, 0)).toBeNull();
   });
+
+  it("offers 2-for-1 when sitting on an excessive surplus", () => {
+    const g = mainGame();
+    /** 7 wood is way past surplus territory; we still need brick to advance. */
+    g.resources[0] = { wood: 7, brick: 0, sheep: 0, wheat: 1, ore: 0 };
+    const offer = chooseBotTradeOffer(g, 0);
+    expect(offer?.type === "OFFER_TRADE" || offer?.type === "OFFER_BROADCAST_TRADE").toBe(true);
+    if (offer && (offer.type === "OFFER_TRADE" || offer.type === "OFFER_BROADCAST_TRADE")) {
+      expect(offer.give.wood).toBeGreaterThanOrEqual(2);
+    }
+  });
 });
 
 describe("resolveOwnTrade", () => {

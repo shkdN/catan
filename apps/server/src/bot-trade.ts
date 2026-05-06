@@ -104,7 +104,7 @@ export function chooseBotTradeResponse(
       ctx.leader === o.from &&
       ctx.leader !== pi &&
       ctx.visibleVp[o.from]! >= ctx.visibleVp[pi]! + 1 &&
-      gain - cost < cfg.acceptTradeEdge + 0.5
+      gain - cost < cfg.acceptTradeEdge + 0.4
     ) {
       return { type: "REJECT_TRADE" };
     }
@@ -143,6 +143,34 @@ function pickBiggestSurplus(
   return best;
 }
 
+/**
+ * Pick a likely trade partner to direct-target instead of broadcasting.
+ * MUST have the requested resource on hand — the engine rejects direct offers
+ * to a partner who can't pay the want bundle.
+ */
+function pickDirectTarget(
+  game: GameState,
+  pi: number,
+  ctx: BotContext,
+  wantR: Resource,
+  wantAmount: number,
+): number | null {
+  let best: { p: number; score: number } | null = null;
+  for (let p = 0; p < game.playerCount; p++) {
+    if (p === pi) continue;
+    /** Engine requires the partner can actually pay the want bundle. */
+    if ((game.resources[p]?.[wantR] ?? 0) < wantAmount) continue;
+    /** Skip the leader — we don't want to fund them. */
+    if (ctx.leader === p && ctx.leader !== pi) continue;
+    const inc = ctx.income[p]?.[wantR] ?? 0;
+    const hand = ctx.hands[p] ?? 0;
+    if (hand === 0) continue;
+    const score = inc * 6 + Math.min(hand, 8) * 0.05 + 0.3;
+    if (!best || score > best.score) best = { p, score };
+  }
+  return best ? best.p : null;
+}
+
 export function chooseBotTradeOffer(
   game: GameState,
   pi: number,
@@ -159,8 +187,23 @@ export function chooseBotTradeOffer(
   const surplus = pickBiggestSurplus(have, values, need.r);
   if (!surplus) return null;
   if (need.v < surplus.v + cfg.offerTradeEdge) return null;
-  const give: Partial<Record<Resource, number>> = { [surplus.r]: 1 };
+
+  /**
+   * When the surplus is truly excessive (≥6 of one resource) and the value
+   * gap is large (≥1.4), float a 2-for-1 to make the offer more enticing —
+   * helps unstick bots sitting on huge wood/sheep piles late game.
+   */
+  const valueGap = need.v - surplus.v;
+  const offerTwoForOne = surplus.count >= 6 && valueGap >= 1.4;
+  const giveAmount = offerTwoForOne ? 2 : 1;
+  const give: Partial<Record<Resource, number>> = { [surplus.r]: giveAmount };
   const want: Partial<Record<Resource, number>> = { [need.r]: 1 };
+
+  /** When we have a clear non-leader partner who likely produces what we want, prefer a direct offer. */
+  const directTarget = pickDirectTarget(game, pi, ctx, need.r, 1);
+  if (directTarget != null) {
+    return { type: "OFFER_TRADE", to: directTarget, give, want };
+  }
   return { type: "OFFER_BROADCAST_TRADE", give, want };
 }
 

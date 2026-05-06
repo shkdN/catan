@@ -1,17 +1,18 @@
 import {
-  canPay,
   COST_CITY,
   COST_SETTLEMENT,
   legalRoadEdges,
   legalSettlementVertices,
+  totalCards,
 } from "@catan/engine";
 import type { GameState } from "@catan/engine";
-import type { DevCardKind, GameCommand, Resource } from "@catan/shared";
+import type { DevCardKind, GameCommand, Resource, Terrain } from "@catan/shared";
 import { RESOURCES } from "@catan/shared";
 import { botConfigFor } from "./bot-config.js";
 import { buildBotContext, type BotContext } from "./bot-context.js";
 import { resourceValues, valueOfBundle } from "./bot-resource-value.js";
 import { chooseRobberHex } from "./bot-robber.js";
+import { pipWeight } from "./bot-scoring.js";
 
 function findPlayableDevCard(
   game: GameState,
@@ -39,13 +40,59 @@ function robberOnOwnHex(game: GameState, pi: number): boolean {
 export function chooseBotPreRollDev(
   game: GameState,
   pi: number,
+  ctxOrUndefined?: BotContext,
 ): GameCommand | null {
   if (game.phase !== "PRE_ROLL") return null;
   if (game.devPlayedThisTurn) return null;
-  if (!robberOnOwnHex(game, pi)) return null;
   const idx = findPlayableDevCard(game, pi, "knight");
   if (idx == null) return null;
-  return { type: "PLAY_DEV_BEFORE_ROLL", handIndex: idx };
+
+  /** Defensive: robber sits on us — clear it before rolling. */
+  if (robberOnOwnHex(game, pi)) {
+    return { type: "PLAY_DEV_BEFORE_ROLL", handIndex: idx };
+  }
+  /** Aggressive: there's a juicy steal target we can move robber to. */
+  if (ctxOrUndefined && hasJuicyKnightTarget(game, pi, ctxOrUndefined)) {
+    return { type: "PLAY_DEV_BEFORE_ROLL", handIndex: idx };
+  }
+  return null;
+}
+
+function hasJuicyKnightTarget(
+  game: GameState,
+  pi: number,
+  ctx: BotContext,
+): boolean {
+  /** A "juicy" target = a hex with an opponent on it whose hand is rich AND
+   *  the hex is high-pip. Specifically: opponent ≥ 4 cards on a 6/8 or red number,
+   *  or the hex touches the leader on any productive number.
+   */
+  for (let h = 0; h < game.graph.hexCount; h++) {
+    if (h === game.robberHex) continue;
+    const t = game.terrain[h] as Terrain | undefined;
+    if (!t || t === "desert") continue;
+    const num = game.number[h] ?? null;
+    const pw = pipWeight(num);
+    if (pw < 3) continue;
+    let touchesSelf = false;
+    for (const v of game.graph.hexVertices[h] ?? []) {
+      if (game.settlements.get(v) === pi || game.cities.get(v) === pi) {
+        touchesSelf = true;
+        break;
+      }
+    }
+    if (touchesSelf) continue;
+    for (const v of game.graph.hexVertices[h] ?? []) {
+      const owner = game.settlements.get(v) ?? game.cities.get(v);
+      if (owner === undefined || owner === pi) continue;
+      const cards = totalCards(game.resources[owner]!);
+      const isLeader = ctx.leader === owner;
+      if (isLeader && cards >= 1 && pw >= 3) return true;
+      if (cards >= 4 && pw >= 4) return true;
+      if (cards >= 6) return true;
+    }
+  }
+  return false;
 }
 
 function bestMonopolyResource(
@@ -62,7 +109,7 @@ function bestMonopolyResource(
       gain += game.resources[p]?.[r] ?? 0;
     }
     if (gain === 0) continue;
-    const weighted = gain * (1 + myValues[r] * 0.5);
+    const weighted = gain * (1 + myValues[r] * 0.6);
     if (!best || weighted > best.weighted) best = { r, gain, weighted };
   }
   if (!best) return null;
@@ -134,7 +181,7 @@ function bestYopPicks(
     while (
       picks.length < 2 &&
       (bank[r] ?? 0) - taken[r] > 0 &&
-      values[r] >= 0.6
+      values[r] >= 0.55
     ) {
       picks.push(r);
       taken[r]++;
@@ -189,15 +236,21 @@ function shouldPlayKnight(
   pi: number,
   ctx: BotContext,
 ): boolean {
+  /** Defensive: clear robber sitting on our hex. */
   if (robberOnOwnHex(game, pi)) return true;
+  /** Offensive: there's a high-value steal target on the board. */
+  if (hasJuicyKnightTarget(game, pi, ctx)) return true;
   if (!ctx.config.chaseLargestArmy) return false;
+  /** Army chase: play if doing so puts us at or above the leader. */
   const knights = game.playedKnights[pi] ?? 0;
   const armyHolder = game.largestArmyPlayer;
   if (armyHolder === pi) return false;
   const armyLeaderCount =
     armyHolder != null ? game.playedKnights[armyHolder] ?? 0 : 2;
-  /** Play if doing so will tie or pass the leader (tie keeps current holder; we need +1 over them). */
-  if (knights + 1 >= armyLeaderCount + 1) return true;
+  /** Need to exceed the holder; tying isn't enough. */
+  if (knights + 1 > armyLeaderCount) return true;
+  /** Aggressive build-up before we're 1 below the leader (so we can pounce next turn). */
+  if (ctx.endGame && knights + 2 >= armyLeaderCount + 1) return true;
   return false;
 }
 
@@ -227,7 +280,7 @@ export function chooseBotMainPhaseDev(
       const values = resourceValues(game, pi, ctx);
       const value = valueOfBundle(bundle, values);
       /** Hard bots still play when picks are very high value even without an immediate buy. */
-      const valueOk = picks.immediateBuy || value >= 2.4;
+      const valueOk = picks.immediateBuy || value >= 1.9;
       if (valueOk) {
         return {
           type: "PLAY_YEAR_OF_PLENTY",
@@ -244,7 +297,7 @@ export function chooseBotMainPhaseDev(
     return { type: "PLAY_ROAD_BUILDING", handIndex: rbIdx };
   }
 
-  /** KNIGHT: defensive (off our hex) or offensive (army chase). */
+  /** KNIGHT: defensive (off our hex), aggressive (rich victim), or army chase. */
   const knightIdx = findPlayableDevCard(game, pi, "knight");
   if (knightIdx != null && shouldPlayKnight(game, pi, ctx)) {
     if (chooseRobberHex(game, pi, ctx) != null) {
