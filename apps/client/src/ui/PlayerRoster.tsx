@@ -53,6 +53,7 @@ export function PlayerRoster({
         return (
           <motion.div
             key={p}
+            data-player-index={p}
             className={`player-roster-card${isTurn ? " is-turn" : ""}${isSelf ? " is-self" : ""}`}
             style={{ borderLeftColor: accent }}
             layout

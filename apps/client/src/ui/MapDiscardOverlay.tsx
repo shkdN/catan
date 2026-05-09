@@ -6,7 +6,7 @@ import { RESOURCES } from "@catan/shared";
 import type { GameState } from "@catan/engine";
 import { Check, CircleArrowDown } from "lucide-react";
 import { useSharedDiscardCountdown } from "../hooks/useSharedDiscardCountdown";
-import { ResourceGlyph } from "./ResourceGlyph";
+import { ResourceStack } from "./ResourceStack";
 import { TurnTimerPill } from "./TurnTimerPill";
 
 type Props = {
@@ -22,43 +22,6 @@ type Props = {
 };
 
 type DiscardCard = { resource: Resource; count: number };
-
-function DiscardStackButton({
-  resource,
-  count,
-  onClick,
-  title,
-}: {
-  resource: Resource;
-  count: number;
-  onClick: () => void;
-  title: string;
-}) {
-  const visible = Math.max(1, Math.min(count, 6));
-  return (
-    <button
-      type="button"
-      className={`map-discard-stack map-discard-stack--${resource}`}
-      style={{ ["--stack" as any]: visible } as any}
-      data-count={count}
-      onClick={onClick}
-      title={title}
-    >
-      {Array.from({ length: visible }, (_, i) => (
-        <span
-          key={i}
-          className="map-discard-stack-card"
-          style={{ ["--i" as any]: i } as any}
-          aria-hidden
-        />
-      ))}
-      <span className="map-discard-stack-top" aria-hidden>
-        <ResourceGlyph resource={resource} size={20} strokeWidth={2} />
-        <span className="map-discard-badge">{count}</span>
-      </span>
-    </button>
-  );
-}
 
 export function MapDiscardOverlay({
   game,
@@ -182,13 +145,16 @@ export function MapDiscardOverlay({
             </span>
           ) : (
             selectedCards.map(({ resource, count }) => (
-              <DiscardStackButton
+              <button
                 key={resource}
-                resource={resource}
-                count={count}
+                type="button"
+                className="resource-stack-btn"
                 onClick={() => removeOne(resource)}
                 title={`Remove one ${resource} from discard`}
-              />
+                aria-label={`Remove one ${resource} from discard (${count} selected)`}
+              >
+                <ResourceStack resource={resource} count={count} size="bar" />
+              </button>
             ))
           )}
         </section>

@@ -1,5 +1,13 @@
 import type { Resource } from "@catan/shared";
 
+export type CardFlyEvent = {
+  id: string;
+  hexId: number;
+  player: number;
+  resource: Resource;
+  delayMs: number;
+};
+
 export type GameVisualDeltas = {
   spawningRoadEdgeIds: Set<number>;
   spawningSettlementVertices: Set<number>;
@@ -12,6 +20,7 @@ export type GameVisualDeltas = {
   phaseChanged: boolean;
   viewerGainedDevCard: boolean;
   roadBuildFromByEdge: Map<number, number>;
+  cardFlyEvents: CardFlyEvent[];
 };
 
 export function emptyGameVisualDeltas(): GameVisualDeltas {
@@ -27,5 +36,6 @@ export function emptyGameVisualDeltas(): GameVisualDeltas {
     phaseChanged: false,
     viewerGainedDevCard: false,
     roadBuildFromByEdge: new Map(),
+    cardFlyEvents: [],
   };
 }

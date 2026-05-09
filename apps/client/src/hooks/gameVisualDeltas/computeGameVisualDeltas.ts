@@ -1,7 +1,13 @@
 import { RESOURCES } from "@catan/shared";
+import type { Resource } from "@catan/shared";
 import type { BoardGraph } from "@catan/engine";
 import type { GameState } from "@catan/engine";
-import { emptyGameVisualDeltas, type GameVisualDeltas } from "./types";
+import { emptyGameVisualDeltas, type CardFlyEvent, type GameVisualDeltas } from "./types";
+
+const STAGGER_BASE = 80;
+const STAGGER_CAP = 540;
+const FAN_OFFSET = 24;
+const FAN_CAP = 120;
 
 function buildVertexToEdgeLists(g: BoardGraph): number[][] {
   const a: number[][] = Array.from({ length: g.vertexCount }, () => []);
@@ -61,6 +67,87 @@ function productionHexesForRoll(next: GameState, diceSum: number): Set<number> {
   return out;
 }
 
+function flyDelay(globalIdx: number, withinHexIdx: number): number {
+  return (
+    Math.min(globalIdx * STAGGER_BASE, STAGGER_CAP) +
+    Math.min(withinHexIdx * FAN_OFFSET, FAN_CAP)
+  );
+}
+
+function collectProductionFlyEvents(
+  next: GameState,
+  hexes: Set<number>,
+  out: CardFlyEvent[],
+): void {
+  let globalIdx = 0;
+  for (const h of hexes) {
+    const t = next.terrain[h];
+    if (t === "desert") continue;
+    const resource = t as Resource;
+    let withinHex = 0;
+    for (const v of next.graph.hexVertices[h] ?? []) {
+      const settler = next.settlements.get(v);
+      const cityOwner = next.cities.get(v);
+      if (settler !== undefined) {
+        out.push({
+          id: `v${next.version}:h${h}:p${settler}:${resource}:${withinHex}`,
+          hexId: h,
+          player: settler,
+          resource,
+          delayMs: flyDelay(globalIdx, withinHex),
+        });
+        globalIdx++;
+        withinHex++;
+      } else if (cityOwner !== undefined) {
+        out.push({
+          id: `v${next.version}:h${h}:p${cityOwner}:${resource}:${withinHex}`,
+          hexId: h,
+          player: cityOwner,
+          resource,
+          delayMs: flyDelay(globalIdx, withinHex),
+        });
+        globalIdx++;
+        withinHex++;
+        out.push({
+          id: `v${next.version}:h${h}:p${cityOwner}:${resource}:${withinHex}`,
+          hexId: h,
+          player: cityOwner,
+          resource,
+          delayMs: flyDelay(globalIdx, withinHex),
+        });
+        globalIdx++;
+        withinHex++;
+      }
+    }
+  }
+}
+
+function collectSetupR2FlyEvents(
+  prev: GameState,
+  next: GameState,
+  out: CardFlyEvent[],
+): void {
+  if (prev.phase !== "SETUP_R2_SETTLEMENT" || next.phase !== "SETUP_R2_ROAD") return;
+  const v = next.lastSettlementVertex;
+  if (v === null) return;
+  const player = next.settlements.get(v);
+  if (player === undefined) return;
+  let globalIdx = 0;
+  for (const h of next.graph.vertexHexes[v] ?? []) {
+    const t = next.terrain[h];
+    if (t === "desert") continue;
+    const resource = t as Resource;
+    out.push({
+      id: `v${next.version}:setup:h${h}:p${player}:${resource}`,
+      hexId: h,
+      player,
+      resource,
+      delayMs: flyDelay(globalIdx, 0),
+    });
+    globalIdx++;
+  }
+}
+
 export function computeGameVisualDeltas(
   prev: GameState,
   next: GameState,
@@ -95,8 +182,11 @@ export function computeGameVisualDeltas(
     const sum = next.dice[0]! + next.dice[1]!;
     if (sum !== 7) {
       for (const h of productionHexesForRoll(next, sum)) o.productionHexes.add(h);
+      collectProductionFlyEvents(next, o.productionHexes, o.cardFlyEvents);
     }
   }
+
+  collectSetupR2FlyEvents(prev, next, o.cardFlyEvents);
 
   for (const r of RESOURCES) {
     const d = (next.bank[r] ?? 0) - (prev.bank[r] ?? 0);

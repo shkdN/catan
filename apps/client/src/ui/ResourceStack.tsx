@@ -1,7 +1,7 @@
 import type { Resource } from '@catan/shared'
 import { ResourceGlyph } from './ResourceGlyph'
 
-export type ResourceStackSize = 'sm' | 'md' | 'bar'
+export type ResourceStackSize = 'xs' | 'sm' | 'md' | 'bar'
 
 type Props = {
   resource: Resource
@@ -12,9 +12,17 @@ type Props = {
 }
 
 const GLYPH_SIZE: Record<ResourceStackSize, number> = {
+  xs: 12,
   sm: 16,
   md: 20,
   bar: 22,
+}
+
+const SIZE_CLASS: Record<ResourceStackSize, string> = {
+  xs: 'resource-stack--xs',
+  sm: 'resource-stack--sm',
+  md: '',
+  bar: 'resource-stack--bar',
 }
 
 export function ResourceStack({
@@ -26,9 +34,7 @@ export function ResourceStack({
 }: Props) {
   const safeCount = Math.max(0, count)
   const visible = Math.max(1, Math.min(safeCount, 6))
-  const sizeClass =
-    size === 'bar' ? 'resource-stack--bar' : size === 'sm' ? 'resource-stack--sm' : ''
-  const classes = ['resource-stack', `resource-stack--${resource}`, sizeClass]
+  const classes = ['resource-stack', `resource-stack--${resource}`, SIZE_CLASS[size]]
     .filter(Boolean)
     .join(' ')
 

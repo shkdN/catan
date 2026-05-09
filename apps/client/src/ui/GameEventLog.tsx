@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { LogEntry } from "../gameLogEvents";
-import { ResourcePile } from "./ResourcePile";
+import { ResourceStack } from "./ResourceStack";
 
 type Props = {
   entries: LogEntry[];
@@ -15,12 +15,18 @@ function LogLine({ entry }: { entry: LogEntry }) {
           p.kind === "text" ? (
             <span key={`${entry.id}-t-${i}`}>{p.text}</span>
           ) : (
-            <ResourcePile
-              key={`${entry.id}-r-${i}`}
-              bundle={{ [p.resource]: p.count ?? 1 }}
-              compact
-              className="game-event-log-res"
-            />
+            <span key={`${entry.id}-r-${i}`} className="game-event-log-res">
+              <ResourceStack
+                resource={p.resource}
+                count={p.count ?? 1}
+                size="xs"
+                title={
+                  (p.count ?? 1) > 1
+                    ? `${p.count ?? 1}× ${p.resource}`
+                    : p.resource
+                }
+              />
+            </span>
           ),
         )}
       </span>

@@ -12,6 +12,7 @@ import type {
   Resource,
   WireServerMessage,
 } from "@catan/shared";
+import { RESOURCES } from "@catan/shared";
 import type { GameState, SerializedGameState } from "@catan/engine";
 import {
   canPay,
@@ -34,6 +35,7 @@ import { GameDockBottomBar } from "./ui/GameDockBottomBar";
 import { GameEventLog } from "./ui/GameEventLog";
 import { AppToast } from "./ui/AppToast";
 import { MapGameToast, type MapToast } from "./ui/MapGameToast";
+import { CardFlyOverlay } from "./ui/CardFlyOverlay";
 import { MapDiscardOverlay } from "./ui/MapDiscardOverlay";
 import { MapStealChoiceOverlay } from "./ui/MapStealChoiceOverlay";
 import { MapTradeOfferOverlay } from "./ui/MapTradeOfferOverlay";
@@ -160,6 +162,7 @@ export default function PlayApp() {
   const mapToastTimersRef = useRef<Map<string, number>>(new Map());
   const prevGameRef = useRef<GameState | null>(null);
   const gameRef = useRef<GameState | null>(null);
+  const boardSvgRef = useRef<SVGSVGElement>(null);
   gameRef.current = game;
   const prevBuildCountsRef = useRef<{
     v: number;
@@ -168,6 +171,7 @@ export default function PlayApp() {
     cities: number;
   } | null>(null);
   const [gameVisualDeltas, setGameVisualDeltas] = useState<GameVisualDeltas>(emptyGameVisualDeltas);
+  const [flownEventIds, setFlownEventIds] = useState<Set<string>>(() => new Set());
   const visualDeltasTimeoutRef = useRef<number | null>(null);
 
   const dismissMapToast = useCallback(() => {
@@ -1123,19 +1127,54 @@ export default function PlayApp() {
     const prev = prevGameRef.current;
     if (!prev || prev.version >= game.version) return;
     setGameVisualDeltas(computeGameVisualDeltas(prev, game, playerIndex));
+    setFlownEventIds(new Set());
     if (visualDeltasTimeoutRef.current != null) {
       window.clearTimeout(visualDeltasTimeoutRef.current);
     }
     visualDeltasTimeoutRef.current = window.setTimeout(() => {
       setGameVisualDeltas(emptyGameVisualDeltas());
+      setFlownEventIds(new Set());
       visualDeltasTimeoutRef.current = null;
-    }, 900);
+    }, 3300);
   }, [game, playerIndex]);
 
+  const displayedResources = useMemo(() => {
+    if (!game) return null;
+    const pending: Record<Resource, number>[] = Array.from(
+      { length: game.playerCount },
+      () => ({ wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 }),
+    );
+    for (const e of gameVisualDeltas.cardFlyEvents) {
+      if (flownEventIds.has(e.id)) continue;
+      pending[e.player]![e.resource] += 1;
+    }
+    return game.resources.map((bag, p) => {
+      const out = { ...bag };
+      for (const r of RESOURCES) {
+        out[r] = Math.max(0, (bag[r] ?? 0) - pending[p]![r]);
+      }
+      return out;
+    });
+  }, [game, gameVisualDeltas.cardFlyEvents, flownEventIds]);
+
+  const displayedGame = useMemo<GameState | null>(
+    () => (game && displayedResources ? { ...game, resources: displayedResources } : game),
+    [game, displayedResources],
+  );
+
+  const handleCardLanded = useCallback((eventId: string) => {
+    setFlownEventIds((prev) => {
+      if (prev.has(eventId)) return prev;
+      const next = new Set(prev);
+      next.add(eventId);
+      return next;
+    });
+  }, []);
+
   const dockProps = useMemo(() => {
-    if (!game || playerIndex === null) return null;
+    if (!displayedGame || playerIndex === null) return null;
     return {
-      game,
+      game: displayedGame,
       playerIndex,
       active: Boolean(active),
       send,
@@ -1163,7 +1202,7 @@ export default function PlayApp() {
       mainTimerPausedLeftMs,
     };
   }, [
-    game,
+    displayedGame,
     playerIndex,
     active,
     send,
@@ -1457,9 +1496,18 @@ export default function PlayApp() {
                     onPickVertex={handlePickVertex}
                     onPickEdge={handlePickEdge}
                     onPickHex={handlePickHex}
+                    svgRef={boardSvgRef}
                   />
                 </BoardCanvas>
                 <MapGameToast toasts={mapToasts} />
+                <CardFlyOverlay
+                  events={gameVisualDeltas.cardFlyEvents}
+                  graph={game.graph}
+                  svgRef={boardSvgRef}
+                  viewerIndex={playerIndex}
+                  flownEventIds={flownEventIds}
+                  onCardLanded={handleCardLanded}
+                />
                 <AnimatePresence>
                   {game.tradeOffer ? (
                     <MapTradeOfferOverlay
@@ -1523,7 +1571,7 @@ export default function PlayApp() {
                 <div className="sidebar-opponents">
                   <h3 className="sidebar-section-title">Players</h3>
                   <PlayerRoster
-                    game={game}
+                    game={displayedGame ?? game}
                     viewerIndex={playerIndex}
                     playerNames={namesForRoster}
                     playerColorIndices={playerColorIndices}
