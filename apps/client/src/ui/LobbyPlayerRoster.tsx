@@ -26,7 +26,11 @@ export function LobbyPlayerRoster({
   onAddBot,
   aiBotAvailable,
   expectedCount,
+  gameMode,
+  teamLayout,
+  onSetTeamLabel,
 }: LobbyPlayerRosterProps) {
+  const showTeams = gameMode === "2v2";
   const [colorPickerTarget, setColorPickerTarget] = useState<LobbyColorPickerTarget | null>(null);
   const [addBotSeat, setAddBotSeat] = useState<number | null>(null);
   const openSeatRef = useRef<HTMLLIElement | null>(null);
@@ -280,6 +284,8 @@ export function LobbyPlayerRoster({
           const botDifficulty: BotDifficulty | null = isBot
             ? (lobbyPlayerBotDifficulty[i] ?? "hard")
             : null;
+          const teamLabel = showTeams ? teamLayout?.[i] ?? null : null;
+          const canSetTeam = Boolean(showTeams && isHost && onSetTeamLabel);
           return (
             <li
               key={`${i}-${playerName}-${roomVersion}`}
@@ -326,6 +332,14 @@ export function LobbyPlayerRoster({
                     </span>
                   ) : null}
                   {isViewer ? <span className="lobby-crest-badge-you">You</span> : null}
+                  {teamLabel ? (
+                    <span
+                      className={`lobby-crest-team-badge lobby-crest-team-badge--${teamLabel.toLowerCase()}`}
+                      title={`Team ${teamLabel}`}
+                    >
+                      Team {teamLabel}
+                    </span>
+                  ) : null}
                   <span
                     className="lobby-crest-color-dot"
                     style={{ backgroundColor: PLAYER_ACCENT[myColor] }}
@@ -334,6 +348,16 @@ export function LobbyPlayerRoster({
                 </span>
               </div>
               <div className="lobby-crest-item-actions">
+                {canSetTeam && teamLabel ? (
+                  <button
+                    type="button"
+                    className="btn-ghost btn-compact lobby-team-toggle-btn"
+                    onClick={() => onSetTeamLabel?.(i, teamLabel === "A" ? "B" : "A")}
+                    title="Swap team"
+                  >
+                    {teamLabel === "A" ? "→ B" : "→ A"}
+                  </button>
+                ) : null}
                 {isViewer && onSetPlayerColor ? (
                   <button
                     type="button"

@@ -1,4 +1,4 @@
-import type { BotDifficulty, PlayerColorIndex } from "@catan/shared";
+import type { BotDifficulty, GameMode, PlayerColorIndex, TeamLabel } from "@catan/shared";
 
 export type LobbyColorPickerTarget =
   | { kind: "viewer" }
@@ -23,4 +23,8 @@ export type LobbyPlayerRosterProps = {
   onAddBot?: (difficulty: BotDifficulty) => void;
   aiBotAvailable?: boolean;
   expectedCount: number;
+  gameMode?: GameMode;
+  teamLayout?: TeamLabel[];
+  /** Host-only: change the team label for a seat in 2v2 mode. */
+  onSetTeamLabel?: (seatIndex: number, label: TeamLabel) => void;
 };

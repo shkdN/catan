@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState, type ChangeEvent } from "react";
+import { TEAM_LAYOUT_2V2, VP_TO_WIN_MIN_2V2 } from "@catan/shared";
 import { ToggleSwitch } from "./ToggleSwitch";
 import { Select } from "./Select";
 import { MenuHero } from "./menu/MenuHero";
@@ -11,8 +12,9 @@ import { LobbyRoomChat } from "./LobbyRoomChat";
 import { LobbyGameSettingsPreview } from "./LobbyGameSettingsPreview";
 import type { HostControlsProps, LobbyViewProps } from "./lobbyView.types";
 
-const VP_MIN = 3;
+const VP_MIN_FFA = 3;
 const VP_MAX = 50;
+const REQUIRED_2V2_LAYOUT_LABEL = TEAM_LAYOUT_2V2.join("-");
 
 const PHASE_TIMER_OPTS: { value: string; label: string }[] = [
   { value: "", label: "No limit" },
@@ -27,10 +29,6 @@ const PHASE_TIMER_OPTS: { value: string; label: string }[] = [
   { value: "300", label: "5 minutes" },
 ];
 
-function clampVictoryPoints(n: number): number {
-  return Math.max(VP_MIN, Math.min(VP_MAX, Math.round(n)));
-}
-
 function HostLobbyControls({
   idPrefix,
   roomPublic,
@@ -39,6 +37,9 @@ function HostLobbyControls({
   setStartCount,
   victoryPointsToWin,
   setVictoryPointsToWin,
+  gameMode,
+  setGameMode,
+  teamLayout,
   beginnerMap,
   setBeginnerMap,
   roomRollPhaseSecondsPerTurn,
@@ -49,6 +50,11 @@ function HostLobbyControls({
   onRoomDiscardPhaseSecondsPerTurn,
   onStartGame,
 }: HostControlsProps) {
+  const vpMin = gameMode === "2v2" ? VP_TO_WIN_MIN_2V2 : VP_MIN_FFA;
+  const clampVictoryPoints = useCallback(
+    (n: number) => Math.max(vpMin, Math.min(VP_MAX, Math.round(n))),
+    [vpMin],
+  );
   const [vpDraft, setVpDraft] = useState(() => String(victoryPointsToWin));
 
   useEffect(() => {
@@ -60,7 +66,7 @@ function HostLobbyControls({
     const c = Number.isFinite(parsed) ? clampVictoryPoints(parsed) : victoryPointsToWin;
     setVpDraft(String(c));
     setVictoryPointsToWin(c);
-  }, [vpDraft, victoryPointsToWin, setVictoryPointsToWin]);
+  }, [vpDraft, victoryPointsToWin, setVictoryPointsToWin, clampVictoryPoints]);
 
   const onVpInputChange = useCallback(
     (e: ChangeEvent<HTMLInputElement>) => {
@@ -71,7 +77,7 @@ function HostLobbyControls({
       const c = clampVictoryPoints(parsed);
       if (v === String(c)) setVictoryPointsToWin(c);
     },
-    [setVictoryPointsToWin],
+    [setVictoryPointsToWin, clampVictoryPoints],
   );
 
   const stepVp = useCallback(
@@ -80,8 +86,13 @@ function HostLobbyControls({
       setVpDraft(String(next));
       setVictoryPointsToWin(next);
     },
-    [victoryPointsToWin, setVictoryPointsToWin],
+    [victoryPointsToWin, setVictoryPointsToWin, clampVictoryPoints],
   );
+
+  const teamLayoutValid =
+    gameMode !== "2v2" ||
+    (teamLayout.length === TEAM_LAYOUT_2V2.length &&
+      teamLayout.every((l, i) => l === TEAM_LAYOUT_2V2[i]));
 
   return (
     <div className="lobby-host-settings">
@@ -89,10 +100,21 @@ function HostLobbyControls({
         <p className="lobby-host-section-title engraved-ink">Match Rules</p>
         <div className="lobby-host-grid">
           <label className="field">
+            <span>Game mode</span>
+            <Select
+              value={gameMode}
+              onChange={(e) => setGameMode(e.target.value === "2v2" ? "2v2" : "ffa")}
+            >
+              <option value="ffa">Free-for-all</option>
+              <option value="2v2">Teams (2v2)</option>
+            </Select>
+          </label>
+          <label className="field">
             <span>Players</span>
             <Select
               value={startCount}
               onChange={(e) => setStartCount(Number(e.target.value) as 2 | 3 | 4)}
+              disabled={gameMode === "2v2"}
             >
               <option value={2}>2 players</option>
               <option value={3}>3 players</option>
@@ -100,13 +122,13 @@ function HostLobbyControls({
             </Select>
           </label>
           <label className="field">
-            <span>Victory points</span>
+            <span>Victory points{gameMode === "2v2" ? " (team total)" : ""}</span>
             <div className="lobby-vp-stepper">
               <input
                 id={`${idPrefix}-vp-to-win`}
                 type="number"
                 inputMode="numeric"
-                min={VP_MIN}
+                min={vpMin}
                 max={VP_MAX}
                 step={1}
                 className="lobby-vp-stepper-input"
@@ -224,10 +246,26 @@ function HostLobbyControls({
           </div>
         </div>
       </div>
+      {gameMode === "2v2" ? (
+        <div
+          className={`lobby-team-banner lobby-team-banner--${teamLayoutValid ? "ok" : "warn"}`}
+          role="status"
+        >
+          {teamLayoutValid
+            ? `Teams ready: seats ${REQUIRED_2V2_LAYOUT_LABEL}.`
+            : `Seat order must be ${REQUIRED_2V2_LAYOUT_LABEL} — use the team toggles on each seat to match.`}
+        </div>
+      ) : null}
       <button
         type="button"
         className="btn-primary lobby-start-btn glow-bronze"
         onClick={onStartGame}
+        disabled={gameMode === "2v2" && !teamLayoutValid}
+        title={
+          gameMode === "2v2" && !teamLayoutValid
+            ? `Set seats to ${REQUIRED_2V2_LAYOUT_LABEL} before starting`
+            : undefined
+        }
       >
         Start the Match
       </button>
@@ -246,6 +284,10 @@ function InRoomLobbyCard({
   setStartCount,
   victoryPointsToWin,
   setVictoryPointsToWin,
+  gameMode,
+  setGameMode,
+  teamLayout,
+  setTeamLabelAt,
   beginnerMap,
   setBeginnerMap,
   onStartGame,
@@ -280,6 +322,10 @@ function InRoomLobbyCard({
   | "setStartCount"
   | "victoryPointsToWin"
   | "setVictoryPointsToWin"
+  | "gameMode"
+  | "setGameMode"
+  | "teamLayout"
+  | "setTeamLabelAt"
   | "beginnerMap"
   | "setBeginnerMap"
   | "roomRollPhaseSecondsPerTurn"
@@ -332,6 +378,9 @@ function InRoomLobbyCard({
               onAddBot={onAddBot}
               aiBotAvailable={aiBotAvailable}
               expectedCount={startCount}
+              gameMode={gameMode}
+              teamLayout={teamLayout}
+              onSetTeamLabel={setTeamLabelAt}
             />
             {isHost ? (
               <LobbyRoomChat
@@ -350,6 +399,7 @@ function InRoomLobbyCard({
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
                 roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
                 roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
+                gameMode={gameMode}
               />
             ) : null}
           </section>
@@ -376,6 +426,10 @@ function InRoomLobbyCard({
                 setStartCount={setStartCount}
                 victoryPointsToWin={victoryPointsToWin}
                 setVictoryPointsToWin={setVictoryPointsToWin}
+                gameMode={gameMode}
+                setGameMode={setGameMode}
+                teamLayout={teamLayout}
+                setTeamLabelAt={setTeamLabelAt}
                 beginnerMap={beginnerMap}
                 setBeginnerMap={setBeginnerMap}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
@@ -416,6 +470,10 @@ function LobbyHomePanel({
   setStartCount,
   victoryPointsToWin,
   setVictoryPointsToWin,
+  gameMode,
+  setGameMode,
+  teamLayout,
+  setTeamLabelAt,
   beginnerMap,
   setBeginnerMap,
   onStartGame,
@@ -455,6 +513,10 @@ function LobbyHomePanel({
         setStartCount={setStartCount}
         victoryPointsToWin={victoryPointsToWin}
         setVictoryPointsToWin={setVictoryPointsToWin}
+        gameMode={gameMode}
+        setGameMode={setGameMode}
+        teamLayout={teamLayout}
+        setTeamLabelAt={setTeamLabelAt}
         beginnerMap={beginnerMap}
         setBeginnerMap={setBeginnerMap}
         roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
@@ -535,6 +597,10 @@ export function LobbyView({ roomCardOnly = false, ...rest }: LobbyViewProps) {
         setStartCount={rest.setStartCount}
         victoryPointsToWin={rest.victoryPointsToWin}
         setVictoryPointsToWin={rest.setVictoryPointsToWin}
+        gameMode={rest.gameMode}
+        setGameMode={rest.setGameMode}
+        teamLayout={rest.teamLayout}
+        setTeamLabelAt={rest.setTeamLabelAt}
         beginnerMap={rest.beginnerMap}
         setBeginnerMap={rest.setBeginnerMap}
         roomRollPhaseSecondsPerTurn={rest.roomRollPhaseSecondsPerTurn}

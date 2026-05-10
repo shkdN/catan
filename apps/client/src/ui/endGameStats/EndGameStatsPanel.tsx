@@ -1,4 +1,5 @@
 import type { GameState } from "@catan/engine";
+import { teamMembers, teamOf, teamTotalVp } from "@catan/engine";
 import { buildEndGameStatsModel } from "./buildEndGameStatsModel";
 import { DiceRollDistributionChart } from "./DiceRollDistributionChart";
 import type { EndGameStatsModel, PlayerEndGameRow } from "./types";
@@ -57,11 +58,52 @@ export function EndGameStatsPanel({ game, playerNames }: Props) {
           />
         </div>
       ) : null}
+      {game.gameMode === "2v2" ? (
+        <div className="end-game-team-totals">
+          <div className="end-game-team-totals-row">
+            <span className="end-game-team-totals-label">Team A</span>
+            <span className="end-game-team-totals-value">
+              {teamTotalVp(game, "A")} VP
+              {game.winningTeam === "A" ? " · winner" : ""}
+            </span>
+            <span className="end-game-team-totals-members">
+              {teamMembers(game, "A")
+                .map((m) => playerNames[m] ?? `Player ${m}`)
+                .join(" + ")}
+            </span>
+          </div>
+          <div className="end-game-team-totals-row">
+            <span className="end-game-team-totals-label">Team B</span>
+            <span className="end-game-team-totals-value">
+              {teamTotalVp(game, "B")} VP
+              {game.winningTeam === "B" ? " · winner" : ""}
+            </span>
+            <span className="end-game-team-totals-members">
+              {teamMembers(game, "B")
+                .map((m) => playerNames[m] ?? `Player ${m}`)
+                .join(" + ")}
+            </span>
+          </div>
+        </div>
+      ) : null}
       <ul className="end-game-stats-players">
-        {model.players.map((row) => (
+        {model.players.map((row) => {
+          const t = game.gameMode === "2v2" ? teamOf(game, row.playerIndex) : null;
+          return (
           <li key={row.playerIndex} className="end-game-stats-player">
             <div className="end-game-stats-player-top">
-              <span className="end-game-stats-player-name">{row.displayName}</span>
+              <span className="end-game-stats-player-name">
+                {row.displayName}
+                {t ? (
+                  <span
+                    className={`player-roster-team-badge player-roster-team-badge--${t.toLowerCase()}`}
+                    style={{ marginLeft: 6 }}
+                    title={`Team ${t}`}
+                  >
+                    {t}
+                  </span>
+                ) : null}
+              </span>
               <span className="end-game-stats-player-vp">{row.totalVp} VP</span>
             </div>
             <div className="end-game-stats-player-detail">
@@ -78,7 +120,8 @@ export function EndGameStatsPanel({ game, playerNames }: Props) {
               {row.hasLargestArmy ? <span className="end-game-stats-badge">Largest army</span> : null}
             </div>
           </li>
-        ))}
+          );
+        })}
       </ul>
     </div>
   );

@@ -2,7 +2,7 @@ import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, wr
 import path from "node:path";
 import { gameStateFromJson, gameStateToJson } from "@catan/engine";
 import type { GameState, SerializedGameState } from "@catan/engine";
-import type { BotDifficulty, PlayerColorIndex } from "@catan/shared";
+import type { BotDifficulty, GameMode, PlayerColorIndex, TeamLabel } from "@catan/shared";
 
 export type PersistedPlayer = {
   secret: string;
@@ -21,6 +21,10 @@ export type PersistedRoom = {
   isPublic: boolean;
   expectedPlayerCount: 2 | 3 | 4;
   victoryPointsToWin: number;
+  /** Optional for backward compatibility with rooms saved before 2v2 was added. */
+  gameMode?: GameMode;
+  /** Optional for backward compatibility; defaults to standard 2v2 layout when missing. */
+  teamLayout?: TeamLabel[];
   rollPhaseSecondsPerTurn: number | null;
   mainPhaseSecondsPerTurn: number | null;
   discardPhaseSecondsPerTurn: number | null;

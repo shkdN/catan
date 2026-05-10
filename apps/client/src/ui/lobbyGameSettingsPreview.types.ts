@@ -1,3 +1,5 @@
+import type { GameMode } from "@catan/shared";
+
 export type LobbyGameSettingsPreviewProps = {
   startCount: 2 | 3 | 4;
   victoryPointsToWin: number;
@@ -6,4 +8,5 @@ export type LobbyGameSettingsPreviewProps = {
   roomRollPhaseSecondsPerTurn: number | null;
   roomMainPhaseSecondsPerTurn: number | null;
   roomDiscardPhaseSecondsPerTurn: number | null;
+  gameMode?: GameMode;
 };

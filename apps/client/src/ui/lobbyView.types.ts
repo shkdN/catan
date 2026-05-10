@@ -1,4 +1,10 @@
-import type { BotDifficulty, PlayerColorIndex, PublicRoomSummary } from "@catan/shared";
+import type {
+  BotDifficulty,
+  GameMode,
+  PlayerColorIndex,
+  PublicRoomSummary,
+  TeamLabel,
+} from "@catan/shared";
 import type { ChatEntry } from "../chat/types";
 
 export type HostControlsProps = {
@@ -9,6 +15,10 @@ export type HostControlsProps = {
   setStartCount: (v: 2 | 3 | 4) => void;
   victoryPointsToWin: number;
   setVictoryPointsToWin: (v: number) => void;
+  gameMode: GameMode;
+  setGameMode: (v: GameMode) => void;
+  teamLayout: TeamLabel[];
+  setTeamLabelAt: (seatIndex: number, label: TeamLabel) => void;
   beginnerMap: boolean;
   setBeginnerMap: (v: boolean) => void;
   roomRollPhaseSecondsPerTurn: number | null;
@@ -42,6 +52,10 @@ export type LobbyViewProps = {
   setStartCount: (v: 2 | 3 | 4) => void;
   victoryPointsToWin: number;
   setVictoryPointsToWin: (v: number) => void;
+  gameMode: GameMode;
+  setGameMode: (v: GameMode) => void;
+  teamLayout: TeamLabel[];
+  setTeamLabelAt: (seatIndex: number, label: TeamLabel) => void;
   beginnerMap: boolean;
   setBeginnerMap: (v: boolean) => void;
   roomRollPhaseSecondsPerTurn: number | null;

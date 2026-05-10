@@ -1,7 +1,15 @@
 import { motion, LayoutGroup } from "framer-motion";
 import type { GameState } from "@catan/engine";
-import { longestRoadLength, totalCards, totalVp, visibleVp } from "@catan/engine";
-import type { PlayerColorIndex } from "@catan/shared";
+import {
+  longestRoadLength,
+  teamMembers,
+  teamOf,
+  teamTotalVp,
+  totalCards,
+  totalVp,
+  visibleVp,
+} from "@catan/engine";
+import type { PlayerColorIndex, TeamLabel } from "@catan/shared";
 import { Hand, Trophy, User, Users } from "lucide-react";
 import { colorSlotForPlayer, PLAYER_ACCENT } from "../playerColorTheme";
 import { SPRITES } from "./spriteAssets";
@@ -32,9 +40,35 @@ export function PlayerRoster({
     (p) => !(excludeSelf && p === viewerIndex),
   );
 
+  const isTeamMode = game.gameMode === "2v2";
+  const viewerTeam = isTeamMode && viewerIndex >= 0 ? teamOf(game, viewerIndex) : null;
+  const teamTotalsForViewer = (t: TeamLabel | null): number | null => {
+    if (!isTeamMode || !t) return null;
+    if (t === viewerTeam || game.phase === "ENDED") {
+      return teamTotalVp(game, t);
+    }
+    let total = 0;
+    for (const m of teamMembers(game, t)) total += visibleVp(game, m);
+    return total;
+  };
+  const aTotal = teamTotalsForViewer("A");
+  const bTotal = teamTotalsForViewer("B");
+
   return (
     <LayoutGroup>
     <div className={`player-roster${orientation === "column" ? " player-roster--column" : ""}`}>
+      {isTeamMode && (aTotal !== null || bTotal !== null) ? (
+        <div className="player-roster-team-totals" aria-label="Team totals">
+          <span className="player-roster-team-total player-roster-team-total--a">
+            Team A: <strong>{aTotal ?? "?"}</strong> / {game.victoryPointsToWin}
+            {viewerTeam !== "A" && game.phase !== "ENDED" ? " (visible)" : ""}
+          </span>
+          <span className="player-roster-team-total player-roster-team-total--b">
+            Team B: <strong>{bTotal ?? "?"}</strong> / {game.victoryPointsToWin}
+            {viewerTeam !== "B" && game.phase !== "ENDED" ? " (visible)" : ""}
+          </span>
+        </div>
+      ) : null}
       {players.map((p) => {
         const name = playerNames[p] ?? `Player ${p}`;
         const isSelf = p === viewerIndex;
@@ -82,6 +116,20 @@ export function PlayerRoster({
                 <div className="player-roster-top">
                   <span className="player-roster-name">{name}</span>
                   <span className="player-roster-top-right">
+                    {isTeamMode ? (
+                      (() => {
+                        const t = teamOf(game, p);
+                        if (!t) return null;
+                        return (
+                          <span
+                            className={`player-roster-team-badge player-roster-team-badge--${t.toLowerCase()}`}
+                            title={`Team ${t}`}
+                          >
+                            {t}
+                          </span>
+                        );
+                      })()
+                    ) : null}
                     {isTurn && <span className="player-roster-turn-badge">Playing now</span>}
                     {(hasLongestRoad || hasLargestArmy) && (
                       <span className="player-roster-awards">

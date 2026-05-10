@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { playerHarborPrivileges } from "@catan/engine";
+import { playerHarborPrivileges, teammateOf } from "@catan/engine";
 import { RESOURCES } from "@catan/shared";
 import type { Resource } from "@catan/shared";
 import { useMemo } from "react";
@@ -98,15 +98,27 @@ export function TradePopover(props: TradePopoverProps) {
   const giveTotal = bagTotal(tradeGive);
   const wantTotal = bagTotal(tradeWant);
   const hasOffer = giveTotal > 0 && wantTotal > 0;
-  const canPropose = canUse && hasOffer;
+
+  const teammateIdx = teammateOf(game, playerIndex);
+  const partnerIsTeammate = teammateIdx !== null && partner === teammateIdx;
+  const teammateQuotaUsed = partnerIsTeammate && game.teammateTradeUsedThisTurn;
+  const teammateMustBeOneForOne = partnerIsTeammate && (giveTotal !== 1 || wantTotal !== 1);
+  const teammateBlocked = teammateQuotaUsed || teammateMustBeOneForOne;
+  const teammateWantCapHit = partnerIsTeammate && wantTotal >= 1;
+
+  const canPropose = canUse && hasOffer && !teammateBlocked;
   const canBank = canUse && bankResolution !== null;
 
   const proposeLabel = partner === -1 ? "Offer to players" : "Propose trade";
   const proposeTitle = !canUse
     ? "Only during your turn in the main phase"
-    : !hasOffer
-      ? "Add at least one card to give and one to receive"
-      : proposeLabel;
+    : teammateQuotaUsed
+      ? "You've already traded with your teammate this turn"
+      : teammateMustBeOneForOne
+        ? "Teammate trades must be exactly 1 resource for 1 resource"
+        : !hasOffer
+          ? "Add at least one card to give and one to receive"
+          : proposeLabel;
 
   return (
     <div className="trade-pop" role="dialog" aria-label="Trade">
@@ -138,21 +150,43 @@ export function TradePopover(props: TradePopoverProps) {
         </Select>
       </div>
 
+      {partnerIsTeammate ? (
+        <p
+          className={`trade-pop-team-banner${teammateQuotaUsed ? " trade-pop-team-banner--used" : ""}`}
+        >
+          {teammateQuotaUsed
+            ? "Teammate trade already used this turn."
+            : "Teammate trade: 1 resource for 1 resource only."}
+        </p>
+      ) : null}
+
       <div className="trade-pop-bank-row">
         <div className="trade-pop-want-adders" aria-label="Add resource to receive">
-          {RESOURCES.map((r) => (
-            <button
-              key={r}
-              type="button"
-              className="trade-pop-want-add"
-              onClick={() => onIncrementWant(r)}
-              disabled={!canUse}
-              title={canUse ? `Add 1 ${r} to receive` : "Only during your turn in the main phase"}
-              aria-label={`Add 1 ${r} to receive`}
-            >
-              <ResourceStack resource={r} count={1} size="sm" showBadge={false} />
-            </button>
-          ))}
+          {RESOURCES.map((r) => {
+            const wantAddDisabled =
+              !canUse || teammateQuotaUsed || (teammateWantCapHit && (tradeWant[r] ?? 0) < 1);
+            return (
+              <button
+                key={r}
+                type="button"
+                className="trade-pop-want-add"
+                onClick={() => onIncrementWant(r)}
+                disabled={wantAddDisabled}
+                title={
+                  !canUse
+                    ? "Only during your turn in the main phase"
+                    : teammateQuotaUsed
+                      ? "Teammate trade already used this turn"
+                      : teammateWantCapHit
+                        ? "Teammate trades are limited to 1 resource"
+                        : `Add 1 ${r} to receive`
+                }
+                aria-label={`Add 1 ${r} to receive`}
+              >
+                <ResourceStack resource={r} count={1} size="sm" showBadge={false} />
+              </button>
+            );
+          })}
         </div>
         <PlayerTradeDocks twoForOne={ownedDocks.twoForOne} threeForOne={ownedDocks.threeForOne} />
       </div>

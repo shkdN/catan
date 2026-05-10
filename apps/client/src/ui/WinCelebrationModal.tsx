@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef } from "react";
 import { motion } from "framer-motion";
 import { X } from "lucide-react";
-import { totalVp, type GameState } from "@catan/engine";
+import { teamMembers, teamOf, teamTotalVp, totalVp, type GameState } from "@catan/engine";
 import { EndGameStatsPanel } from "./endGameStats/EndGameStatsPanel";
 
 type Props = {
@@ -96,7 +96,14 @@ export function WinCelebrationModal({
   const winnerName = playerNames[winner] ?? `Player ${winner}`;
   const vp = totalVp(game, winner);
   const goal = game.victoryPointsToWin;
-  const youWon = viewerIndex === winner;
+  const isTeamWin = game.gameMode === "2v2" && game.winningTeam !== null;
+  const winningTeam = game.winningTeam;
+  const winningTeamMembers = isTeamWin && winningTeam ? teamMembers(game, winningTeam) : [];
+  const winningTeamTotal = isTeamWin && winningTeam ? teamTotalVp(game, winningTeam) : 0;
+  const viewerTeam = isTeamWin ? teamOf(game, viewerIndex) : null;
+  const youWon = isTeamWin
+    ? viewerTeam !== null && viewerTeam === winningTeam
+    : viewerIndex === winner;
 
   return (
     <motion.div
@@ -147,10 +154,25 @@ export function WinCelebrationModal({
         </button>
         <p className="win-modal-eyebrow">Game over</p>
         <h2 id={titleId} className="win-modal-title">
-          {youWon ? "You won!" : `${winnerName} wins!`}
+          {isTeamWin && winningTeam
+            ? youWon
+              ? `Your team (Team ${winningTeam}) won!`
+              : `Team ${winningTeam} wins!`
+            : youWon
+              ? "You won!"
+              : `${winnerName} wins!`}
         </h2>
         <p id={subtitleId} className="win-modal-subtitle">
-          {youWon ? (
+          {isTeamWin && winningTeam ? (
+            <>
+              <strong>Team {winningTeam}</strong> reached{" "}
+              <strong>{winningTeamTotal}</strong> total victory points ({goal} to win) —{" "}
+              {winningTeamMembers
+                .map((m) => `${playerNames[m] ?? `Player ${m}`} ${totalVp(game, m)}`)
+                .join(" + ")}
+              .
+            </>
+          ) : youWon ? (
             <>
               You reached <strong>{vp}</strong> victory points ({goal} to win). Great game.
             </>

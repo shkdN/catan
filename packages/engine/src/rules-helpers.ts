@@ -1,4 +1,4 @@
-import type { Resource } from "@catan/shared";
+import type { Resource, TeamLabel } from "@catan/shared";
 import type { BoardGraph } from "./board-graph.js";
 import type { GameState } from "./game-types.js";
 
@@ -204,4 +204,33 @@ export function totalVp(s: GameState, p: number): number {
   let h = 0;
   for (const c of s.devHands[p] ?? []) if (c.kind === "vp") h++;
   return visibleVp(s, p) + h;
+}
+
+export function teamOf(s: GameState, p: number): TeamLabel | null {
+  if (s.gameMode !== "2v2" || !s.teamLayout) return null;
+  return s.teamLayout[p] ?? null;
+}
+
+export function teammateOf(s: GameState, p: number): number | null {
+  const t = teamOf(s, p);
+  if (!t || !s.teamLayout) return null;
+  for (let i = 0; i < s.teamLayout.length; i++) {
+    if (i !== p && s.teamLayout[i] === t) return i;
+  }
+  return null;
+}
+
+export function teamMembers(s: GameState, t: TeamLabel): number[] {
+  if (s.gameMode !== "2v2" || !s.teamLayout) return [];
+  const out: number[] = [];
+  for (let i = 0; i < s.teamLayout.length; i++) {
+    if (s.teamLayout[i] === t) out.push(i);
+  }
+  return out;
+}
+
+export function teamTotalVp(s: GameState, t: TeamLabel): number {
+  let total = 0;
+  for (const p of teamMembers(s, t)) total += totalVp(s, p);
+  return total;
 }

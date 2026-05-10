@@ -16,11 +16,15 @@ import {
   BOT_DIFFICULTIES,
   PLAYER_COLOR_SLOTS,
   RESOURCES,
+  TEAM_LAYOUT_2V2,
+  VP_TO_WIN_MIN_2V2,
   type BotDifficulty,
   type DevCardKind,
   type GameCommand,
+  type GameMode,
   type PlayerColorIndex,
   type PublicRoomSummary,
+  type TeamLabel,
   type WireClientMessage,
   type WireServerMessage,
 } from "@catan/shared";
@@ -63,6 +67,10 @@ type Room = {
   expectedPlayerCount: 2 | 3 | 4;
   /** Host lobby setting; must match START_GAME victoryPointsToWin (sanitized). */
   victoryPointsToWin: number;
+  /** Host lobby setting; "ffa" for free-for-all, "2v2" for team mode. */
+  gameMode: GameMode;
+  /** Host lobby setting; per-seat team labels. Length must equal expectedPlayerCount when 2v2. */
+  teamLayout: TeamLabel[];
   rollPhaseSecondsPerTurn: number | null;
   mainPhaseSecondsPerTurn: number | null;
   rollTimerDeadlineMs: number | null;
@@ -121,6 +129,8 @@ function snapshotRoomForPersistence(room: Room): Parameters<typeof persistence.s
     isPublic: room.isPublic,
     expectedPlayerCount: room.expectedPlayerCount,
     victoryPointsToWin: room.victoryPointsToWin,
+    gameMode: room.gameMode,
+    teamLayout: room.teamLayout,
     rollPhaseSecondsPerTurn: room.rollPhaseSecondsPerTurn,
     mainPhaseSecondsPerTurn: room.mainPhaseSecondsPerTurn,
     discardPhaseSecondsPerTurn: room.discardPhaseSecondsPerTurn,
@@ -160,6 +170,9 @@ function restoreRoomFromPersistence(p: PersistedRoom): Room {
     isPublic: p.isPublic,
     expectedPlayerCount: p.expectedPlayerCount,
     victoryPointsToWin: p.victoryPointsToWin,
+    gameMode: p.gameMode ?? "ffa",
+    teamLayout:
+      p.teamLayout && p.teamLayout.length > 0 ? [...p.teamLayout] : [...TEAM_LAYOUT_2V2],
     rollPhaseSecondsPerTurn: p.rollPhaseSecondsPerTurn,
     mainPhaseSecondsPerTurn: p.mainPhaseSecondsPerTurn,
     discardPhaseSecondsPerTurn: p.discardPhaseSecondsPerTurn,
@@ -281,6 +294,8 @@ function emitRoomState(room: Room, io: Server): void {
     matchStartedAtMs: room.game ? room.matchStartedAtMs : null,
     matchEndedAtMs: room.game ? room.matchEndedAtMs : null,
     aiBotAvailable: aiBotConfigured(),
+    roomGameMode: room.gameMode,
+    roomTeamLayout: [...room.teamLayout],
   };
   for (const p of room.players) {
     for (const sid of p.socketIds) io.to(sid).emit("msg", msg);
@@ -715,6 +730,8 @@ io.on("connection", (socket) => {
         isPublic: Boolean(raw.isPublic),
         expectedPlayerCount: 4,
         victoryPointsToWin: 10,
+        gameMode: "ffa",
+        teamLayout: [...TEAM_LAYOUT_2V2],
         rollPhaseSecondsPerTurn: null,
         mainPhaseSecondsPerTurn: null,
         rollTimerDeadlineMs: null,
@@ -938,6 +955,14 @@ io.on("connection", (socket) => {
         } satisfies WireServerMessage);
         return;
       }
+      if (room.gameMode === "2v2" && n !== 4) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "2v2 mode requires exactly 4 players",
+        } satisfies WireServerMessage);
+        return;
+      }
       room.expectedPlayerCount = n;
       broadcastRoom(room, io);
       return;
@@ -968,8 +993,97 @@ io.on("connection", (socket) => {
       }
       const n = raw.victoryPointsToWin;
       if (typeof n !== "number" || !Number.isFinite(n)) return;
-      const nn = Math.max(3, Math.min(50, Math.round(n)));
+      const minVp = room.gameMode === "2v2" ? VP_TO_WIN_MIN_2V2 : 3;
+      const nn = Math.max(minVp, Math.min(50, Math.round(n)));
       room.victoryPointsToWin = nn;
+      broadcastRoom(room, io);
+      return;
+    }
+
+    if (raw.type === "SET_ROOM_GAME_MODE") {
+      const sp = socketPlayer.get(socket.id);
+      if (!sp) {
+        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        return;
+      }
+      const room = rooms.get(sp.roomCode);
+      if (!room) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "That room no longer exists.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      if (sp.secret !== room.hostSecret) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        return;
+      }
+      if (room.game) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        return;
+      }
+      const m = raw.gameMode;
+      if (m !== "ffa" && m !== "2v2") return;
+      if (m === "2v2" && room.players.length > 4) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Too many players for 2v2 mode",
+        } satisfies WireServerMessage);
+        return;
+      }
+      room.gameMode = m;
+      if (m === "2v2") {
+        room.expectedPlayerCount = 4;
+        if (room.victoryPointsToWin < VP_TO_WIN_MIN_2V2) {
+          room.victoryPointsToWin = VP_TO_WIN_MIN_2V2;
+        }
+        if (room.teamLayout.length !== 4) {
+          room.teamLayout = [...TEAM_LAYOUT_2V2];
+        }
+      }
+      broadcastRoom(room, io);
+      return;
+    }
+
+    if (raw.type === "SET_ROOM_TEAM_LAYOUT") {
+      const sp = socketPlayer.get(socket.id);
+      if (!sp) {
+        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        return;
+      }
+      const room = rooms.get(sp.roomCode);
+      if (!room) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "That room no longer exists.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      if (sp.secret !== room.hostSecret) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        return;
+      }
+      if (room.game) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        return;
+      }
+      const layout = raw.teamLayout;
+      if (
+        !Array.isArray(layout) ||
+        layout.length !== room.expectedPlayerCount ||
+        !layout.every((l) => l === "A" || l === "B")
+      ) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Invalid team layout",
+        } satisfies WireServerMessage);
+        return;
+      }
+      room.teamLayout = layout.map((l) => l) as TeamLabel[];
       broadcastRoom(room, io);
       return;
     }
@@ -1450,9 +1564,10 @@ io.on("connection", (socket) => {
           } satisfies WireServerMessage);
           return;
         }
+        const minVp = room.gameMode === "2v2" ? VP_TO_WIN_MIN_2V2 : 3;
         const requestedVp =
           typeof c.victoryPointsToWin === "number" && Number.isFinite(c.victoryPointsToWin)
-            ? Math.max(3, Math.min(50, Math.round(c.victoryPointsToWin)))
+            ? Math.max(minVp, Math.min(50, Math.round(c.victoryPointsToWin)))
             : room.victoryPointsToWin;
         if (requestedVp !== room.victoryPointsToWin) {
           socket.emit("msg", {
@@ -1461,6 +1576,48 @@ io.on("connection", (socket) => {
             message: `Host has set this match to ${room.victoryPointsToWin} victory points`,
           } satisfies WireServerMessage);
           return;
+        }
+        const requestedMode: GameMode = c.gameMode ?? room.gameMode;
+        if (requestedMode !== room.gameMode) {
+          socket.emit("msg", {
+            type: "ERROR",
+            code: "INVALID_COMMAND",
+            message: "Game mode does not match the host lobby (refresh or rejoin).",
+          } satisfies WireServerMessage);
+          return;
+        }
+        if (room.gameMode === "2v2") {
+          if (c.playerCount !== 4) {
+            socket.emit("msg", {
+              type: "ERROR",
+              code: "INVALID_COMMAND",
+              message: "2v2 mode requires exactly 4 players",
+            } satisfies WireServerMessage);
+            return;
+          }
+          if (room.victoryPointsToWin < VP_TO_WIN_MIN_2V2) {
+            socket.emit("msg", {
+              type: "ERROR",
+              code: "INVALID_COMMAND",
+              message: `2v2 needs at least ${VP_TO_WIN_MIN_2V2} victory points to win`,
+            } satisfies WireServerMessage);
+            return;
+          }
+          const submittedLayout = c.teamLayout ?? room.teamLayout;
+          const layoutMatchesRoom =
+            submittedLayout.length === room.teamLayout.length &&
+            submittedLayout.every((l, i) => l === room.teamLayout[i]);
+          const layoutMatchesRequired =
+            room.teamLayout.length === TEAM_LAYOUT_2V2.length &&
+            room.teamLayout.every((l, i) => l === TEAM_LAYOUT_2V2[i]);
+          if (!layoutMatchesRoom || !layoutMatchesRequired) {
+            socket.emit("msg", {
+              type: "ERROR",
+              code: "INVALID_COMMAND",
+              message: "2v2 seats must be Team B, A, A, B (drag teams to match before starting).",
+            } satisfies WireServerMessage);
+            return;
+          }
         }
         const reqRoll =
           c.rollPhaseSecondsPerTurn === undefined
@@ -1530,6 +1687,8 @@ io.on("connection", (socket) => {
           c.boardSeed ?? Date.now() % 1_000_000_000,
           c.beginnerMap ?? false,
           room.victoryPointsToWin,
+          room.gameMode,
+          room.gameMode === "2v2" ? [...room.teamLayout] : null,
         );
         room.version = 1;
         room.matchStartedAtMs = Date.now();

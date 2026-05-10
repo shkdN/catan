@@ -1,4 +1,4 @@
-import type { DevCardKind, Resource } from "@catan/shared";
+import type { DevCardKind, GameMode, Resource, TeamLabel } from "@catan/shared";
 
 export type DevPlayedByKind = Record<DevCardKind, number>;
 import type { BoardGraph } from "./board-graph.js";
@@ -87,6 +87,14 @@ export type GameState = {
   diceSumCounts: number[];
   /** Dev cards played from hand this game (VP cards are not played until revealed). */
   devPlayedByKind: DevPlayedByKind[];
+  /** Lobby-selected game mode. */
+  gameMode: GameMode;
+  /** Per-seat team label when `gameMode === "2v2"`; null in FFA. */
+  teamLayout: TeamLabel[] | null;
+  /** Winning team in 2v2 mode; null otherwise (or when game not yet won). */
+  winningTeam: TeamLabel | null;
+  /** Active player has already completed a teammate trade this turn (2v2 cap). */
+  teammateTradeUsedThisTurn: boolean;
 };
 
 export type ApplyResult = { state: GameState; events?: string[] };

@@ -7,11 +7,14 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import type {
   BotDifficulty,
   GameCommand,
+  GameMode,
   PlayerColorIndex,
   PublicRoomSummary,
   Resource,
+  TeamLabel,
   WireServerMessage,
 } from "@catan/shared";
+import { TEAM_LAYOUT_2V2, VP_TO_WIN_MIN_2V2 } from "@catan/shared";
 import type { GameState, SerializedGameState } from "@catan/engine";
 import {
   canPay,
@@ -122,6 +125,8 @@ export default function PlayApp() {
   const [startCount, setStartCount] = useState<2 | 3 | 4>(4);
   const [victoryPointsToWin, setVictoryPointsToWin] = useState<number>(10);
   const [beginnerMap, setBeginnerMap] = useState(false);
+  const [gameMode, setGameMode] = useState<GameMode>("ffa");
+  const [teamLayout, setTeamLayout] = useState<TeamLabel[]>(() => [...TEAM_LAYOUT_2V2]);
   const [roomRollPhaseSecondsPerTurn, setRoomRollPhaseSecondsPerTurn] = useState<number | null>(
     null,
   );
@@ -469,6 +474,39 @@ export default function PlayApp() {
     [socket, roomCode, playerIndex, game],
   );
 
+  const handleGameModeChange = useCallback(
+    (mode: GameMode) => {
+      setGameMode(mode);
+      if (mode === "2v2") {
+        setStartCount(4);
+        setVictoryPointsToWin((prev) => Math.max(prev, VP_TO_WIN_MIN_2V2));
+        setTeamLayout([...TEAM_LAYOUT_2V2]);
+      }
+      if (socket && roomCode && playerIndex === 0 && !game) {
+        socket.emit("msg", { type: "SET_ROOM_GAME_MODE", gameMode: mode });
+      }
+    },
+    [socket, roomCode, playerIndex, game],
+  );
+
+  const handleTeamLabelChange = useCallback(
+    (seatIndex: number, label: TeamLabel) => {
+      let nextLayout: TeamLabel[] | null = null;
+      setTeamLayout((prev) => {
+        if (seatIndex < 0 || seatIndex >= prev.length) return prev;
+        if (prev[seatIndex] === label) return prev;
+        const next = [...prev];
+        next[seatIndex] = label;
+        nextLayout = next;
+        return next;
+      });
+      if (nextLayout && socket && roomCode && playerIndex === 0 && !game) {
+        socket.emit("msg", { type: "SET_ROOM_TEAM_LAYOUT", teamLayout: nextLayout });
+      }
+    },
+    [socket, roomCode, playerIndex, game],
+  );
+
   const emitPhaseTimers = useCallback(
     (roll: number | null, main: number | null, discard: number | null) => {
       if (socket && roomCode && playerIndex === 0 && !game) {
@@ -515,6 +553,23 @@ export default function PlayApp() {
       );
       return;
     }
+    if (gameMode === "2v2") {
+      if (startCount !== 4) {
+        showLobbyToast("2v2 mode requires exactly 4 players.", "error");
+        return;
+      }
+      const layoutValid =
+        teamLayout.length === TEAM_LAYOUT_2V2.length &&
+        teamLayout.every((l, i) => l === TEAM_LAYOUT_2V2[i]);
+      if (!layoutValid) {
+        showLobbyToast("2v2 seats must be Team B, A, A, B.", "error");
+        return;
+      }
+      if (victoryPointsToWin < VP_TO_WIN_MIN_2V2) {
+        showLobbyToast(`2v2 needs at least ${VP_TO_WIN_MIN_2V2} victory points.`, "error");
+        return;
+      }
+    }
     send({
       type: "START_GAME",
       playerCount: startCount,
@@ -524,6 +579,8 @@ export default function PlayApp() {
       rollPhaseSecondsPerTurn: roomRollPhaseSecondsPerTurn,
       mainPhaseSecondsPerTurn: roomMainPhaseSecondsPerTurn,
       discardPhaseSecondsPerTurn: roomDiscardPhaseSecondsPerTurn,
+      gameMode,
+      teamLayout: gameMode === "2v2" ? [...teamLayout] : undefined,
     });
   }, [
     playerNames.length,
@@ -535,6 +592,8 @@ export default function PlayApp() {
     roomRollPhaseSecondsPerTurn,
     roomMainPhaseSecondsPerTurn,
     roomDiscardPhaseSecondsPerTurn,
+    gameMode,
+    teamLayout,
   ]);
 
   const leaveRoom = useCallback(() => {
@@ -750,6 +809,16 @@ export default function PlayApp() {
           Number.isFinite(m.roomVictoryPointsToWin)
         ) {
           setVictoryPointsToWin(m.roomVictoryPointsToWin);
+        }
+        if (m.roomGameMode === "ffa" || m.roomGameMode === "2v2") {
+          setGameMode(m.roomGameMode);
+        }
+        if (
+          Array.isArray(m.roomTeamLayout) &&
+          m.roomTeamLayout.length > 0 &&
+          m.roomTeamLayout.every((l) => l === "A" || l === "B")
+        ) {
+          setTeamLayout(m.roomTeamLayout as TeamLabel[]);
         }
         if (m.roomRollPhaseSecondsPerTurn !== undefined) {
           setRoomRollPhaseSecondsPerTurn(m.roomRollPhaseSecondsPerTurn);
@@ -1339,6 +1408,10 @@ export default function PlayApp() {
                 setStartCount={handleStartCountChange}
                 victoryPointsToWin={victoryPointsToWin}
                 setVictoryPointsToWin={handleVictoryPointsToWinChange}
+                gameMode={gameMode}
+                setGameMode={handleGameModeChange}
+                teamLayout={teamLayout}
+                setTeamLabelAt={handleTeamLabelChange}
                 beginnerMap={beginnerMap}
                 setBeginnerMap={setBeginnerMap}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
@@ -1396,6 +1469,10 @@ export default function PlayApp() {
                 setStartCount={handleStartCountChange}
                 victoryPointsToWin={victoryPointsToWin}
                 setVictoryPointsToWin={handleVictoryPointsToWinChange}
+                gameMode={gameMode}
+                setGameMode={handleGameModeChange}
+                teamLayout={teamLayout}
+                setTeamLabelAt={handleTeamLabelChange}
                 beginnerMap={beginnerMap}
                 setBeginnerMap={setBeginnerMap}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}

@@ -14,6 +14,9 @@ import {
   pay,
   playersAdjacentToHex,
   settlementTouchesHex,
+  teamMembers,
+  teamTotalVp,
+  teammateOf,
   totalCards,
   totalVp,
 } from "./rules-helpers.js";
@@ -51,6 +54,24 @@ function recomputeAwards(s: GameState): void {
 
 function checkWinner(s: GameState, player: number): void {
   if (s.phase === "ENDED") return;
+  if (s.gameMode === "2v2") {
+    const aTotal = teamTotalVp(s, "A");
+    const bTotal = teamTotalVp(s, "B");
+    const aWon = aTotal >= s.victoryPointsToWin;
+    const bWon = bTotal >= s.victoryPointsToWin;
+    if (!aWon && !bWon) return;
+    let winningTeam: "A" | "B";
+    if (aWon && bWon) {
+      winningTeam = s.teamLayout?.[player] === "A" ? "A" : "B";
+    } else {
+      winningTeam = aWon ? "A" : "B";
+    }
+    s.winningTeam = winningTeam;
+    const members = teamMembers(s, winningTeam);
+    s.winner = members.includes(player) ? player : members[0] ?? null;
+    s.phase = "ENDED";
+    return;
+  }
   if (totalVp(s, player) >= s.victoryPointsToWin) {
     s.winner = player;
     s.phase = "ENDED";
@@ -100,6 +121,31 @@ function beginMainTurn(s: GameState): void {
   s.devPlayedThisTurn = false;
   s.devBoughtThisTurn = false;
   s.tradeOffer = null;
+  s.teammateTradeUsedThisTurn = false;
+}
+
+function totalAmount(bag: Partial<Record<Resource, number>>): number {
+  let n = 0;
+  for (const r of RESOURCES) n += bag[r] ?? 0;
+  return n;
+}
+
+function validateTeammateTrade(
+  s: GameState,
+  from: number,
+  to: number,
+  give: Partial<Record<Resource, number>>,
+  want: Partial<Record<Resource, number>>,
+): { ok: true } | { ok: false; error: string } {
+  if (s.gameMode !== "2v2") return { ok: true };
+  if (teammateOf(s, from) !== to) return { ok: true };
+  if (s.teammateTradeUsedThisTurn) {
+    return { ok: false, error: "Teammate trade already used this turn" };
+  }
+  if (totalAmount(give) !== 1 || totalAmount(want) !== 1) {
+    return { ok: false, error: "Teammate trade must be 1 resource for 1 resource" };
+  }
+  return { ok: true };
 }
 
 function afterSetupRoad(s: GameState): void {
@@ -559,6 +605,8 @@ export function applyCommand(
       if ((want[r] ?? 0) > (s.resources[cmd.to][r] ?? 0))
         return { ok: false, error: "Partner lacks" };
     }
+    const teamCheck = validateTeammateTrade(s, playerIndex, cmd.to, cmd.give, cmd.want);
+    if (!teamCheck.ok) return teamCheck;
     s.tradeOffer = {
       kind: "direct",
       from: playerIndex,
@@ -608,6 +656,9 @@ export function applyCommand(
         s.resources[o.from][r] += o.want[r] ?? 0;
         s.resources[o.to][r] += o.give[r] ?? 0;
         s.resources[o.to][r] -= o.want[r] ?? 0;
+      }
+      if (teammateOf(s, o.from) === o.to) {
+        s.teammateTradeUsedThisTurn = true;
       }
       s.tradeOffer = null;
       checkWinner(s, o.from);
@@ -670,11 +721,16 @@ export function applyCommand(
       return { ok: false, error: "Stale" };
     if (!canPay(s.resources[partner], o.want as Record<Resource, number>))
       return { ok: false, error: "Stale" };
+    const teamCheck = validateTeammateTrade(s, o.from, partner, o.give, o.want);
+    if (!teamCheck.ok) return teamCheck;
     for (const r of ["wood", "brick", "sheep", "wheat", "ore"] as Resource[]) {
       s.resources[o.from][r] -= o.give[r] ?? 0;
       s.resources[o.from][r] += o.want[r] ?? 0;
       s.resources[partner][r] += o.give[r] ?? 0;
       s.resources[partner][r] -= o.want[r] ?? 0;
+    }
+    if (teammateOf(s, o.from) === partner) {
+      s.teammateTradeUsedThisTurn = true;
     }
     s.tradeOffer = null;
     checkWinner(s, o.from);

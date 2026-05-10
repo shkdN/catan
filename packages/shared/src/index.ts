@@ -16,6 +16,16 @@ export type BotDifficulty = "easy" | "hard" | "ai";
 
 export const BOT_DIFFICULTIES: BotDifficulty[] = ["easy", "hard", "ai"];
 
+export type GameMode = "ffa" | "2v2";
+
+export type TeamLabel = "A" | "B";
+
+/** Required seat layout for 2v2: seats 0 and 3 are team B, seats 1 and 2 are team A. */
+export const TEAM_LAYOUT_2V2: TeamLabel[] = ["B", "A", "A", "B"];
+
+/** Minimum victory-points-to-win threshold when game mode is "2v2" (team total). */
+export const VP_TO_WIN_MIN_2V2 = 17;
+
 export type GameCommand =
   | {
       type: "START_GAME";
@@ -30,6 +40,10 @@ export type GameCommand =
       mainPhaseSecondsPerTurn?: number | null;
       /** Host lobby setting; null = no shared time limit for the discard-after-7 step. */
       discardPhaseSecondsPerTurn?: number | null;
+      /** Host lobby setting; defaults to "ffa" when omitted. */
+      gameMode?: GameMode;
+      /** Required when `gameMode === "2v2"`; length must equal `playerCount`. */
+      teamLayout?: TeamLabel[];
     }
   | { type: "PLACE_SETUP_SETTLEMENT"; vertexId: number }
   | { type: "PLACE_SETUP_ROAD"; edgeId: number }
@@ -121,6 +135,10 @@ export type WireServerMessage =
       playerBotDifficulty?: (BotDifficulty | null)[];
       /** True when the server has an OpenAI v1 chat-completions endpoint configured for AI bots. */
       aiBotAvailable?: boolean;
+      /** Lobby and in-game: host's "Game mode" setting. */
+      roomGameMode?: GameMode;
+      /** Lobby and in-game: per-seat team label when game mode is "2v2". */
+      roomTeamLayout?: TeamLabel[];
     }
   | { type: "JOINED"; roomCode: string; playerSecret: string; playerIndex: number }
   | {
@@ -146,6 +164,8 @@ export type WireClientMessage =
   | { type: "SET_ROOM_PUBLIC"; isPublic: boolean }
   | { type: "SET_ROOM_EXPECTED_PLAYERS"; expectedPlayerCount: 2 | 3 | 4 }
   | { type: "SET_ROOM_VICTORY_POINTS_TO_WIN"; victoryPointsToWin: number }
+  | { type: "SET_ROOM_GAME_MODE"; gameMode: GameMode }
+  | { type: "SET_ROOM_TEAM_LAYOUT"; teamLayout: TeamLabel[] }
   | {
       type: "SET_ROOM_PHASE_TIMERS";
       rollPhaseSecondsPerTurn: number | null;

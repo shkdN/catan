@@ -1595,6 +1595,152 @@ a {
   text-shadow: 0 0 6px rgba(124, 92, 255, 0.4);
 }
 
+.lobby-crest-team-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  margin-left: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+}
+
+.lobby-crest-team-badge--a {
+  color: #2f7d32;
+  background: rgba(47, 125, 50, 0.12);
+}
+
+.lobby-crest-team-badge--b {
+  color: #6a3fbb;
+  background: rgba(106, 63, 187, 0.12);
+}
+
+.lobby-team-toggle-btn {
+  font-weight: 700;
+}
+
+.lobby-team-banner {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  border: 1px solid transparent;
+}
+
+.lobby-team-banner--ok {
+  color: #2f7d32;
+  background: rgba(47, 125, 50, 0.08);
+  border-color: rgba(47, 125, 50, 0.35);
+}
+
+.lobby-team-banner--warn {
+  color: #b34a14;
+  background: rgba(179, 74, 20, 0.08);
+  border-color: rgba(179, 74, 20, 0.35);
+}
+
+.player-roster-team-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 6px;
+  font-size: 0.8rem;
+}
+
+.player-roster-team-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+  font-weight: 600;
+}
+
+.player-roster-team-total--a {
+  color: #2f7d32;
+  background: rgba(47, 125, 50, 0.08);
+}
+
+.player-roster-team-total--b {
+  color: #6a3fbb;
+  background: rgba(106, 63, 187, 0.08);
+}
+
+.player-roster-team-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+}
+
+.player-roster-team-badge--a {
+  color: #2f7d32;
+  background: rgba(47, 125, 50, 0.12);
+}
+
+.player-roster-team-badge--b {
+  color: #6a3fbb;
+  background: rgba(106, 63, 187, 0.12);
+}
+
+.end-game-team-totals {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 12px;
+  padding: 8px 12px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.end-game-team-totals-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.end-game-team-totals-label {
+  font-weight: 700;
+  min-width: 56px;
+}
+
+.end-game-team-totals-value {
+  font-weight: 600;
+}
+
+.end-game-team-totals-members {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.trade-pop-team-banner {
+  margin: 4px 0 6px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  background: rgba(106, 63, 187, 0.08);
+  border: 1px solid rgba(106, 63, 187, 0.3);
+  color: #6a3fbb;
+}
+
+.trade-pop-team-banner--used {
+  background: rgba(179, 74, 20, 0.08);
+  border-color: rgba(179, 74, 20, 0.35);
+  color: #b34a14;
+}
+
 .lobby-crest-item--addable {
   position: relative;
   padding: 0;

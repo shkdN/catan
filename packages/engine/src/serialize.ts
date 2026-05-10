@@ -50,5 +50,9 @@ export function gameStateFromJson(raw: SerializedGameState): GameState {
     roads: new Map(raw.roads),
     discardRequired: new Map(raw.discardRequired),
     setupSecondSettlement: new Map(raw.setupSecondSettlement),
+    gameMode: raw.gameMode ?? "ffa",
+    teamLayout: raw.teamLayout ?? null,
+    winningTeam: raw.winningTeam ?? null,
+    teammateTradeUsedThisTurn: raw.teammateTradeUsedThisTurn ?? false,
   };
 }

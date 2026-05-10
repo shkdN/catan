@@ -1,4 +1,4 @@
-import { canPay, totalVp } from "@catan/engine";
+import { canPay, teammateOf, totalVp } from "@catan/engine";
 import type { GameState } from "@catan/engine";
 import type { GameCommand, Resource } from "@catan/shared";
 import { RESOURCES } from "@catan/shared";
@@ -181,11 +181,21 @@ export function resolveOwnTrade(
   }
   const accepted = o.accepted ?? [];
   const rejected = o.rejected ?? [];
+  const teammate = teammateOf(game, pi);
+  const teammateBlocked = game.teammateTradeUsedThisTurn || (o.give && o.want
+    ? RESOURCES.reduce((s, r) => s + (o.give[r] ?? 0), 0) !== 1 ||
+      RESOURCES.reduce((s, r) => s + (o.want[r] ?? 0), 0) !== 1
+    : false);
   if (accepted.length > 0) {
     const ctx = buildBotContext(game, pi, cfg);
     let best = accepted[0]!;
     let bestScore = -Infinity;
+    let anyEligible = false;
     for (const p of accepted) {
+      // Engine will reject COMPLETE_TRADE_WITH teammate if quota is spent or
+      // not 1-for-1; skip teammate so the bot doesn't waste a command.
+      if (teammate === p && teammateBlocked) continue;
+      anyEligible = true;
       let score = 0;
       /** Avoid handing the leader more resources. */
       if (cfg.preferNonLeaderTradePartner && ctx.leader === p) score -= 1;
@@ -197,6 +207,10 @@ export function resolveOwnTrade(
         bestScore = score;
         best = p;
       }
+    }
+    if (!anyEligible) {
+      if (forceResolve) return { type: "CANCEL_TRADE" };
+      return null;
     }
     if (bestScore <= -4) {
       /** All accepters are too dangerous to trade with. */
