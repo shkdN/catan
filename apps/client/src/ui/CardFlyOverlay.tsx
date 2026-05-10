@@ -23,6 +23,7 @@ type Burst = {
   id: string;
   center: Point;
   resource: Resource;
+  showPlusOne: boolean;
 };
 
 const ACCENT: Record<Resource, string> = {
@@ -35,18 +36,30 @@ const ACCENT: Record<Resource, string> = {
 
 const RECEIVE_DURATION_MS = 720;
 
-function pulseDestination(player: number, resource: Resource, viewerIndex: number): void {
+const pulseTimers = new WeakMap<HTMLElement, number>();
+
+function pulsePlayerDestination(
+  player: number,
+  resource: Resource,
+  viewerIndex: number,
+): void {
   const target =
     player === viewerIndex
       ? document.querySelector(`.resource-strip--bar .resource-stack--${resource}`) ??
         document.querySelector(".resource-strip-bar-wrap")
       : document.querySelector(`.player-roster-card[data-player-index="${player}"]`);
   if (!(target instanceof HTMLElement)) return;
+  const existing = pulseTimers.get(target);
+  if (existing != null) window.clearTimeout(existing);
   target.classList.remove("is-receiving");
   target.style.setProperty("--receive-rgb", ACCENT_RGB[resource]);
   void target.offsetWidth;
   target.classList.add("is-receiving");
-  window.setTimeout(() => target.classList.remove("is-receiving"), RECEIVE_DURATION_MS);
+  const id = window.setTimeout(() => {
+    target.classList.remove("is-receiving");
+    pulseTimers.delete(target);
+  }, RECEIVE_DURATION_MS);
+  pulseTimers.set(target, id);
 }
 
 export function CardFlyOverlay({
@@ -63,11 +76,18 @@ export function CardFlyOverlay({
   const handleDone = useCallback(
     (event: CardFlyEvent, impact: { center: Point; resource: Resource } | null) => {
       onCardLanded(event.id);
-      pulseDestination(event.player, event.resource, viewerIndex);
+      if (event.to.kind === "player") {
+        pulsePlayerDestination(event.to.player, event.resource, viewerIndex);
+      }
       if (impact && !reduceMotion) {
         setBursts((prev) => [
           ...prev,
-          { id: event.id, center: impact.center, resource: impact.resource },
+          {
+            id: event.id,
+            center: impact.center,
+            resource: impact.resource,
+            showPlusOne: event.to.kind === "player",
+          },
         ]);
       }
     },
@@ -88,8 +108,8 @@ export function CardFlyOverlay({
           .map((event) => (
             <CardFlight
               key={event.id}
-              hexId={event.hexId}
-              player={event.player}
+              from={event.from}
+              to={event.to}
               resource={event.resource}
               delayMs={event.delayMs}
               graph={graph}
@@ -106,12 +126,15 @@ export function CardFlyOverlay({
             center={b.center}
             accentColor={ACCENT[b.resource]}
             accentRgb={ACCENT_RGB[b.resource]}
+            onDone={b.showPlusOne ? undefined : () => removeBurst(b.id)}
           />
-          <PlusOneFloater
-            center={b.center}
-            accentRgb={ACCENT_RGB[b.resource]}
-            onDone={() => removeBurst(b.id)}
-          />
+          {b.showPlusOne ? (
+            <PlusOneFloater
+              center={b.center}
+              accentRgb={ACCENT_RGB[b.resource]}
+              onDone={() => removeBurst(b.id)}
+            />
+          ) : null}
         </Fragment>
       ))}
     </div>

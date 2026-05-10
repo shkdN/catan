@@ -48,7 +48,11 @@ import { RoomJoinView } from "./ui/RoomJoinView";
 import { generateRandomName } from "./randomName";
 import { useMatchDuration } from "./hooks/useMatchDuration";
 import { computeGameVisualDeltas } from "./hooks/gameVisualDeltas/computeGameVisualDeltas";
-import { emptyGameVisualDeltas, type GameVisualDeltas } from "./hooks/gameVisualDeltas/types";
+import {
+  emptyGameVisualDeltas,
+  type CardFlyEvent,
+  type GameVisualDeltas,
+} from "./hooks/gameVisualDeltas/types";
 import type { ChatEntry } from "./chat/types";
 import { GameChatPanel } from "./ui/GameChatPanel";
 import type { MapTheme } from "./ui/mapThemeToggle.types";
@@ -171,6 +175,7 @@ export default function PlayApp() {
     cities: number;
   } | null>(null);
   const [gameVisualDeltas, setGameVisualDeltas] = useState<GameVisualDeltas>(emptyGameVisualDeltas);
+  const [activeFlyEvents, setActiveFlyEvents] = useState<CardFlyEvent[]>([]);
   const [flownEventIds, setFlownEventIds] = useState<Set<string>>(() => new Set());
   const visualDeltasTimeoutRef = useRef<number | null>(null);
 
@@ -1126,36 +1131,61 @@ export default function PlayApp() {
     if (!game || playerIndex === null) return;
     const prev = prevGameRef.current;
     if (!prev || prev.version >= game.version) return;
-    setGameVisualDeltas(computeGameVisualDeltas(prev, game, playerIndex));
-    setFlownEventIds(new Set());
+    const deltas = computeGameVisualDeltas(prev, game, playerIndex);
+    setGameVisualDeltas(deltas);
+    if (deltas.cardFlyEvents.length > 0) {
+      setActiveFlyEvents((cur) => [...cur, ...deltas.cardFlyEvents]);
+    }
     if (visualDeltasTimeoutRef.current != null) {
       window.clearTimeout(visualDeltasTimeoutRef.current);
     }
     visualDeltasTimeoutRef.current = window.setTimeout(() => {
       setGameVisualDeltas(emptyGameVisualDeltas());
+      setActiveFlyEvents([]);
       setFlownEventIds(new Set());
       visualDeltasTimeoutRef.current = null;
-    }, 3300);
+    }, 4500);
   }, [game, playerIndex]);
+
+  // Drain active fly events once every event has landed so the lists don't grow unbounded.
+  useEffect(() => {
+    if (activeFlyEvents.length === 0) return;
+    if (activeFlyEvents.every((e) => flownEventIds.has(e.id))) {
+      setActiveFlyEvents([]);
+      setFlownEventIds(new Set());
+    }
+  }, [activeFlyEvents, flownEventIds]);
 
   const displayedResources = useMemo(() => {
     if (!game) return null;
-    const pending: Record<Resource, number>[] = Array.from(
+    // Per-player resource adjustment while flights are mid-air:
+    //   +arriving (not yet landed): subtract from displayed (cards haven't visibly arrived yet)
+    //   +departing (not yet landed): add back to displayed (cards haven't visibly left yet)
+    const arriving: Record<Resource, number>[] = Array.from(
       { length: game.playerCount },
       () => ({ wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 }),
     );
-    for (const e of gameVisualDeltas.cardFlyEvents) {
+    const departing: Record<Resource, number>[] = Array.from(
+      { length: game.playerCount },
+      () => ({ wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 }),
+    );
+    for (const e of activeFlyEvents) {
       if (flownEventIds.has(e.id)) continue;
-      pending[e.player]![e.resource] += 1;
+      if (e.to.kind === "player" && e.to.player < game.playerCount) {
+        arriving[e.to.player]![e.resource] += 1;
+      }
+      if (e.from.kind === "player" && e.from.player < game.playerCount) {
+        departing[e.from.player]![e.resource] += 1;
+      }
     }
     return game.resources.map((bag, p) => {
       const out = { ...bag };
       for (const r of RESOURCES) {
-        out[r] = Math.max(0, (bag[r] ?? 0) - pending[p]![r]);
+        out[r] = Math.max(0, (bag[r] ?? 0) - arriving[p]![r] + departing[p]![r]);
       }
       return out;
     });
-  }, [game, gameVisualDeltas.cardFlyEvents, flownEventIds]);
+  }, [game, activeFlyEvents, flownEventIds]);
 
   const displayedGame = useMemo<GameState | null>(
     () => (game && displayedResources ? { ...game, resources: displayedResources } : game),
@@ -1501,7 +1531,7 @@ export default function PlayApp() {
                 </BoardCanvas>
                 <MapGameToast toasts={mapToasts} />
                 <CardFlyOverlay
-                  events={gameVisualDeltas.cardFlyEvents}
+                  events={activeFlyEvents}
                   graph={game.graph}
                   svgRef={boardSvgRef}
                   viewerIndex={playerIndex}

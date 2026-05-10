@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { motion } from "framer-motion";
 import type { Easing } from "framer-motion";
@@ -6,12 +6,13 @@ import type { Resource } from "@catan/shared";
 import type { BoardGraph } from "@catan/engine";
 import { hexCenterPixel } from "@catan/engine";
 import { ResourceStack } from "./ResourceStack";
+import type { FlyEndpoint } from "../hooks/gameVisualDeltas/types";
 
 type Point = { x: number; y: number };
 
 type Props = {
-  hexId: number;
-  player: number;
+  from: FlyEndpoint;
+  to: FlyEndpoint;
   resource: Resource;
   delayMs: number;
   graph: BoardGraph;
@@ -54,11 +55,7 @@ function elementCenter(el: Element | null): Point | null {
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
 }
 
-function resolveDestination(
-  player: number,
-  resource: Resource,
-  viewerIndex: number,
-): Point | null {
+function resolvePlayerPoint(player: number, resource: Resource, viewerIndex: number): Point | null {
   if (player === viewerIndex) {
     const stack = document.querySelector(
       `.resource-strip--bar .resource-stack--${resource}`,
@@ -72,13 +69,40 @@ function resolveDestination(
   return elementCenter(card.querySelector(".player-roster-stat")) ?? elementCenter(card);
 }
 
+function resolveBankPoint(resource: Resource): Point | null {
+  const stack = document.querySelector(`.bank-strip .resource-stack--${resource}`);
+  return elementCenter(stack) ?? elementCenter(document.querySelector(".bank-strip"));
+}
+
+function resolveHexPoint(graph: BoardGraph, svg: SVGSVGElement, hexId: number): Point | null {
+  const center = hexCenterPixel(graph, hexId, HEX_SIZE);
+  return svgPointToViewport(svg, center.x, center.y);
+}
+
+function resolveEndpoint(
+  endpoint: FlyEndpoint,
+  resource: Resource,
+  viewerIndex: number,
+  svg: SVGSVGElement,
+  graph: BoardGraph,
+): Point | null {
+  switch (endpoint.kind) {
+    case "hex":
+      return resolveHexPoint(graph, svg, endpoint.hexId);
+    case "player":
+      return resolvePlayerPoint(endpoint.player, resource, viewerIndex);
+    case "bank":
+      return resolveBankPoint(resource);
+  }
+}
+
 function clamp(n: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, n));
 }
 
-export function CardFlight({
-  hexId,
-  player,
+function CardFlightInner({
+  from,
+  to,
   resource,
   delayMs,
   graph,
@@ -88,35 +112,47 @@ export function CardFlight({
   onDone,
 }: Props) {
   const [coords, setCoords] = useState<{ from: Point; to: Point } | null>(null);
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
 
   useLayoutEffect(() => {
     const svg = svgRef.current;
     if (!svg) {
-      onDone(null);
+      onDoneRef.current(null);
       return;
     }
-    const center = hexCenterPixel(graph, hexId, HEX_SIZE);
-    const from = svgPointToViewport(svg, center.x, center.y);
-    const to = resolveDestination(player, resource, viewerIndex);
-    if (!from || !to) {
-      onDone(to ? { center: to, resource } : null);
+    const fromPt = resolveEndpoint(from, resource, viewerIndex, svg, graph);
+    const toPt = resolveEndpoint(to, resource, viewerIndex, svg, graph);
+    if (!fromPt || !toPt) {
+      onDoneRef.current(toPt ? { center: toPt, resource } : null);
       return;
     }
-    setCoords({ from, to });
-  }, [graph, hexId, player, resource, viewerIndex, svgRef, onDone]);
+    setCoords((prev) => {
+      if (
+        prev &&
+        prev.from.x === fromPt.x &&
+        prev.from.y === fromPt.y &&
+        prev.to.x === toPt.x &&
+        prev.to.y === toPt.y
+      ) {
+        return prev;
+      }
+      return { from: fromPt, to: toPt };
+    });
+  }, [graph, from, to, resource, viewerIndex, svgRef]);
 
   useEffect(() => {
-    const onResize = () => onDone(null);
+    const onResize = () => onDoneRef.current(null);
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, [onDone]);
+  }, []);
 
   useEffect(() => {
     if (!reduceMotion) return;
     if (!coords) return;
-    const t = window.setTimeout(() => onDone({ center: coords.to, resource }), 0);
+    const t = window.setTimeout(() => onDoneRef.current({ center: coords.to, resource }), 0);
     return () => window.clearTimeout(t);
-  }, [reduceMotion, coords, onDone, resource]);
+  }, [reduceMotion, coords, resource]);
 
   if (!coords || reduceMotion) return null;
 
@@ -224,7 +260,7 @@ export function CardFlight({
         animate={arcAnimate}
         transformTemplate={centerTransform}
         transition={arcTransition}
-        onAnimationComplete={() => onDone({ center: coords.to, resource })}
+        onAnimationComplete={() => onDoneRef.current({ center: coords.to, resource })}
       >
         <motion.div
           className="card-fly-pose"
@@ -248,3 +284,16 @@ export function CardFlight({
     </>
   );
 }
+
+export const CardFlight = memo(CardFlightInner, (prev, next) => {
+  return (
+    prev.from === next.from &&
+    prev.to === next.to &&
+    prev.resource === next.resource &&
+    prev.delayMs === next.delayMs &&
+    prev.graph === next.graph &&
+    prev.svgRef === next.svgRef &&
+    prev.viewerIndex === next.viewerIndex &&
+    prev.reduceMotion === next.reduceMotion
+  );
+});

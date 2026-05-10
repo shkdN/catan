@@ -1,6 +1,6 @@
 import type { Resource } from "@catan/shared";
 import { RESOURCES } from "@catan/shared";
-import { ResourceGlyph } from "./ResourceGlyph";
+import { ResourceStack } from "./ResourceStack";
 import { SPRITES } from "./spriteAssets";
 
 type Props = {
@@ -23,7 +23,13 @@ export function BankSupplyStrip({ bank, devDeckRemaining, bankDelta, devDeckDelt
           return (
             <div key={r} className={`bank-strip-cell${cellFlash}`} title={r}>
               <span className="bank-strip-count">{n}</span>
-              <ResourceGlyph resource={r} size={18} strokeWidth={2} />
+              <ResourceStack
+                resource={r}
+                count={n}
+                size="sm"
+                showBadge={false}
+                orientation="vertical"
+              />
             </div>
           );
         })}

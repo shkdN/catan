@@ -9,6 +9,7 @@ type Props = {
   size?: ResourceStackSize
   showBadge?: boolean
   title?: string
+  orientation?: 'horizontal' | 'vertical'
 }
 
 const GLYPH_SIZE: Record<ResourceStackSize, number> = {
@@ -31,10 +32,16 @@ export function ResourceStack({
   size = 'md',
   showBadge = true,
   title,
+  orientation = 'horizontal',
 }: Props) {
   const safeCount = Math.max(0, count)
   const visible = Math.max(1, Math.min(safeCount, 6))
-  const classes = ['resource-stack', `resource-stack--${resource}`, SIZE_CLASS[size]]
+  const classes = [
+    'resource-stack',
+    `resource-stack--${resource}`,
+    SIZE_CLASS[size],
+    orientation === 'vertical' ? 'resource-stack--vertical' : '',
+  ]
     .filter(Boolean)
     .join(' ')
 

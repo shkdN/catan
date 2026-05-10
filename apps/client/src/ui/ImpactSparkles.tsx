@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { motion } from "framer-motion";
 import { centerTransform } from "./CardFlight";
 
@@ -16,7 +16,7 @@ const SPARK_DURATION_S = 0.62;
 const FLASH_DURATION_S = 0.22;
 const RING_DURATION_S = 0.55;
 
-export function ImpactSparkles({ center, accentColor, accentRgb, onDone }: Props) {
+function ImpactSparklesInner({ center, accentColor, accentRgb, onDone }: Props) {
   const sparks = useMemo(() => {
     const rng = mulberry32(Math.floor(center.x * 13 + center.y * 7));
     return Array.from({ length: SPARK_COUNT }, (_, i) => {
@@ -98,6 +98,15 @@ export function ImpactSparkles({ center, accentColor, accentRgb, onDone }: Props
     </>
   );
 }
+
+export const ImpactSparkles = memo(ImpactSparklesInner, (prev, next) => {
+  return (
+    prev.center.x === next.center.x &&
+    prev.center.y === next.center.y &&
+    prev.accentColor === next.accentColor &&
+    prev.accentRgb === next.accentRgb
+  );
+});
 
 function mulberry32(seed: number) {
   let t = seed >>> 0;

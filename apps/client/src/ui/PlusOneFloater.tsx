@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { motion } from "framer-motion";
 import { centerTransform } from "./CardFlight";
 
@@ -12,7 +13,7 @@ type Props = {
 const DURATION_S = 0.85;
 const RISE_PX = 54;
 
-export function PlusOneFloater({ center, accentRgb, onDone }: Props) {
+function PlusOneFloaterInner({ center, accentRgb, onDone }: Props) {
   return (
     <motion.span
       className="card-fly-plus-one"
@@ -43,3 +44,11 @@ export function PlusOneFloater({ center, accentRgb, onDone }: Props) {
     </motion.span>
   );
 }
+
+export const PlusOneFloater = memo(PlusOneFloaterInner, (prev, next) => {
+  return (
+    prev.center.x === next.center.x &&
+    prev.center.y === next.center.y &&
+    prev.accentRgb === next.accentRgb
+  );
+});

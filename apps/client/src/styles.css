@@ -2462,6 +2462,22 @@ label.field span {
   z-index: calc(10 + var(--i));
 }
 
+.resource-stack--vertical {
+  --voffset: calc(var(--offset) * 0.5);
+  width: var(--cardW);
+  height: calc(var(--cardH) + (max(1, var(--stack)) - 1) * var(--voffset));
+}
+
+.resource-stack--vertical .resource-stack-card {
+  left: 0;
+  top: calc(var(--i) * var(--voffset));
+}
+
+.resource-stack--vertical .resource-stack-top {
+  left: 0;
+  top: calc((max(1, var(--stack)) - 1) * var(--voffset));
+}
+
 .resource-stack-top {
   position: absolute;
   top: 0;

@@ -1,10 +1,15 @@
 import type { Resource } from "@catan/shared";
 
+export type FlyEndpoint =
+  | { kind: "hex"; hexId: number }
+  | { kind: "player"; player: number }
+  | { kind: "bank" };
+
 export type CardFlyEvent = {
   id: string;
-  hexId: number;
-  player: number;
   resource: Resource;
+  from: FlyEndpoint;
+  to: FlyEndpoint;
   delayMs: number;
 };
 
