@@ -19,6 +19,7 @@ type Props = {
   svgRef: RefObject<SVGSVGElement>;
   viewerIndex: number;
   reduceMotion: boolean;
+  onTakeoff: () => void;
   onDone: (impact: { center: Point; resource: Resource } | null) => void;
 };
 
@@ -109,21 +110,26 @@ function CardFlightInner({
   svgRef,
   viewerIndex,
   reduceMotion,
+  onTakeoff,
   onDone,
 }: Props) {
   const [coords, setCoords] = useState<{ from: Point; to: Point } | null>(null);
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
+  const onTakeoffRef = useRef(onTakeoff);
+  onTakeoffRef.current = onTakeoff;
 
   useLayoutEffect(() => {
     const svg = svgRef.current;
     if (!svg) {
+      onTakeoffRef.current();
       onDoneRef.current(null);
       return;
     }
     const fromPt = resolveEndpoint(from, resource, viewerIndex, svg, graph);
     const toPt = resolveEndpoint(to, resource, viewerIndex, svg, graph);
     if (!fromPt || !toPt) {
+      onTakeoffRef.current();
       onDoneRef.current(toPt ? { center: toPt, resource } : null);
       return;
     }
@@ -142,7 +148,10 @@ function CardFlightInner({
   }, [graph, from, to, resource, viewerIndex, svgRef]);
 
   useEffect(() => {
-    const onResize = () => onDoneRef.current(null);
+    const onResize = () => {
+      onTakeoffRef.current();
+      onDoneRef.current(null);
+    };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -150,9 +159,22 @@ function CardFlightInner({
   useEffect(() => {
     if (!reduceMotion) return;
     if (!coords) return;
+    onTakeoffRef.current();
     const t = window.setTimeout(() => onDoneRef.current({ center: coords.to, resource }), 0);
     return () => window.clearTimeout(t);
   }, [reduceMotion, coords, resource]);
+
+  // Mark takeoff exactly when the card visually lifts (after the staggered delay).
+  useEffect(() => {
+    if (reduceMotion) return;
+    if (!coords) return;
+    if (delayMs <= 0) {
+      onTakeoffRef.current();
+      return;
+    }
+    const t = window.setTimeout(() => onTakeoffRef.current(), delayMs);
+    return () => window.clearTimeout(t);
+  }, [reduceMotion, coords, delayMs]);
 
   if (!coords || reduceMotion) return null;
 
@@ -286,6 +308,7 @@ function CardFlightInner({
 }
 
 export const CardFlight = memo(CardFlightInner, (prev, next) => {
+  // Callbacks (onDone/onTakeoff) are intentionally excluded — they're consumed via refs.
   return (
     prev.from === next.from &&
     prev.to === next.to &&

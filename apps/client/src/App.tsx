@@ -176,6 +176,7 @@ export default function PlayApp() {
   } | null>(null);
   const [gameVisualDeltas, setGameVisualDeltas] = useState<GameVisualDeltas>(emptyGameVisualDeltas);
   const [activeFlyEvents, setActiveFlyEvents] = useState<CardFlyEvent[]>([]);
+  const [takenOffEventIds, setTakenOffEventIds] = useState<Set<string>>(() => new Set());
   const [flownEventIds, setFlownEventIds] = useState<Set<string>>(() => new Set());
   const visualDeltasTimeoutRef = useRef<number | null>(null);
 
@@ -1142,6 +1143,7 @@ export default function PlayApp() {
     visualDeltasTimeoutRef.current = window.setTimeout(() => {
       setGameVisualDeltas(emptyGameVisualDeltas());
       setActiveFlyEvents([]);
+      setTakenOffEventIds(new Set());
       setFlownEventIds(new Set());
       visualDeltasTimeoutRef.current = null;
     }, 4500);
@@ -1152,45 +1154,58 @@ export default function PlayApp() {
     if (activeFlyEvents.length === 0) return;
     if (activeFlyEvents.every((e) => flownEventIds.has(e.id))) {
       setActiveFlyEvents([]);
+      setTakenOffEventIds(new Set());
       setFlownEventIds(new Set());
     }
   }, [activeFlyEvents, flownEventIds]);
 
   const displayedResources = useMemo(() => {
     if (!game) return null;
-    // Per-player resource adjustment while flights are mid-air:
-    //   +arriving (not yet landed): subtract from displayed (cards haven't visibly arrived yet)
-    //   +departing (not yet landed): add back to displayed (cards haven't visibly left yet)
+    // Visualize each flight as a real card movement:
+    //   pendingDeparture (source, !takenOff): cards still sitting in the source stack — add back
+    //   arriving (destination, !landed): cards still mid-flight — subtract from destination
     const arriving: Record<Resource, number>[] = Array.from(
       { length: game.playerCount },
       () => ({ wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 }),
     );
-    const departing: Record<Resource, number>[] = Array.from(
+    const pendingDeparture: Record<Resource, number>[] = Array.from(
       { length: game.playerCount },
       () => ({ wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 }),
     );
     for (const e of activeFlyEvents) {
-      if (flownEventIds.has(e.id)) continue;
-      if (e.to.kind === "player" && e.to.player < game.playerCount) {
+      if (e.to.kind === "player" && e.to.player < game.playerCount && !flownEventIds.has(e.id)) {
         arriving[e.to.player]![e.resource] += 1;
       }
-      if (e.from.kind === "player" && e.from.player < game.playerCount) {
-        departing[e.from.player]![e.resource] += 1;
+      if (
+        e.from.kind === "player" &&
+        e.from.player < game.playerCount &&
+        !takenOffEventIds.has(e.id)
+      ) {
+        pendingDeparture[e.from.player]![e.resource] += 1;
       }
     }
     return game.resources.map((bag, p) => {
       const out = { ...bag };
       for (const r of RESOURCES) {
-        out[r] = Math.max(0, (bag[r] ?? 0) - arriving[p]![r] + departing[p]![r]);
+        out[r] = Math.max(0, (bag[r] ?? 0) - arriving[p]![r] + pendingDeparture[p]![r]);
       }
       return out;
     });
-  }, [game, activeFlyEvents, flownEventIds]);
+  }, [game, activeFlyEvents, flownEventIds, takenOffEventIds]);
 
   const displayedGame = useMemo<GameState | null>(
     () => (game && displayedResources ? { ...game, resources: displayedResources } : game),
     [game, displayedResources],
   );
+
+  const handleCardTakeoff = useCallback((eventId: string) => {
+    setTakenOffEventIds((prev) => {
+      if (prev.has(eventId)) return prev;
+      const next = new Set(prev);
+      next.add(eventId);
+      return next;
+    });
+  }, []);
 
   const handleCardLanded = useCallback((eventId: string) => {
     setFlownEventIds((prev) => {
@@ -1536,6 +1551,7 @@ export default function PlayApp() {
                   svgRef={boardSvgRef}
                   viewerIndex={playerIndex}
                   flownEventIds={flownEventIds}
+                  onCardTakeoff={handleCardTakeoff}
                   onCardLanded={handleCardLanded}
                 />
                 <AnimatePresence>

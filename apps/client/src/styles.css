@@ -2172,8 +2172,13 @@ label.field span {
   --cardH: 3.05rem;
   --offset: 0.5rem;
   --stack: 1;
+  --maxLen: 6rem;
+  --eff-offset: min(
+    var(--offset),
+    max(0px, (var(--maxLen) - var(--cardW)) / max(1, var(--stack) - 1))
+  );
   position: relative;
-  width: calc(var(--cardW) + (max(1, var(--stack)) - 1) * var(--offset));
+  width: calc(var(--cardW) + (max(1, var(--stack)) - 1) * var(--eff-offset));
   height: var(--cardH);
   flex-shrink: 0;
   isolation: isolate;
@@ -2183,18 +2188,21 @@ label.field span {
   --cardW: 2.75rem;
   --cardH: 3.4rem;
   --offset: 0.56rem;
+  --maxLen: 7rem;
 }
 
 .resource-stack--sm {
   --cardW: 1.9rem;
   --cardH: 2.45rem;
   --offset: 0.36rem;
+  --maxLen: 4.4rem;
 }
 
 .resource-stack--xs {
   --cardW: 1.4rem;
   --cardH: 1.8rem;
   --offset: 0.28rem;
+  --maxLen: 3.2rem;
 }
 
 .card-fly-overlay {
@@ -2449,7 +2457,7 @@ label.field span {
   --i: 0;
   position: absolute;
   top: 0;
-  left: calc(var(--i) * var(--offset));
+  left: calc(var(--i) * var(--eff-offset));
   width: var(--cardW);
   height: var(--cardH);
   border-radius: 5px;
@@ -2464,24 +2472,28 @@ label.field span {
 
 .resource-stack--vertical {
   --voffset: calc(var(--offset) * 0.5);
+  --eff-voffset: min(
+    var(--voffset),
+    max(0px, (var(--maxLen) - var(--cardH)) / max(1, var(--stack) - 1))
+  );
   width: var(--cardW);
-  height: calc(var(--cardH) + (max(1, var(--stack)) - 1) * var(--voffset));
+  height: calc(var(--cardH) + (max(1, var(--stack)) - 1) * var(--eff-voffset));
 }
 
 .resource-stack--vertical .resource-stack-card {
   left: 0;
-  top: calc(var(--i) * var(--voffset));
+  top: calc(var(--i) * var(--eff-voffset));
 }
 
 .resource-stack--vertical .resource-stack-top {
   left: 0;
-  top: calc((max(1, var(--stack)) - 1) * var(--voffset));
+  top: calc((max(1, var(--stack)) - 1) * var(--eff-voffset));
 }
 
 .resource-stack-top {
   position: absolute;
   top: 0;
-  left: calc((max(1, var(--stack)) - 1) * var(--offset));
+  left: calc((max(1, var(--stack)) - 1) * var(--eff-offset));
   width: var(--cardW);
   height: var(--cardH);
   border-radius: 5px;
@@ -2534,6 +2546,14 @@ label.field span {
 }
 .resource-stack--ore {
   --stackBg: linear-gradient(160deg, #a1a8b0 0%, #5e6670 55%, #2f363f 100%);
+}
+.resource-stack--dev {
+  --stackBg: linear-gradient(160deg, #d6b67a 0%, #a8843d 50%, #5e421a 100%);
+}
+.resource-stack-dev-glyph {
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 1px rgba(40, 22, 8, 0.45));
 }
 
 .divider {

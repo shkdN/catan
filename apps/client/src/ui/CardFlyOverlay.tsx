@@ -14,6 +14,7 @@ type Props = {
   svgRef: RefObject<SVGSVGElement>;
   viewerIndex: number;
   flownEventIds: Set<string>;
+  onCardTakeoff: (eventId: string) => void;
   onCardLanded: (eventId: string) => void;
 };
 
@@ -68,6 +69,7 @@ export function CardFlyOverlay({
   svgRef,
   viewerIndex,
   flownEventIds,
+  onCardTakeoff,
   onCardLanded,
 }: Props) {
   const reduceMotion = useReducedMotion() ?? false;
@@ -116,6 +118,7 @@ export function CardFlyOverlay({
               svgRef={svgRef}
               viewerIndex={viewerIndex}
               reduceMotion={reduceMotion}
+              onTakeoff={() => onCardTakeoff(event.id)}
               onDone={(impact) => handleDone(event, impact)}
             />
           ))}

@@ -35,7 +35,7 @@ export function ResourceStack({
   orientation = 'horizontal',
 }: Props) {
   const safeCount = Math.max(0, count)
-  const visible = Math.max(1, Math.min(safeCount, 6))
+  const visible = Math.max(1, Math.min(safeCount, 30))
   const classes = [
     'resource-stack',
     `resource-stack--${resource}`,
