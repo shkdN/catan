@@ -14,7 +14,11 @@ import type {
   TeamLabel,
   WireServerMessage,
 } from "@catan/shared";
-import { TEAM_LAYOUT_2V2, VP_TO_WIN_MIN_2V2 } from "@catan/shared";
+import {
+  DEFAULT_LOBBY_TEAM_LAYOUT_4,
+  isBalancedTwoVTwoFour,
+  VP_TO_WIN_MIN_2V2,
+} from "@catan/shared";
 import type { GameState, SerializedGameState } from "@catan/engine";
 import {
   canPay,
@@ -110,11 +114,10 @@ export default function PlayApp() {
   const [roomCode, setRoomCode] = useState("");
   const [playerSecret, setPlayerSecret] = useState("");
   const [playerIndex, setPlayerIndex] = useState<number | null>(null);
+  const [hostPlayerIndex, setHostPlayerIndex] = useState<number | null>(null);
   const [playerNames, setPlayerNames] = useState<string[]>([]);
   const [playerIsBot, setPlayerIsBot] = useState<boolean[]>([]);
-  const [playerBotDifficulty, setPlayerBotDifficulty] = useState<
-    (BotDifficulty | null)[]
-  >([]);
+  const [playerBotDifficulty, setPlayerBotDifficulty] = useState<(BotDifficulty | null)[]>([]);
   const [playerColorIndices, setPlayerColorIndices] = useState<PlayerColorIndex[]>([]);
   const [aiBotAvailable, setAiBotAvailable] = useState(false);
   const [name, setName] = useState(() => readStoredPlayerName() ?? generateRandomName());
@@ -126,7 +129,9 @@ export default function PlayApp() {
   const [victoryPointsToWin, setVictoryPointsToWin] = useState<number>(10);
   const [beginnerMap, setBeginnerMap] = useState(false);
   const [gameMode, setGameMode] = useState<GameMode>("ffa");
-  const [teamLayout, setTeamLayout] = useState<TeamLabel[]>(() => [...TEAM_LAYOUT_2V2]);
+  const [teamLayout, setTeamLayout] = useState<TeamLabel[]>(() => [...DEFAULT_LOBBY_TEAM_LAYOUT_4]);
+  const teamLayoutRef = useRef<TeamLabel[]>(teamLayout);
+  teamLayoutRef.current = teamLayout;
   const [roomRollPhaseSecondsPerTurn, setRoomRollPhaseSecondsPerTurn] = useState<number | null>(
     null,
   );
@@ -454,24 +459,30 @@ export default function PlayApp() {
     [socket],
   );
 
+  const isHost = useMemo(() => {
+    if (!socket || !roomCode || !playerSecret || playerIndex === null) return false;
+    if (hostPlayerIndex !== null) return playerIndex === hostPlayerIndex;
+    return playerIndex === 0;
+  }, [socket, roomCode, playerSecret, playerIndex, hostPlayerIndex]);
+
   const handleStartCountChange = useCallback(
     (v: 2 | 3 | 4) => {
       setStartCount(v);
-      if (socket && roomCode && playerIndex === 0 && !game) {
+      if (socket && roomCode && isHost && !game) {
         socket.emit("msg", { type: "SET_ROOM_EXPECTED_PLAYERS", expectedPlayerCount: v });
       }
     },
-    [socket, roomCode, playerIndex, game],
+    [socket, roomCode, isHost, game],
   );
 
   const handleVictoryPointsToWinChange = useCallback(
     (v: number) => {
       setVictoryPointsToWin(v);
-      if (socket && roomCode && playerIndex === 0 && !game) {
+      if (socket && roomCode && isHost && !game) {
         socket.emit("msg", { type: "SET_ROOM_VICTORY_POINTS_TO_WIN", victoryPointsToWin: v });
       }
     },
-    [socket, roomCode, playerIndex, game],
+    [socket, roomCode, isHost, game],
   );
 
   const handleGameModeChange = useCallback(
@@ -480,36 +491,34 @@ export default function PlayApp() {
       if (mode === "2v2") {
         setStartCount(4);
         setVictoryPointsToWin((prev) => Math.max(prev, VP_TO_WIN_MIN_2V2));
-        setTeamLayout([...TEAM_LAYOUT_2V2]);
+        setTeamLayout([...DEFAULT_LOBBY_TEAM_LAYOUT_4]);
       }
-      if (socket && roomCode && playerIndex === 0 && !game) {
+      if (socket && roomCode && isHost && !game) {
         socket.emit("msg", { type: "SET_ROOM_GAME_MODE", gameMode: mode });
       }
     },
-    [socket, roomCode, playerIndex, game],
+    [socket, roomCode, isHost, game],
   );
 
   const handleTeamLabelChange = useCallback(
     (seatIndex: number, label: TeamLabel) => {
-      let nextLayout: TeamLabel[] | null = null;
-      setTeamLayout((prev) => {
-        if (seatIndex < 0 || seatIndex >= prev.length) return prev;
-        if (prev[seatIndex] === label) return prev;
-        const next = [...prev];
-        next[seatIndex] = label;
-        nextLayout = next;
-        return next;
-      });
-      if (nextLayout && socket && roomCode && playerIndex === 0 && !game) {
-        socket.emit("msg", { type: "SET_ROOM_TEAM_LAYOUT", teamLayout: nextLayout });
+      const prev = teamLayoutRef.current;
+      if (seatIndex < 0 || seatIndex >= prev.length) return;
+      if (prev[seatIndex] === label) return;
+      const next = [...prev];
+      next[seatIndex] = label;
+      teamLayoutRef.current = next;
+      setTeamLayout(next);
+      if (socket && roomCode && isHost && !game) {
+        socket.emit("msg", { type: "SET_ROOM_TEAM_LAYOUT", teamLayout: next });
       }
     },
-    [socket, roomCode, playerIndex, game],
+    [socket, roomCode, isHost, game],
   );
 
   const emitPhaseTimers = useCallback(
     (roll: number | null, main: number | null, discard: number | null) => {
-      if (socket && roomCode && playerIndex === 0 && !game) {
+      if (socket && roomCode && isHost && !game) {
         socket.emit("msg", {
           type: "SET_ROOM_PHASE_TIMERS",
           rollPhaseSecondsPerTurn: roll,
@@ -518,7 +527,7 @@ export default function PlayApp() {
         });
       }
     },
-    [socket, roomCode, playerIndex, game],
+    [socket, roomCode, isHost, game],
   );
 
   const handleRoomRollPhaseSecondsChange = useCallback(
@@ -558,11 +567,8 @@ export default function PlayApp() {
         showLobbyToast("2v2 mode requires exactly 4 players.", "error");
         return;
       }
-      const layoutValid =
-        teamLayout.length === TEAM_LAYOUT_2V2.length &&
-        teamLayout.every((l, i) => l === TEAM_LAYOUT_2V2[i]);
-      if (!layoutValid) {
-        showLobbyToast("2v2 seats must be Team B, A, A, B.", "error");
+      if (!isBalancedTwoVTwoFour(teamLayout)) {
+        showLobbyToast("2v2 needs two Team A seats and two Team B seats.", "error");
         return;
       }
       if (victoryPointsToWin < VP_TO_WIN_MIN_2V2) {
@@ -784,9 +790,7 @@ export default function PlayApp() {
           Array.isArray(m.playerNames) &&
           m.playerBotDifficulty.length === m.playerNames.length
         ) {
-          setPlayerBotDifficulty(
-            m.playerBotDifficulty as (BotDifficulty | null)[],
-          );
+          setPlayerBotDifficulty(m.playerBotDifficulty as (BotDifficulty | null)[]);
         } else if (Array.isArray(m.playerNames)) {
           setPlayerBotDifficulty(m.playerNames.map(() => null));
         }
@@ -819,6 +823,34 @@ export default function PlayApp() {
           m.roomTeamLayout.every((l) => l === "A" || l === "B")
         ) {
           setTeamLayout(m.roomTeamLayout as TeamLabel[]);
+        }
+        if (typeof m.hostPlayerIndex === "number") {
+          setHostPlayerIndex(m.hostPlayerIndex);
+        }
+        if (typeof m.yourPlayerIndex === "number") {
+          setPlayerIndex(m.yourPlayerIndex);
+          const stored = (() => {
+            try {
+              return localStorage.getItem("catanSession");
+            } catch {
+              return null;
+            }
+          })();
+          if (stored) {
+            try {
+              const o = JSON.parse(stored) as { roomCode?: string; playerSecret?: string };
+              if (o.playerSecret) {
+                localStorage.setItem(
+                  "catanSession",
+                  JSON.stringify({
+                    ...o,
+                    playerIndex: m.yourPlayerIndex,
+                  }),
+                );
+              }
+            } catch {
+            }
+          }
         }
         if (m.roomRollPhaseSecondsPerTurn !== undefined) {
           setRoomRollPhaseSecondsPerTurn(m.roomRollPhaseSecondsPerTurn);
@@ -885,11 +917,6 @@ export default function PlayApp() {
     const id = window.setInterval(tick, 4000);
     return () => window.clearInterval(id);
   }, [socket, roomCode, game, location.pathname]);
-
-  const isHost = useMemo(() => {
-    if (!socket || !roomCode || !playerSecret || playerIndex !== 0) return false;
-    return true;
-  }, [socket, roomCode, playerSecret, playerIndex]);
 
   const active = game && playerIndex !== null && game.activePlayer === playerIndex;
 
@@ -1012,10 +1039,7 @@ export default function PlayApp() {
   );
 
   const lobbyPlayerBotDifficultyPadded = useMemo<(BotDifficulty | null)[]>(
-    () =>
-      playerNames.map((_, i) =>
-        playerIsBot[i] ? (playerBotDifficulty[i] ?? "hard") : null,
-      ),
+    () => playerNames.map((_, i) => (playerIsBot[i] ? (playerBotDifficulty[i] ?? "hard") : null)),
     [playerNames, playerIsBot, playerBotDifficulty],
   );
 
@@ -1432,6 +1456,7 @@ export default function PlayApp() {
                 aiBotAvailable={aiBotAvailable}
                 chatMessages={chatMessages}
                 onSendChat={sendChat}
+                hostPlayerIndex={hostPlayerIndex}
               />
             ) : onHomePath && roomCode ? (
               <p className="connecting">Entering room…</p>
@@ -1494,6 +1519,7 @@ export default function PlayApp() {
                 aiBotAvailable={aiBotAvailable}
                 chatMessages={chatMessages}
                 onSendChat={sendChat}
+                hostPlayerIndex={hostPlayerIndex}
               />
             ) : null}
           </>

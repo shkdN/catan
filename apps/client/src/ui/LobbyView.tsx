@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState, type ChangeEvent } from "react";
-import { TEAM_LAYOUT_2V2, VP_TO_WIN_MIN_2V2 } from "@catan/shared";
+import { isBalancedTwoVTwoFour, VP_TO_WIN_MIN_2V2 } from "@catan/shared";
 import { ToggleSwitch } from "./ToggleSwitch";
 import { Select } from "./Select";
 import { MenuHero } from "./menu/MenuHero";
@@ -14,7 +14,6 @@ import type { HostControlsProps, LobbyViewProps } from "./lobbyView.types";
 
 const VP_MIN_FFA = 3;
 const VP_MAX = 50;
-const REQUIRED_2V2_LAYOUT_LABEL = TEAM_LAYOUT_2V2.join("-");
 
 const PHASE_TIMER_OPTS: { value: string; label: string }[] = [
   { value: "", label: "No limit" },
@@ -89,10 +88,7 @@ function HostLobbyControls({
     [victoryPointsToWin, setVictoryPointsToWin, clampVictoryPoints],
   );
 
-  const teamLayoutValid =
-    gameMode !== "2v2" ||
-    (teamLayout.length === TEAM_LAYOUT_2V2.length &&
-      teamLayout.every((l, i) => l === TEAM_LAYOUT_2V2[i]));
+  const teamLayoutValid = gameMode !== "2v2" || isBalancedTwoVTwoFour(teamLayout);
 
   return (
     <div className="lobby-host-settings">
@@ -246,29 +242,31 @@ function HostLobbyControls({
           </div>
         </div>
       </div>
-      {gameMode === "2v2" ? (
-        <div
-          className={`lobby-team-banner lobby-team-banner--${teamLayoutValid ? "ok" : "warn"}`}
-          role="status"
+      <div className="lobby-host-start-stack">
+        {gameMode === "2v2" ? (
+          <div
+            className={`lobby-team-banner lobby-team-banner--${teamLayoutValid ? "ok" : "warn"}`}
+            role="status"
+          >
+            {teamLayoutValid
+              ? "Teams ready!!"
+              : "Pick two seats for Team A and two for Team B before starting."}
+          </div>
+        ) : null}
+        <button
+          type="button"
+          className="btn-primary lobby-start-btn glow-bronze"
+          onClick={onStartGame}
+          disabled={gameMode === "2v2" && !teamLayoutValid}
+          title={
+            gameMode === "2v2" && !teamLayoutValid
+              ? "Assign two players to Team A and two to Team B"
+              : undefined
+          }
         >
-          {teamLayoutValid
-            ? `Teams ready: seats ${REQUIRED_2V2_LAYOUT_LABEL}.`
-            : `Seat order must be ${REQUIRED_2V2_LAYOUT_LABEL} — use the team toggles on each seat to match.`}
-        </div>
-      ) : null}
-      <button
-        type="button"
-        className="btn-primary lobby-start-btn glow-bronze"
-        onClick={onStartGame}
-        disabled={gameMode === "2v2" && !teamLayoutValid}
-        title={
-          gameMode === "2v2" && !teamLayoutValid
-            ? `Set seats to ${REQUIRED_2V2_LAYOUT_LABEL} before starting`
-            : undefined
-        }
-      >
-        Start the Match
-      </button>
+          Start the Match
+        </button>
+      </div>
     </div>
   );
 }
@@ -309,6 +307,7 @@ function InRoomLobbyCard({
   chatMessages,
   onSendChat,
   version,
+  hostPlayerIndex,
 }: Pick<
   LobbyViewProps,
   | "roomCode"
@@ -346,6 +345,7 @@ function InRoomLobbyCard({
   | "aiBotAvailable"
   | "chatMessages"
   | "onSendChat"
+  | "hostPlayerIndex"
 >) {
   const ids = useId();
   const inviteUrl = useMemo(() => `${window.location.origin}/room/${roomCode}`, [roomCode]);
@@ -372,6 +372,7 @@ function InRoomLobbyCard({
               lobbyPlayerBotDifficulty={lobbyPlayerBotDifficulty}
               viewerPlayerIndex={viewerPlayerIndex}
               isHost={isHost}
+              hostSeatIndex={hostPlayerIndex ?? 0}
               onKickPlayer={onKickPlayer}
               onSetPlayerColor={onSetPlayerColor}
               onSetBotLobby={onSetBotLobby}
@@ -400,6 +401,8 @@ function InRoomLobbyCard({
                 roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
                 roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
                 gameMode={gameMode}
+                lobbyPlayerNames={lobbyPlayerNames}
+                teamLayout={teamLayout}
               />
             ) : null}
           </section>
@@ -429,7 +432,6 @@ function InRoomLobbyCard({
                 gameMode={gameMode}
                 setGameMode={setGameMode}
                 teamLayout={teamLayout}
-                setTeamLabelAt={setTeamLabelAt}
                 beginnerMap={beginnerMap}
                 setBeginnerMap={setBeginnerMap}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
@@ -495,6 +497,7 @@ function LobbyHomePanel({
   aiBotAvailable,
   chatMessages,
   onSendChat,
+  hostPlayerIndex,
 }: Omit<LobbyViewProps, "roomCardOnly">) {
   const [hostOpen, setHostOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
@@ -538,6 +541,7 @@ function LobbyHomePanel({
         chatMessages={chatMessages}
         onSendChat={onSendChat}
         version={version}
+        hostPlayerIndex={hostPlayerIndex}
       />
     );
   }
@@ -622,6 +626,7 @@ export function LobbyView({ roomCardOnly = false, ...rest }: LobbyViewProps) {
         chatMessages={rest.chatMessages}
         onSendChat={rest.onSendChat}
         version={rest.version}
+        hostPlayerIndex={rest.hostPlayerIndex}
       />
     );
   }

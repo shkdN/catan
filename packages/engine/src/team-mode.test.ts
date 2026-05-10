@@ -1,3 +1,4 @@
+import { lobbySeatPermutationForEngineOrder } from "@catan/shared";
 import { describe, expect, it } from "vitest";
 import { applyCommand, createGameState } from "./index.js";
 import {
@@ -11,6 +12,12 @@ import type { GameState } from "./game-types.js";
 function newTeamGame(victoryPointsToWin = 17): GameState {
   return createGameState(4, 1234, true, victoryPointsToWin, "2v2", ["B", "A", "A", "B"]);
 }
+
+describe("lobbySeatPermutationForEngineOrder", () => {
+  it("orders lobby seats into engine B,A,A,B", () => {
+    expect(lobbySeatPermutationForEngineOrder(["A", "A", "B", "B"])).toEqual([2, 0, 1, 3]);
+  });
+});
 
 describe("2v2 createGameState", () => {
   it("starts with seat 0 (Team B) acting first so the snake setup yields B,A,A,B,B,A,A,B", () => {

@@ -1,7 +1,20 @@
+import { isBalancedTwoVTwoFour, type TeamLabel } from "@catan/shared";
 import type { LobbyGameSettingsPreviewProps } from "./lobbyGameSettingsPreview.types";
 
 function timerLabel(seconds: number | null): string {
   return seconds == null ? "No limit" : `${seconds} seconds`;
+}
+
+function teamSummary(names: string[], layout: TeamLabel[]): string {
+  const a = names
+    .map((n, i) => ({ n: n.trim(), t: layout[i] }))
+    .filter((x) => x.n && x.t === "A")
+    .map((x) => x.n);
+  const b = names
+    .map((n, i) => ({ n: n.trim(), t: layout[i] }))
+    .filter((x) => x.n && x.t === "B")
+    .map((x) => x.n);
+  return `A: ${a.join(", ")} · B: ${b.join(", ")}`;
 }
 
 export function LobbyGameSettingsPreview({
@@ -13,7 +26,17 @@ export function LobbyGameSettingsPreview({
   roomMainPhaseSecondsPerTurn,
   roomDiscardPhaseSecondsPerTurn,
   gameMode,
+  lobbyPlayerNames,
+  teamLayout,
 }: LobbyGameSettingsPreviewProps) {
+  const showTeams =
+    gameMode === "2v2" &&
+    lobbyPlayerNames &&
+    teamLayout &&
+    lobbyPlayerNames.length >= 4 &&
+    teamLayout.length >= 4 &&
+    isBalancedTwoVTwoFour(teamLayout);
+
   return (
     <section className="lobby-settings-preview" aria-label="Game settings">
       <p className="lobby-settings-preview-title engraved-ink">Match Rules</p>
@@ -62,6 +85,14 @@ export function LobbyGameSettingsPreview({
           <span className="lobby-settings-preview-label">Visibility</span>
           <span className="lobby-settings-preview-value">{roomPublic ? "Public" : "Private"}</span>
         </div>
+        {showTeams && lobbyPlayerNames && teamLayout ? (
+          <div className="lobby-settings-preview-row lobby-settings-preview-row--wide">
+            <span className="lobby-settings-preview-label">Teams</span>
+            <span className="lobby-settings-preview-value lobby-settings-preview-value--teams">
+              {teamSummary(lobbyPlayerNames, teamLayout)}
+            </span>
+          </div>
+        ) : null}
       </div>
     </section>
   );

@@ -1622,7 +1622,6 @@ a {
 }
 
 .lobby-team-banner {
-  margin-top: 12px;
   padding: 8px 12px;
   border-radius: 6px;
   font-size: 0.85rem;
@@ -1639,6 +1638,152 @@ a {
   color: #b34a14;
   background: rgba(179, 74, 20, 0.08);
   border-color: rgba(179, 74, 20, 0.35);
+}
+
+.lobby-host-start-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  align-self: center;
+  width: 100%;
+  max-width: 360px;
+  gap: 10px;
+}
+
+.lobby-host-start-stack .lobby-team-banner {
+  margin: 0;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 54px;
+  padding: 14px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-radius: 6px;
+  border-width: 2px;
+  border-style: solid;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+}
+
+.lobby-host-start-stack .lobby-team-banner--ok {
+  background: linear-gradient(180deg, rgba(232, 251, 232, 0.95) 0%, rgba(196, 228, 200, 0.55) 100%);
+  border-color: rgba(47, 125, 50, 0.55);
+}
+
+.lobby-host-start-stack .lobby-team-banner--warn {
+  background: linear-gradient(180deg, rgba(255, 244, 232, 0.95) 0%, rgba(248, 214, 188, 0.55) 100%);
+  border-color: rgba(179, 74, 20, 0.55);
+}
+
+.lobby-host-start-stack .lobby-start-btn {
+  align-self: stretch;
+  max-width: none;
+  width: 100%;
+}
+
+.lobby-crest-team-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  flex-shrink: 0;
+  align-self: center;
+  min-width: 76px;
+}
+
+.lobby-crest-team-pick-caption {
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--wood-mid);
+  font-weight: 600;
+  text-align: center;
+  margin: 0;
+  line-height: 1;
+}
+
+.lobby-crest-team-pick-toggle {
+  appearance: none;
+  margin: 0;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  border-style: solid;
+  border-width: 1.5px;
+  line-height: 1.15;
+  white-space: nowrap;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 2px 6px rgba(28, 14, 0, 0.18);
+  transition:
+    filter 0.12s ease,
+    transform 0.08s ease,
+    box-shadow 0.12s ease;
+}
+
+.lobby-crest-team-pick-toggle--a {
+  color: #1e5a22;
+  border-color: rgba(47, 125, 50, 0.65);
+  background: linear-gradient(180deg, rgba(232, 251, 232, 0.95) 0%, rgba(176, 216, 178, 0.85) 100%);
+}
+
+.lobby-crest-team-pick-toggle--b {
+  color: #4a2f8a;
+  border-color: rgba(106, 63, 187, 0.65);
+  background: linear-gradient(180deg, rgba(242, 236, 255, 0.95) 0%, rgba(206, 188, 242, 0.82) 100%);
+}
+
+.lobby-crest-team-pick-toggle:hover {
+  filter: brightness(1.04);
+}
+
+.lobby-crest-team-pick-toggle:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 0 2px rgba(230, 180, 88, 0.45),
+    0 2px 8px rgba(28, 14, 0, 0.22);
+}
+
+.lobby-crest-team-pick-toggle:active {
+  transform: translateY(1px);
+}
+
+.lobby-crest-team-pick-display {
+  display: block;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-align: center;
+  line-height: 1.15;
+  white-space: nowrap;
+  border-style: solid;
+  border-width: 1.5px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.lobby-crest-team-pick-display--a {
+  color: #1e5a22;
+  border-color: rgba(47, 125, 50, 0.5);
+  background: linear-gradient(180deg, rgba(245, 252, 245, 0.9) 0%, rgba(200, 228, 202, 0.65) 100%);
+}
+
+.lobby-crest-team-pick-display--b {
+  color: #4a2f8a;
+  border-color: rgba(106, 63, 187, 0.5);
+  background: linear-gradient(180deg, rgba(248, 244, 255, 0.9) 0%, rgba(218, 206, 246, 0.65) 100%);
 }
 
 .player-roster-team-totals {
@@ -1754,7 +1899,6 @@ a {
   border-color: rgba(184, 134, 11, 0.75);
 }
 
-
 /**
  * Empty-seat trigger: same medieval parchment row as the static placeholder,
  * but with a bronze "+" glyph and an explicit "Add a bot" call to action so
@@ -1794,7 +1938,9 @@ a {
 .lobby-empty-seat-placeholder {
   border-color: rgba(184, 134, 11, 0.55);
   background: rgba(184, 134, 11, 0.07);
-  transition: border-color 140ms ease, background 140ms ease;
+  transition:
+    border-color 140ms ease,
+    background 140ms ease;
 }
 
 .lobby-empty-seat-glyph {
@@ -1820,7 +1966,6 @@ a {
  * row a subtle press/lift so the floating popover clearly belongs to it.
  */
 .lobby-crest-item--popover-open {
-  z-index: 50;
   border-color: var(--color-bronze, #b8860b);
 }
 
@@ -1839,15 +1984,11 @@ a {
  * above the rest of the roster. Width matches the seat row.
  */
 .lobby-add-bot-popover {
-  position: absolute;
-  z-index: 50;
-  top: calc(100% + 8px);
-  left: 0;
-  right: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
   padding: 8px;
+  box-sizing: border-box;
   background: linear-gradient(180deg, #f5e6c0 0%, #e6cfa1 100%);
   border: 1px solid rgba(60, 36, 10, 0.45);
   border-radius: 6px;
@@ -1894,8 +2035,11 @@ a {
   background: linear-gradient(180deg, #fbf1d4 0%, #ecd9ad 100%);
   color: inherit;
   font: inherit;
-  transition: background 140ms ease, border-color 140ms ease,
-    transform 80ms ease, box-shadow 140ms ease;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease,
+    transform 80ms ease,
+    box-shadow 140ms ease;
 }
 
 .lobby-add-bot-option:hover,
@@ -7523,7 +7667,6 @@ code {
   transform: scale(0.98);
 }
 
-
 /* =========================================================================
    PHASE 2 — Menu hero, action tiles, modal dialogs, crests, wax seal,
    in-room lobby scroll, public-rooms grid. Everything degrades gracefully
@@ -8292,6 +8435,19 @@ code {
   font-weight: 600;
 }
 
+.lobby-settings-preview-row--wide {
+  grid-column: 1 / -1;
+  align-items: flex-start;
+}
+
+.lobby-settings-preview-value--teams {
+  max-width: min(100%, 520px);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: right;
+}
+
 /* ---------- Crest roster ---------- */
 .lobby-crest-roster {
   display: flex;
@@ -8322,7 +8478,7 @@ code {
 
 .lobby-crest-item {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 14px;
   padding: 10px 14px;
@@ -8389,9 +8545,12 @@ code {
 }
 
 .lobby-crest-meta {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  row-gap: 6px;
+  min-width: 0;
   font-size: 12px;
   color: var(--ink-muted);
   letter-spacing: 0.04em;
@@ -8420,6 +8579,7 @@ code {
 
 .lobby-crest-item-actions {
   display: inline-flex;
+  flex-shrink: 0;
   gap: 6px;
   align-items: center;
 }
@@ -8706,7 +8866,6 @@ code {
     letter-spacing: 0.1em;
   }
 }
-
 
 /* =========================================================================
    Designed Select — custom dropdown (replaces native <select>) so the

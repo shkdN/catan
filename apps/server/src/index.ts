@@ -14,10 +14,13 @@ import { createPersistence, type PersistedRoom } from "./persistence.js";
 import { generateRandomName } from "./random-name.js";
 import {
   BOT_DIFFICULTIES,
+  DEFAULT_LOBBY_TEAM_LAYOUT_4,
   PLAYER_COLOR_SLOTS,
   RESOURCES,
   TEAM_LAYOUT_2V2,
   VP_TO_WIN_MIN_2V2,
+  isBalancedTwoVTwoFour,
+  lobbySeatPermutationForEngineOrder,
   type BotDifficulty,
   type DevCardKind,
   type GameCommand,
@@ -106,10 +109,7 @@ function nextAvailableColor(room: Room): PlayerColorIndex {
 }
 
 const rooms = new Map<string, Room>();
-const socketPlayer = new Map<
-  string,
-  { roomCode: string; secret: string }
->();
+const socketPlayer = new Map<string, { roomCode: string; secret: string }>();
 
 const persistence = createPersistence();
 
@@ -172,7 +172,7 @@ function restoreRoomFromPersistence(p: PersistedRoom): Room {
     victoryPointsToWin: p.victoryPointsToWin,
     gameMode: p.gameMode ?? "ffa",
     teamLayout:
-      p.teamLayout && p.teamLayout.length > 0 ? [...p.teamLayout] : [...TEAM_LAYOUT_2V2],
+      p.teamLayout && p.teamLayout.length > 0 ? [...p.teamLayout] : [...DEFAULT_LOBBY_TEAM_LAYOUT_4],
     rollPhaseSecondsPerTurn: p.rollPhaseSecondsPerTurn,
     mainPhaseSecondsPerTurn: p.mainPhaseSecondsPerTurn,
     discardPhaseSecondsPerTurn: p.discardPhaseSecondsPerTurn,
@@ -271,7 +271,8 @@ function emitRoomState(room: Room, io: Server): void {
   const rollOn = room.rollPhaseSecondsPerTurn != null && room.rollPhaseSecondsPerTurn > 0;
   const mainOn = room.mainPhaseSecondsPerTurn != null && room.mainPhaseSecondsPerTurn > 0;
   const discardOn = room.discardPhaseSecondsPerTurn != null && room.discardPhaseSecondsPerTurn > 0;
-  const msg: WireServerMessage = {
+  const hostPlayerIndex = room.players.findIndex((p) => p.secret === room.hostSecret);
+  const baseMsg: Extract<WireServerMessage, { type: "STATE" }> = {
     type: "STATE",
     state: raw,
     version: room.version,
@@ -296,8 +297,11 @@ function emitRoomState(room: Room, io: Server): void {
     aiBotAvailable: aiBotConfigured(),
     roomGameMode: room.gameMode,
     roomTeamLayout: [...room.teamLayout],
+    hostPlayerIndex: hostPlayerIndex >= 0 ? hostPlayerIndex : undefined,
   };
-  for (const p of room.players) {
+  for (let pi = 0; pi < room.players.length; pi++) {
+    const p = room.players[pi]!;
+    const msg: WireServerMessage = { ...baseMsg, yourPlayerIndex: pi };
     for (const sid of p.socketIds) io.to(sid).emit("msg", msg);
   }
   persistence.saveRoom(snapshotRoomForPersistence(room));
@@ -338,8 +342,7 @@ function emitBotChat(room: Room, io: Server, playerIndex: number, text: string):
 function botDrainOpts(room: Room, io: Server) {
   return {
     playerNames: room.players.map((p) => p.name),
-    emitChat: (playerIndex: number, text: string) =>
-      emitBotChat(room, io, playerIndex, text),
+    emitChat: (playerIndex: number, text: string) => emitBotChat(room, io, playerIndex, text),
     recentChat: () => room.chatLog.slice(),
   };
 }
@@ -349,7 +352,11 @@ function broadcastRoom(room: Room, io: Server): void {
   drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
 }
 
-function emitPlayerPresence(io: Server, roomCode: string, msg: Extract<WireServerMessage, { type: "PLAYER_PRESENCE" }>): void {
+function emitPlayerPresence(
+  io: Server,
+  roomCode: string,
+  msg: Extract<WireServerMessage, { type: "PLAYER_PRESENCE" }>,
+): void {
   io.to(roomCode).emit("msg", msg);
 }
 
@@ -731,7 +738,7 @@ io.on("connection", (socket) => {
         expectedPlayerCount: 4,
         victoryPointsToWin: 10,
         gameMode: "ffa",
-        teamLayout: [...TEAM_LAYOUT_2V2],
+        teamLayout: [...DEFAULT_LOBBY_TEAM_LAYOUT_4],
         rollPhaseSecondsPerTurn: null,
         mainPhaseSecondsPerTurn: null,
         rollTimerDeadlineMs: null,
@@ -772,18 +779,34 @@ io.on("connection", (socket) => {
       if (!code) return;
       const room = rooms.get(code);
       if (!room) {
-        socket.emit("msg", { type: "ROOM_STATUS", roomCode: code, status: "not_found" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ROOM_STATUS",
+          roomCode: code,
+          status: "not_found",
+        } satisfies WireServerMessage);
         return;
       }
       if (room.game) {
-        socket.emit("msg", { type: "ROOM_STATUS", roomCode: code, status: "started" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ROOM_STATUS",
+          roomCode: code,
+          status: "started",
+        } satisfies WireServerMessage);
         return;
       }
       if (room.players.length >= room.expectedPlayerCount) {
-        socket.emit("msg", { type: "ROOM_STATUS", roomCode: code, status: "full" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ROOM_STATUS",
+          roomCode: code,
+          status: "full",
+        } satisfies WireServerMessage);
         return;
       }
-      socket.emit("msg", { type: "ROOM_STATUS", roomCode: code, status: "open" } satisfies WireServerMessage);
+      socket.emit("msg", {
+        type: "ROOM_STATUS",
+        roomCode: code,
+        status: "open",
+      } satisfies WireServerMessage);
       return;
     }
 
@@ -846,7 +869,11 @@ io.on("connection", (socket) => {
       }
       const idx = findPlayerIndex(room, raw.playerSecret);
       if (idx < 0) {
-        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Bad secret" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "NOT_IN_ROOM",
+          message: "Bad secret",
+        } satisfies WireServerMessage);
         return;
       }
       cancelLobbyEvict(raw.playerSecret);
@@ -897,7 +924,11 @@ io.on("connection", (socket) => {
     if (raw.type === "SET_ROOM_PUBLIC") {
       const sp = socketPlayer.get(socket.id);
       if (!sp) {
-        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "NOT_IN_ROOM",
+          message: "Join first",
+        } satisfies WireServerMessage);
         return;
       }
       const room = rooms.get(sp.roomCode);
@@ -910,11 +941,19 @@ io.on("connection", (socket) => {
         return;
       }
       if (sp.secret !== room.hostSecret) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Host only",
+        } satisfies WireServerMessage);
         return;
       }
       if (room.game) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Lobby only",
+        } satisfies WireServerMessage);
         return;
       }
       room.isPublic = raw.isPublic;
@@ -925,7 +964,11 @@ io.on("connection", (socket) => {
     if (raw.type === "SET_ROOM_EXPECTED_PLAYERS") {
       const sp = socketPlayer.get(socket.id);
       if (!sp) {
-        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "NOT_IN_ROOM",
+          message: "Join first",
+        } satisfies WireServerMessage);
         return;
       }
       const room = rooms.get(sp.roomCode);
@@ -938,11 +981,19 @@ io.on("connection", (socket) => {
         return;
       }
       if (sp.secret !== room.hostSecret) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Host only",
+        } satisfies WireServerMessage);
         return;
       }
       if (room.game) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Lobby only",
+        } satisfies WireServerMessage);
         return;
       }
       const n = raw.expectedPlayerCount;
@@ -971,7 +1022,11 @@ io.on("connection", (socket) => {
     if (raw.type === "SET_ROOM_VICTORY_POINTS_TO_WIN") {
       const sp = socketPlayer.get(socket.id);
       if (!sp) {
-        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "NOT_IN_ROOM",
+          message: "Join first",
+        } satisfies WireServerMessage);
         return;
       }
       const room = rooms.get(sp.roomCode);
@@ -984,11 +1039,19 @@ io.on("connection", (socket) => {
         return;
       }
       if (sp.secret !== room.hostSecret) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Host only",
+        } satisfies WireServerMessage);
         return;
       }
       if (room.game) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Lobby only",
+        } satisfies WireServerMessage);
         return;
       }
       const n = raw.victoryPointsToWin;
@@ -1003,7 +1066,11 @@ io.on("connection", (socket) => {
     if (raw.type === "SET_ROOM_GAME_MODE") {
       const sp = socketPlayer.get(socket.id);
       if (!sp) {
-        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "NOT_IN_ROOM",
+          message: "Join first",
+        } satisfies WireServerMessage);
         return;
       }
       const room = rooms.get(sp.roomCode);
@@ -1016,11 +1083,19 @@ io.on("connection", (socket) => {
         return;
       }
       if (sp.secret !== room.hostSecret) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Host only",
+        } satisfies WireServerMessage);
         return;
       }
       if (room.game) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Lobby only",
+        } satisfies WireServerMessage);
         return;
       }
       const m = raw.gameMode;
@@ -1040,7 +1115,7 @@ io.on("connection", (socket) => {
           room.victoryPointsToWin = VP_TO_WIN_MIN_2V2;
         }
         if (room.teamLayout.length !== 4) {
-          room.teamLayout = [...TEAM_LAYOUT_2V2];
+          room.teamLayout = [...DEFAULT_LOBBY_TEAM_LAYOUT_4];
         }
       }
       broadcastRoom(room, io);
@@ -1050,7 +1125,11 @@ io.on("connection", (socket) => {
     if (raw.type === "SET_ROOM_TEAM_LAYOUT") {
       const sp = socketPlayer.get(socket.id);
       if (!sp) {
-        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "NOT_IN_ROOM",
+          message: "Join first",
+        } satisfies WireServerMessage);
         return;
       }
       const room = rooms.get(sp.roomCode);
@@ -1063,11 +1142,19 @@ io.on("connection", (socket) => {
         return;
       }
       if (sp.secret !== room.hostSecret) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Host only",
+        } satisfies WireServerMessage);
         return;
       }
       if (room.game) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Lobby only",
+        } satisfies WireServerMessage);
         return;
       }
       const layout = raw.teamLayout;
@@ -1084,6 +1171,7 @@ io.on("connection", (socket) => {
         return;
       }
       room.teamLayout = layout.map((l) => l) as TeamLabel[];
+      room.version += 1;
       broadcastRoom(room, io);
       return;
     }
@@ -1091,7 +1179,11 @@ io.on("connection", (socket) => {
     if (raw.type === "SET_ROOM_PHASE_TIMERS") {
       const sp = socketPlayer.get(socket.id);
       if (!sp) {
-        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "NOT_IN_ROOM",
+          message: "Join first",
+        } satisfies WireServerMessage);
         return;
       }
       const room = rooms.get(sp.roomCode);
@@ -1104,11 +1196,19 @@ io.on("connection", (socket) => {
         return;
       }
       if (sp.secret !== room.hostSecret) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Host only",
+        } satisfies WireServerMessage);
         return;
       }
       if (room.game) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Lobby only",
+        } satisfies WireServerMessage);
         return;
       }
       const clampPhase = (v: number) => Math.max(10, Math.min(3600, Math.round(v)));
@@ -1140,7 +1240,11 @@ io.on("connection", (socket) => {
     if (raw.type === "SET_PLAYER_COLOR") {
       const sp = socketPlayer.get(socket.id);
       if (!sp) {
-        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "NOT_IN_ROOM",
+          message: "Join first",
+        } satisfies WireServerMessage);
         return;
       }
       const room = rooms.get(sp.roomCode);
@@ -1153,13 +1257,21 @@ io.on("connection", (socket) => {
         return;
       }
       if (room.game) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Lobby only",
+        } satisfies WireServerMessage);
         return;
       }
       const me = findPlayerIndex(room, sp.secret);
       if (me < 0) return;
       const c = raw.colorIndex;
-      if (typeof c !== "number" || c !== Math.floor(c) || !PLAYER_COLOR_SLOTS.includes(c as PlayerColorIndex)) {
+      if (
+        typeof c !== "number" ||
+        c !== Math.floor(c) ||
+        !PLAYER_COLOR_SLOTS.includes(c as PlayerColorIndex)
+      ) {
         socket.emit("msg", {
           type: "ERROR",
           code: "ILLEGAL_MOVE",
@@ -1185,7 +1297,11 @@ io.on("connection", (socket) => {
     if (raw.type === "SET_BOT_LOBBY") {
       const sp = socketPlayer.get(socket.id);
       if (!sp) {
-        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "NOT_IN_ROOM",
+          message: "Join first",
+        } satisfies WireServerMessage);
         return;
       }
       const room = rooms.get(sp.roomCode);
@@ -1198,15 +1314,28 @@ io.on("connection", (socket) => {
         return;
       }
       if (sp.secret !== room.hostSecret) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Host only",
+        } satisfies WireServerMessage);
         return;
       }
       if (room.game) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Lobby only",
+        } satisfies WireServerMessage);
         return;
       }
       const idx = raw.botPlayerIndex;
-      if (typeof idx !== "number" || idx !== Math.floor(idx) || idx < 0 || idx >= room.players.length) {
+      if (
+        typeof idx !== "number" ||
+        idx !== Math.floor(idx) ||
+        idx < 0 ||
+        idx >= room.players.length
+      ) {
         socket.emit("msg", {
           type: "ERROR",
           code: "ILLEGAL_MOVE",
@@ -1233,7 +1362,11 @@ io.on("connection", (socket) => {
         return;
       }
       const c = raw.colorIndex;
-      if (typeof c !== "number" || c !== Math.floor(c) || !PLAYER_COLOR_SLOTS.includes(c as PlayerColorIndex)) {
+      if (
+        typeof c !== "number" ||
+        c !== Math.floor(c) ||
+        !PLAYER_COLOR_SLOTS.includes(c as PlayerColorIndex)
+      ) {
         socket.emit("msg", {
           type: "ERROR",
           code: "ILLEGAL_MOVE",
@@ -1271,7 +1404,11 @@ io.on("connection", (socket) => {
     if (raw.type === "ADD_BOT") {
       const sp = socketPlayer.get(socket.id);
       if (!sp) {
-        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "NOT_IN_ROOM",
+          message: "Join first",
+        } satisfies WireServerMessage);
         return;
       }
       const room = rooms.get(sp.roomCode);
@@ -1284,11 +1421,19 @@ io.on("connection", (socket) => {
         return;
       }
       if (sp.secret !== room.hostSecret) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Host only",
+        } satisfies WireServerMessage);
         return;
       }
       if (room.game) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Lobby only",
+        } satisfies WireServerMessage);
         return;
       }
       if (room.players.length >= room.expectedPlayerCount) {
@@ -1319,7 +1464,11 @@ io.on("connection", (socket) => {
     if (raw.type === "RETURN_TO_LOBBY") {
       const sp = socketPlayer.get(socket.id);
       if (!sp) {
-        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "NOT_IN_ROOM",
+          message: "Join first",
+        } satisfies WireServerMessage);
         return;
       }
       const room = rooms.get(sp.roomCode);
@@ -1332,11 +1481,19 @@ io.on("connection", (socket) => {
         return;
       }
       if (sp.secret !== room.hostSecret) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Host only",
+        } satisfies WireServerMessage);
         return;
       }
       if (!room.game) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "No game in progress" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "No game in progress",
+        } satisfies WireServerMessage);
         return;
       }
       if (room.game.phase !== "ENDED") {
@@ -1443,7 +1600,11 @@ io.on("connection", (socket) => {
     if (raw.type === "KICK_PLAYER") {
       const sp = socketPlayer.get(socket.id);
       if (!sp) {
-        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "NOT_IN_ROOM",
+          message: "Join first",
+        } satisfies WireServerMessage);
         return;
       }
       const room = rooms.get(sp.roomCode);
@@ -1456,11 +1617,19 @@ io.on("connection", (socket) => {
         return;
       }
       if (sp.secret !== room.hostSecret) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Host only",
+        } satisfies WireServerMessage);
         return;
       }
       if (room.game) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Lobby only",
+        } satisfies WireServerMessage);
         return;
       }
       const idx = raw.playerIndex;
@@ -1473,12 +1642,21 @@ io.on("connection", (socket) => {
 
       // Notify + detach all sockets for kicked player
       for (const sid of kicked.socketIds) {
-        io.to(sid).emit("msg", { type: "KICKED", message: "You were removed from the room by the host." } satisfies WireServerMessage);
+        io.to(sid).emit("msg", {
+          type: "KICKED",
+          message: "You were removed from the room by the host.",
+        } satisfies WireServerMessage);
         socketPlayer.delete(sid);
         io.sockets.sockets.get(sid)?.leave(room.code);
       }
 
       room.players.splice(idx, 1);
+      if (room.teamLayout.length > idx) {
+        room.teamLayout.splice(idx, 1);
+      }
+      while (room.teamLayout.length < room.expectedPlayerCount) {
+        room.teamLayout.push("A");
+      }
       broadcastRoom(room, io);
       emitPlayerPresence(io, room.code, {
         type: "PLAYER_PRESENCE",
@@ -1493,7 +1671,11 @@ io.on("connection", (socket) => {
     if (raw.type === "CHAT") {
       const sp = socketPlayer.get(socket.id);
       if (!sp) {
-        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "NOT_IN_ROOM",
+          message: "Join first",
+        } satisfies WireServerMessage);
         return;
       }
       const room = rooms.get(sp.roomCode);
@@ -1526,7 +1708,11 @@ io.on("connection", (socket) => {
     if (raw.type === "COMMAND") {
       const sp = socketPlayer.get(socket.id);
       if (!sp) {
-        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "NOT_IN_ROOM",
+          message: "Join first",
+        } satisfies WireServerMessage);
         return;
       }
       const room = rooms.get(sp.roomCode);
@@ -1544,7 +1730,11 @@ io.on("connection", (socket) => {
 
       if (raw.command.type === "START_GAME") {
         if (sp.secret !== room.hostSecret) {
-          socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+          socket.emit("msg", {
+            type: "ERROR",
+            code: "INVALID_COMMAND",
+            message: "Host only",
+          } satisfies WireServerMessage);
           return;
         }
         const c = raw.command as Extract<GameCommand, { type: "START_GAME" }>;
@@ -1603,28 +1793,36 @@ io.on("connection", (socket) => {
             } satisfies WireServerMessage);
             return;
           }
-          const submittedLayout = c.teamLayout ?? room.teamLayout;
-          const layoutMatchesRoom =
-            submittedLayout.length === room.teamLayout.length &&
-            submittedLayout.every((l, i) => l === room.teamLayout[i]);
-          const layoutMatchesRequired =
-            room.teamLayout.length === TEAM_LAYOUT_2V2.length &&
-            room.teamLayout.every((l, i) => l === TEAM_LAYOUT_2V2[i]);
-          if (!layoutMatchesRoom || !layoutMatchesRequired) {
+          if (!isBalancedTwoVTwoFour(room.teamLayout)) {
             socket.emit("msg", {
               type: "ERROR",
               code: "INVALID_COMMAND",
-              message: "2v2 seats must be Team B, A, A, B (drag teams to match before starting).",
+              message: "2v2 requires two Team A seats and two Team B seats.",
             } satisfies WireServerMessage);
             return;
           }
+          let perm: number[];
+          try {
+            perm = lobbySeatPermutationForEngineOrder(room.teamLayout);
+          } catch {
+            socket.emit("msg", {
+              type: "ERROR",
+              code: "INVALID_COMMAND",
+              message: "Invalid 2v2 team assignments.",
+            } satisfies WireServerMessage);
+            return;
+          }
+          const oldPlayers = room.players;
+          room.players = perm.map((li) => oldPlayers[li]!);
+          room.teamLayout = [...TEAM_LAYOUT_2V2];
         }
         const reqRoll =
           c.rollPhaseSecondsPerTurn === undefined
             ? room.rollPhaseSecondsPerTurn
             : c.rollPhaseSecondsPerTurn === null
               ? null
-              : typeof c.rollPhaseSecondsPerTurn === "number" && Number.isFinite(c.rollPhaseSecondsPerTurn)
+              : typeof c.rollPhaseSecondsPerTurn === "number" &&
+                  Number.isFinite(c.rollPhaseSecondsPerTurn)
                 ? Math.round(c.rollPhaseSecondsPerTurn)
                 : room.rollPhaseSecondsPerTurn;
         const reqMain =
@@ -1632,7 +1830,8 @@ io.on("connection", (socket) => {
             ? room.mainPhaseSecondsPerTurn
             : c.mainPhaseSecondsPerTurn === null
               ? null
-              : typeof c.mainPhaseSecondsPerTurn === "number" && Number.isFinite(c.mainPhaseSecondsPerTurn)
+              : typeof c.mainPhaseSecondsPerTurn === "number" &&
+                  Number.isFinite(c.mainPhaseSecondsPerTurn)
                 ? Math.round(c.mainPhaseSecondsPerTurn)
                 : room.mainPhaseSecondsPerTurn;
         const reqDiscard =
@@ -1640,7 +1839,8 @@ io.on("connection", (socket) => {
             ? room.discardPhaseSecondsPerTurn
             : c.discardPhaseSecondsPerTurn === null
               ? null
-              : typeof c.discardPhaseSecondsPerTurn === "number" && Number.isFinite(c.discardPhaseSecondsPerTurn)
+              : typeof c.discardPhaseSecondsPerTurn === "number" &&
+                  Number.isFinite(c.discardPhaseSecondsPerTurn)
                 ? Math.round(c.discardPhaseSecondsPerTurn)
                 : room.discardPhaseSecondsPerTurn;
         if (
@@ -1698,7 +1898,11 @@ io.on("connection", (socket) => {
       }
 
       if (!room.game) {
-        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "No game" } satisfies WireServerMessage);
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "No game",
+        } satisfies WireServerMessage);
         return;
       }
 
@@ -1744,13 +1948,23 @@ io.on("connection", (socket) => {
           const requested = Math.floor(raw.resources[r] ?? 0);
           if (!Number.isFinite(requested) || requested === 0) continue;
           const available = room.game.bank[r] ?? 0;
-          const delta = Math.max(-room.game.resources[playerIndex]![r]!, Math.min(available, requested));
+          const delta = Math.max(
+            -room.game.resources[playerIndex]![r]!,
+            Math.min(available, requested),
+          );
           if (delta === 0) continue;
-          room.game.resources[playerIndex]![r] = (room.game.resources[playerIndex]![r] ?? 0) + delta;
+          room.game.resources[playerIndex]![r] =
+            (room.game.resources[playerIndex]![r] ?? 0) + delta;
           room.game.bank[r] = (room.game.bank[r] ?? 0) - delta;
         }
       } else {
-        const validKinds: DevCardKind[] = ["knight", "vp", "monopoly", "year_of_plenty", "road_building"];
+        const validKinds: DevCardKind[] = [
+          "knight",
+          "vp",
+          "monopoly",
+          "year_of_plenty",
+          "road_building",
+        ];
         if (!validKinds.includes(raw.kind)) return;
         const idx = room.game.devHands[playerIndex]!.length;
         room.game.devHands[playerIndex]!.push({

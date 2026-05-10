@@ -18,7 +18,6 @@ export type HostControlsProps = {
   gameMode: GameMode;
   setGameMode: (v: GameMode) => void;
   teamLayout: TeamLabel[];
-  setTeamLabelAt: (seatIndex: number, label: TeamLabel) => void;
   beginnerMap: boolean;
   setBeginnerMap: (v: boolean) => void;
   roomRollPhaseSecondsPerTurn: number | null;
@@ -83,4 +82,5 @@ export type LobbyViewProps = {
   aiBotAvailable: boolean;
   chatMessages: ChatEntry[];
   onSendChat: (text: string) => void;
+  hostPlayerIndex: number | null;
 };

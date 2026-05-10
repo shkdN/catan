@@ -23,6 +23,58 @@ export type TeamLabel = "A" | "B";
 /** Required seat layout for 2v2: seats 0 and 3 are team B, seats 1 and 2 are team A. */
 export const TEAM_LAYOUT_2V2: TeamLabel[] = ["B", "A", "A", "B"];
 
+export const DEFAULT_LOBBY_TEAM_LAYOUT_4: TeamLabel[] = ["A", "A", "B", "B"];
+
+export function lobbyTeamCounts(labels: TeamLabel[]): { a: number; b: number } {
+  let a = 0;
+  let b = 0;
+  for (const l of labels) {
+    if (l === "A") a += 1;
+    else b += 1;
+  }
+  return { a, b };
+}
+
+export function isBalancedTwoVTwoFour(labels: TeamLabel[]): boolean {
+  if (labels.length !== 4) return false;
+  const { a, b } = lobbyTeamCounts(labels);
+  return a === 2 && b === 2;
+}
+
+export function lobbySeatPermutationForEngineOrder(lobbyTeamLabels: TeamLabel[]): number[] {
+  if (lobbyTeamLabels.length !== 4) {
+    throw new Error("lobbySeatPermutationForEngineOrder requires length 4");
+  }
+  const target = TEAM_LAYOUT_2V2;
+  const aSeats = lobbyTeamLabels
+    .map((l, i) => (l === "A" ? i : -1))
+    .filter((i): i is number => i >= 0)
+    .sort((x, y) => x - y);
+  const bSeats = lobbyTeamLabels
+    .map((l, i) => (l === "B" ? i : -1))
+    .filter((i): i is number => i >= 0)
+    .sort((x, y) => x - y);
+  if (aSeats.length !== 2 || bSeats.length !== 2) {
+    throw new Error("lobbySeatPermutationForEngineOrder requires two A and two B");
+  }
+  const aQ = [...aSeats];
+  const bQ = [...bSeats];
+  const out: number[] = [];
+  for (let g = 0; g < 4; g++) {
+    const need = target[g];
+    if (need === "A") {
+      const next = aQ.shift();
+      if (next === undefined) throw new Error("engine order A");
+      out.push(next);
+    } else {
+      const next = bQ.shift();
+      if (next === undefined) throw new Error("engine order B");
+      out.push(next);
+    }
+  }
+  return out;
+}
+
 /** Minimum victory-points-to-win threshold when game mode is "2v2" (team total). */
 export const VP_TO_WIN_MIN_2V2 = 17;
 
@@ -139,6 +191,10 @@ export type WireServerMessage =
       roomGameMode?: GameMode;
       /** Lobby and in-game: per-seat team label when game mode is "2v2". */
       roomTeamLayout?: TeamLabel[];
+      /** Index of the room host in `playerNames` (may differ from seat 0 after 2v2 reorder). */
+      hostPlayerIndex?: number;
+      /** This connection’s player index in `playerNames` (stable after server reorders for 2v2). */
+      yourPlayerIndex?: number;
     }
   | { type: "JOINED"; roomCode: string; playerSecret: string; playerIndex: number }
   | {

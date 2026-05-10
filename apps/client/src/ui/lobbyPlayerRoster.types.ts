@@ -12,6 +12,7 @@ export type LobbyPlayerRosterProps = {
   lobbyPlayerBotDifficulty: (BotDifficulty | null)[];
   viewerPlayerIndex: number | null;
   isHost?: boolean;
+  hostSeatIndex: number;
   onKickPlayer?: (playerIndex: number) => void;
   onSetPlayerColor?: (colorIndex: PlayerColorIndex) => void;
   onSetBotLobby?: (
@@ -25,6 +26,5 @@ export type LobbyPlayerRosterProps = {
   expectedCount: number;
   gameMode?: GameMode;
   teamLayout?: TeamLabel[];
-  /** Host-only: change the team label for a seat in 2v2 mode. */
   onSetTeamLabel?: (seatIndex: number, label: TeamLabel) => void;
 };

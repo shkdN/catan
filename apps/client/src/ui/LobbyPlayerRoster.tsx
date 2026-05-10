@@ -1,8 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
+import { createPortal } from "react-dom";
 import {
   PLAYER_COLOR_SLOT_COUNT,
   type BotDifficulty,
   type PlayerColorIndex,
+  type TeamLabel,
 } from "@catan/shared";
 import { PLAYER_ACCENT, PLAYER_COLOR_LABELS } from "../playerColorTheme";
 import { ColorPickerDialog } from "./ColorPickerDialog";
@@ -20,6 +30,7 @@ export function LobbyPlayerRoster({
   lobbyPlayerBotDifficulty,
   viewerPlayerIndex,
   isHost,
+  hostSeatIndex,
   onKickPlayer,
   onSetPlayerColor,
   onSetBotLobby,
@@ -30,16 +41,52 @@ export function LobbyPlayerRoster({
   teamLayout,
   onSetTeamLabel,
 }: LobbyPlayerRosterProps) {
-  const showTeams = gameMode === "2v2";
+  const teamMode2v2: boolean = gameMode === "2v2";
   const [colorPickerTarget, setColorPickerTarget] = useState<LobbyColorPickerTarget | null>(null);
   const [addBotSeat, setAddBotSeat] = useState<number | null>(null);
   const openSeatRef = useRef<HTMLLIElement | null>(null);
+  const addBotPopoverRef = useRef<HTMLDivElement | null>(null);
+  const [addBotPopoverStyle, setAddBotPopoverStyle] = useState<CSSProperties>({});
+
+  useLayoutEffect(() => {
+    if (addBotSeat == null) return;
+    const el = openSeatRef.current;
+    if (!el) return;
+    const update = () => {
+      const r = el.getBoundingClientRect();
+      const gap = 8;
+      const edge = 8;
+      const space = window.innerHeight - r.bottom - edge - gap;
+      const maxH = Math.max(0, Math.min(400, space));
+      setAddBotPopoverStyle({
+        position: "fixed",
+        top: r.bottom + gap,
+        left: r.left,
+        width: r.width,
+        maxHeight: maxH > 8 ? maxH : undefined,
+        overflowY: maxH > 8 ? "auto" : undefined,
+        zIndex: 10050,
+        boxSizing: "border-box",
+      });
+    };
+    update();
+    window.addEventListener("scroll", update, true);
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update, true);
+      window.removeEventListener("resize", update);
+    };
+  }, [addBotSeat, aiBotAvailable]);
 
   useEffect(() => {
     if (addBotSeat == null) return;
     const onPointerDown = (e: MouseEvent | TouchEvent) => {
-      const node = openSeatRef.current;
-      if (node && e.target instanceof Node && node.contains(e.target)) return;
+      const seatNode = openSeatRef.current;
+      const popNode = addBotPopoverRef.current;
+      if (e.target instanceof Node) {
+        if (seatNode?.contains(e.target)) return;
+        if (popNode?.contains(e.target)) return;
+      }
       setAddBotSeat(null);
     };
     const onKey = (e: KeyboardEvent) => {
@@ -80,9 +127,7 @@ export function LobbyPlayerRoster({
     if (!colorPickerTarget) return 0;
     if (colorPickerTarget.kind === "viewer") return viewerCurrentColor;
     const bi = colorPickerTarget.playerIndex;
-    return (
-      lobbyPlayerColorIndices[bi] ?? ((bi % PLAYER_COLOR_SLOT_COUNT) as PlayerColorIndex)
-    );
+    return lobbyPlayerColorIndices[bi] ?? ((bi % PLAYER_COLOR_SLOT_COUNT) as PlayerColorIndex);
   }, [colorPickerTarget, viewerCurrentColor, lobbyPlayerColorIndices]);
 
   const pickerSlotsTaken = useMemo((): Set<PlayerColorIndex> => {
@@ -99,10 +144,8 @@ export function LobbyPlayerRoster({
         return;
       }
       const idx = colorPickerTarget.playerIndex;
-      const nm =
-        (lobbyPlayerNames[idx] ?? "").trim().slice(0, BOT_NAME_MAX) || "Bot";
-      const difficulty: BotDifficulty =
-        lobbyPlayerBotDifficulty[idx] ?? "hard";
+      const nm = (lobbyPlayerNames[idx] ?? "").trim().slice(0, BOT_NAME_MAX) || "Bot";
+      const difficulty: BotDifficulty = lobbyPlayerBotDifficulty[idx] ?? "hard";
       onSetBotLobby?.(idx, nm, c, difficulty);
     },
     [
@@ -117,8 +160,7 @@ export function LobbyPlayerRoster({
   const handleToggleDifficulty = useCallback(
     (botIndex: number) => {
       if (!onSetBotLobby) return;
-      const nm =
-        (lobbyPlayerNames[botIndex] ?? "").trim().slice(0, BOT_NAME_MAX) || "Bot";
+      const nm = (lobbyPlayerNames[botIndex] ?? "").trim().slice(0, BOT_NAME_MAX) || "Bot";
       const color =
         lobbyPlayerColorIndices[botIndex] ??
         ((botIndex % PLAYER_COLOR_SLOT_COUNT) as PlayerColorIndex);
@@ -176,9 +218,7 @@ export function LobbyPlayerRoster({
                     className={`lobby-empty-seat-btn${
                       isPopoverOpen ? " lobby-empty-seat-btn--open" : ""
                     }`}
-                    onClick={() =>
-                      setAddBotSeat((cur) => (cur === i ? null : i))
-                    }
+                    onClick={() => setAddBotSeat((cur) => (cur === i ? null : i))}
                     aria-haspopup="menu"
                     aria-expanded={isPopoverOpen}
                     aria-label={`Add a bot to seat ${i + 1}`}
@@ -187,17 +227,11 @@ export function LobbyPlayerRoster({
                       className="lobby-crest-slot-placeholder lobby-empty-seat-placeholder"
                       aria-hidden
                     >
-                      <span className="lobby-crest-slot-glyph lobby-empty-seat-glyph">
-                        +
-                      </span>
+                      <span className="lobby-crest-slot-glyph lobby-empty-seat-glyph">+</span>
                     </span>
                     <span className="lobby-crest-item-body">
-                      <span className="lobby-crest-name lobby-empty-seat-cta">
-                        Add a bot
-                      </span>
-                      <span className="lobby-crest-meta">
-                        Seat {i + 1} · choose difficulty
-                      </span>
+                      <span className="lobby-crest-name lobby-empty-seat-cta">Add a bot</span>
+                      <span className="lobby-crest-meta">Seat {i + 1} · choose difficulty</span>
                     </span>
                   </button>
                 ) : (
@@ -213,79 +247,25 @@ export function LobbyPlayerRoster({
                     </div>
                   </>
                 )}
-                {isPopoverOpen ? (
-                  <div
-                    className="lobby-add-bot-popover"
-                    role="menu"
-                    aria-label={`Add bot to seat ${i + 1}`}
-                  >
-                    <button
-                      type="button"
-                      className="lobby-add-bot-option lobby-add-bot-option--hard"
-                      role="menuitem"
-                      onClick={() => handlePickAddBotDifficulty("hard")}
-                    >
-                      <span className="lobby-add-bot-option-glyph" aria-hidden>
-                        ♛
-                      </span>
-                      <span className="lobby-add-bot-option-text">
-                        <span className="lobby-add-bot-option-title">Hard bot</span>
-                        <span className="lobby-add-bot-option-meta">
-                          Plans ahead, plays sharp
-                        </span>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="lobby-add-bot-option lobby-add-bot-option--easy"
-                      role="menuitem"
-                      onClick={() => handlePickAddBotDifficulty("easy")}
-                    >
-                      <span className="lobby-add-bot-option-glyph" aria-hidden>
-                        ♟
-                      </span>
-                      <span className="lobby-add-bot-option-text">
-                        <span className="lobby-add-bot-option-title">Easy bot</span>
-                        <span className="lobby-add-bot-option-meta">
-                          Casual opponent that makes mistakes
-                        </span>
-                      </span>
-                    </button>
-                    {aiBotAvailable ? (
-                      <button
-                        type="button"
-                        className="lobby-add-bot-option lobby-add-bot-option--ai"
-                        role="menuitem"
-                        onClick={() => handlePickAddBotDifficulty("ai")}
-                      >
-                        <span className="lobby-add-bot-option-glyph" aria-hidden>
-                          ✦
-                        </span>
-                        <span className="lobby-add-bot-option-text">
-                          <span className="lobby-add-bot-option-title">AI bot</span>
-                          <span className="lobby-add-bot-option-meta">
-                            LLM-driven opponent · may chat
-                          </span>
-                        </span>
-                      </button>
-                    ) : null}
-                  </div>
-                ) : null}
               </li>
             );
           }
           const myColor =
             lobbyPlayerColorIndices[i] ?? ((i % PLAYER_COLOR_SLOT_COUNT) as PlayerColorIndex);
           const isViewer = viewerPlayerIndex === i;
-          const isHostSlot = i === 0;
+          const isHostSlot = i === hostSeatIndex;
           const isBot = lobbyPlayerIsBot[i];
           const hostCanEditBot = Boolean(isHost && onSetBotLobby && isBot);
           const monogram = (playerName || "?").slice(0, 1);
           const botDifficulty: BotDifficulty | null = isBot
             ? (lobbyPlayerBotDifficulty[i] ?? "hard")
             : null;
-          const teamLabel = showTeams ? teamLayout?.[i] ?? null : null;
-          const canSetTeam = Boolean(showTeams && isHost && onSetTeamLabel);
+          const seatTeam: TeamLabel | undefined = teamMode2v2 ? teamLayout?.[i] : undefined;
+          const seatTeamResolved: TeamLabel = seatTeam ?? "A";
+          const showTeamPickHost =
+            teamMode2v2 && Boolean(isHost && onSetTeamLabel);
+          const showTeamPickGuest =
+            teamMode2v2 && !isHost && seatTeam !== undefined;
           return (
             <li
               key={`${i}-${playerName}-${roomVersion}`}
@@ -324,22 +304,14 @@ export function LobbyPlayerRoster({
                         botDifficulty === "hard"
                           ? "Hard bot — plans ahead, plays sharp"
                           : botDifficulty === "easy"
-                          ? "Easy bot — casual, makes mistakes"
-                          : "AI bot — LLM-driven, may chat"
+                            ? "Easy bot — casual, makes mistakes"
+                            : "AI bot — LLM-driven, may chat"
                       }
                     >
                       {botDifficulty === "hard" ? "Hard" : botDifficulty === "easy" ? "Easy" : "AI"}
                     </span>
                   ) : null}
                   {isViewer ? <span className="lobby-crest-badge-you">You</span> : null}
-                  {teamLabel ? (
-                    <span
-                      className={`lobby-crest-team-badge lobby-crest-team-badge--${teamLabel.toLowerCase()}`}
-                      title={`Team ${teamLabel}`}
-                    >
-                      Team {teamLabel}
-                    </span>
-                  ) : null}
                   <span
                     className="lobby-crest-color-dot"
                     style={{ backgroundColor: PLAYER_ACCENT[myColor] }}
@@ -348,15 +320,29 @@ export function LobbyPlayerRoster({
                 </span>
               </div>
               <div className="lobby-crest-item-actions">
-                {canSetTeam && teamLabel ? (
-                  <button
-                    type="button"
-                    className="btn-ghost btn-compact lobby-team-toggle-btn"
-                    onClick={() => onSetTeamLabel?.(i, teamLabel === "A" ? "B" : "A")}
-                    title="Swap team"
-                  >
-                    {teamLabel === "A" ? "→ B" : "→ A"}
-                  </button>
+                {showTeamPickHost ? (
+                  <div className="lobby-crest-team-pick">
+                    <span className="lobby-crest-team-pick-caption">Team</span>
+                    <button
+                      type="button"
+                      className={`lobby-crest-team-pick-toggle lobby-crest-team-pick-toggle--${seatTeamResolved.toLowerCase()}`}
+                      onClick={() =>
+                        onSetTeamLabel?.(i, seatTeamResolved === "A" ? "B" : "A")
+                      }
+                      aria-label={`Currently Team ${seatTeamResolved}. Click to switch.`}
+                    >
+                      Team {seatTeamResolved}
+                    </button>
+                  </div>
+                ) : showTeamPickGuest && seatTeam ? (
+                  <div className="lobby-crest-team-pick">
+                    <span className="lobby-crest-team-pick-caption">Team</span>
+                    <span
+                      className={`lobby-crest-team-pick-display lobby-crest-team-pick-display--${seatTeam.toLowerCase()}`}
+                    >
+                      Team {seatTeam}
+                    </span>
+                  </div>
                 ) : null}
                 {isViewer && onSetPlayerColor ? (
                   <button
@@ -385,9 +371,7 @@ export function LobbyPlayerRoster({
                       const cur = botDifficulty ?? "hard";
                       if (cur === "hard") return "Switch to easy bot";
                       if (cur === "easy") {
-                        return aiBotAvailable
-                          ? "Switch to AI bot"
-                          : "Switch to hard bot";
+                        return aiBotAvailable ? "Switch to AI bot" : "Switch to hard bot";
                       }
                       return "Switch to hard bot";
                     })()}
@@ -418,6 +402,67 @@ export function LobbyPlayerRoster({
           );
         })}
       </ul>
+      {addBotSeat != null && isHost && onAddBot
+        ? createPortal(
+            <div
+              ref={addBotPopoverRef}
+              className="lobby-add-bot-popover"
+              style={addBotPopoverStyle}
+              role="menu"
+              aria-label={`Add bot to seat ${addBotSeat + 1}`}
+            >
+              <button
+                type="button"
+                className="lobby-add-bot-option lobby-add-bot-option--hard"
+                role="menuitem"
+                onClick={() => handlePickAddBotDifficulty("hard")}
+              >
+                <span className="lobby-add-bot-option-glyph" aria-hidden>
+                  ♛
+                </span>
+                <span className="lobby-add-bot-option-text">
+                  <span className="lobby-add-bot-option-title">Hard bot</span>
+                  <span className="lobby-add-bot-option-meta">Plans ahead, plays sharp</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                className="lobby-add-bot-option lobby-add-bot-option--easy"
+                role="menuitem"
+                onClick={() => handlePickAddBotDifficulty("easy")}
+              >
+                <span className="lobby-add-bot-option-glyph" aria-hidden>
+                  ♟
+                </span>
+                <span className="lobby-add-bot-option-text">
+                  <span className="lobby-add-bot-option-title">Easy bot</span>
+                  <span className="lobby-add-bot-option-meta">
+                    Casual opponent that makes mistakes
+                  </span>
+                </span>
+              </button>
+              {aiBotAvailable ? (
+                <button
+                  type="button"
+                  className="lobby-add-bot-option lobby-add-bot-option--ai"
+                  role="menuitem"
+                  onClick={() => handlePickAddBotDifficulty("ai")}
+                >
+                  <span className="lobby-add-bot-option-glyph" aria-hidden>
+                    ✦
+                  </span>
+                  <span className="lobby-add-bot-option-text">
+                    <span className="lobby-add-bot-option-title">AI bot</span>
+                    <span className="lobby-add-bot-option-meta">
+                      LLM-driven opponent · may chat
+                    </span>
+                  </span>
+                </button>
+              ) : null}
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

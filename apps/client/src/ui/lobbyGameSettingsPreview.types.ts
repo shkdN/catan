@@ -1,4 +1,4 @@
-import type { GameMode } from "@catan/shared";
+import type { GameMode, TeamLabel } from "@catan/shared";
 
 export type LobbyGameSettingsPreviewProps = {
   startCount: 2 | 3 | 4;
@@ -9,4 +9,6 @@ export type LobbyGameSettingsPreviewProps = {
   roomMainPhaseSecondsPerTurn: number | null;
   roomDiscardPhaseSecondsPerTurn: number | null;
   gameMode?: GameMode;
+  lobbyPlayerNames?: string[];
+  teamLayout?: TeamLabel[];
 };
