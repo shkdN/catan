@@ -15,6 +15,15 @@ type Props = {
   viewerIndex: number;
   playerNames: string[];
   playerColorIndices?: PlayerColorIndex[];
+  /**
+   * Per-seat total resource card count. Used for opponent rosters since
+   * `game.resources[p]` is masked to zeros for non-viewer seats on the wire.
+   * Falls back to summing `game.resources[p]` (works for the viewer's seat and
+   * for legacy callers).
+   */
+  playerHandSizes?: number[];
+  /** Per-seat total dev card count (preserved for opponents even when kinds are hidden). */
+  playerDevCounts?: number[];
   /** Hide your own card (e.g. right sidebar opponents only). */
   excludeSelf?: boolean;
   orientation?: "row" | "column";
@@ -25,6 +34,8 @@ export function PlayerRoster({
   viewerIndex,
   playerNames,
   playerColorIndices,
+  playerHandSizes,
+  playerDevCounts,
   excludeSelf,
   orientation = "row",
 }: Props) {
@@ -41,8 +52,10 @@ export function PlayerRoster({
         const isTurn = game.activePlayer === p;
         const hasLongestRoad = game.longestRoadPlayer === p;
         const hasLargestArmy = game.largestArmyPlayer === p;
-        const hand = totalCards(game.resources[p]);
-        const devCount = game.devHands[p]?.length ?? 0;
+        // Prefer wire-supplied totals (accurate even when opponent state is
+        // masked); fall back to summing the local game state for compatibility.
+        const hand = playerHandSizes?.[p] ?? totalCards(game.resources[p]);
+        const devCount = playerDevCounts?.[p] ?? (game.devHands[p]?.length ?? 0);
         const roadLen = longestRoadLength(game.graph, p, game.roads, game.settlements, game.cities);
         const knights = game.playedKnights[p] ?? 0;
         const vpShown =

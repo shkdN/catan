@@ -89,6 +89,71 @@ export type RoomInviteStatus = "open" | "not_found" | "started" | "full";
 
 export type PlayerPresenceReason = "kick" | "lobby_timeout" | "leave";
 
+export type ResourceBundle = Partial<Record<Resource, number>>;
+
+/**
+ * Compact, privacy-aware description of the most recent game action.
+ * The server keeps the full hint and redacts per viewer at the wire boundary
+ * (e.g. for steal/discard, opponent fields are stripped). Clients use this to
+ * drive animations and the game log instead of diffing prev/next state, since
+ * opponent resources are masked on the wire.
+ */
+export type ActionHint =
+  | {
+      kind: "steal";
+      thief: number;
+      victim: number;
+      /** null when the viewer is neither thief nor victim. */
+      resource: Resource | null;
+    }
+  | {
+      kind: "discard";
+      player: number;
+      count: number;
+      /** null when the viewer is not the discarder. */
+      bundle: ResourceBundle | null;
+    }
+  | {
+      kind: "monopoly";
+      player: number;
+      resource: Resource;
+      /** Cards taken from each opposing seat (length === playerCount, 0 for self). */
+      perPlayerLost: number[];
+    }
+  | {
+      kind: "yop";
+      player: number;
+      resources: Resource[];
+    }
+  | {
+      kind: "trade";
+      from: number;
+      partner: number;
+      give: ResourceBundle;
+      want: ResourceBundle;
+    }
+  | {
+      kind: "maritime";
+      player: number;
+      give: ResourceBundle;
+      take: ResourceBundle;
+    }
+  | {
+      kind: "devBuy";
+      player: number;
+      /** null when the viewer is not the buyer (the drawn dev card kind is private). */
+      devKind: DevCardKind | null;
+    }
+  | {
+      kind: "buildCost";
+      player: number;
+      cost: ResourceBundle;
+    }
+  | {
+      kind: "production";
+      perHex: { hex: number; resource: Resource }[];
+    };
+
 export type WireServerMessage =
   | {
       type: "STATE";
@@ -121,6 +186,21 @@ export type WireServerMessage =
       playerBotDifficulty?: (BotDifficulty | null)[];
       /** True when the server has an OpenAI v1 chat-completions endpoint configured for AI bots. */
       aiBotAvailable?: boolean;
+      /**
+       * Per-seat total resource card count. Public — used by opponent roster
+       * once `state.resources[p]` is masked for non-viewer seats.
+       */
+      playerHandSizes?: number[];
+      /**
+       * Per-seat total development card count (played + unplayed are all that's
+       * counted; only the kind is hidden for opponents).
+       */
+      playerDevCounts?: number[];
+      /**
+       * Privacy-aware hint describing what just happened. Redacted per viewer
+       * by the server. Null on join / initial STATE / between commands.
+       */
+      lastAction?: ActionHint | null;
     }
   | { type: "JOINED"; roomCode: string; playerSecret: string; playerIndex: number }
   | {

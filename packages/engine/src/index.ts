@@ -39,7 +39,13 @@ export {
   visibleVp,
 } from "./rules-helpers.js";
 export { computeLargestArmyHolder, computeLongestRoadHolder, longestRoadLength } from "./scoring.js";
-export { gameStateFromJson, gameStateToJson } from "./serialize.js";
+export {
+  computePlayerDevCounts,
+  computePlayerHandSizes,
+  gameStateFromJson,
+  gameStateToJson,
+  maskGameStateForViewer,
+} from "./serialize.js";
 export type { SerializedGameState } from "./serialize.js";
 export { axialToPixel, edgeMidpoint, hexCenterPixel, vertexPixel } from "./layout.js";
 export { createRng } from "./rng.js";

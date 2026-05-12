@@ -5,6 +5,7 @@ import { Trophy } from "lucide-react";
 import { io, Socket } from "socket.io-client";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import type {
+  ActionHint,
   BotDifficulty,
   GameCommand,
   PlayerColorIndex,
@@ -120,6 +121,9 @@ export default function PlayApp() {
     (BotDifficulty | null)[]
   >([]);
   const [playerColorIndices, setPlayerColorIndices] = useState<PlayerColorIndex[]>([]);
+  const [playerHandSizes, setPlayerHandSizes] = useState<number[]>([]);
+  const [playerDevCounts, setPlayerDevCounts] = useState<number[]>([]);
+  const [lastAction, setLastAction] = useState<ActionHint | null>(null);
   const [aiBotAvailable, setAiBotAvailable] = useState(false);
   const [name, setName] = useState(() => readStoredPlayerName() ?? generateRandomName());
   const [mapTheme, setMapTheme] = useState<MapTheme>(() => readStoredMapTheme());
@@ -344,6 +348,9 @@ export default function PlayApp() {
     setPlayerIsBot([]);
     setPlayerBotDifficulty([]);
     setPlayerColorIndices([]);
+    setPlayerHandSizes([]);
+    setPlayerDevCounts([]);
+    setLastAction(null);
     setJoinCode("");
     setGame(null);
     setVersion(0);
@@ -743,6 +750,13 @@ export default function PlayApp() {
         if (Array.isArray(m.playerColorIndices)) {
           setPlayerColorIndices(m.playerColorIndices as PlayerColorIndex[]);
         }
+        if (Array.isArray(m.playerHandSizes)) {
+          setPlayerHandSizes(m.playerHandSizes);
+        }
+        if (Array.isArray(m.playerDevCounts)) {
+          setPlayerDevCounts(m.playerDevCounts);
+        }
+        setLastAction(m.lastAction ?? null);
         if (typeof m.aiBotAvailable === "boolean") {
           setAiBotAvailable(m.aiBotAvailable);
         }
@@ -991,7 +1005,7 @@ export default function PlayApp() {
       return;
     }
     if (prev.version < game.version) {
-      const newEntries = deriveGameLogEvents(prev, game, namesForRoster, playerIndex);
+      const newEntries = deriveGameLogEvents(prev, game, namesForRoster, playerIndex, lastAction);
       appendLogEntries(newEntries);
       const mapToastEntries = newEntries.filter((e) => e.mapToast);
       for (const line of mapToastEntries) {
@@ -1008,130 +1022,60 @@ export default function PlayApp() {
       }
 
       // Toast only when a trade actually completes (cards switch hands).
-      if (prev.tradeOffer && !game.tradeOffer) {
-        const from = prev.tradeOffer.from;
-        const isDirect = prev.tradeOffer.kind === "direct";
+      // Driven by the lastAction hint — public for both parties.
+      if (lastAction && lastAction.kind === "trade") {
+        const { from, partner, give, want } = lastAction;
         const resKeys = ["wood", "brick", "sheep", "wheat", "ore"] as const;
-        const fmtBundle = (items: { r: (typeof resKeys)[number]; n: number }[]) => {
-          if (items.length === 0) return "nothing";
-          return items.map((x) => `${x.n} ${x.r}`).join(", ");
+        const fmtBundle = (b: Partial<Record<(typeof resKeys)[number], number>>) => {
+          const items = resKeys.flatMap((r) => {
+            const n = b[r] ?? 0;
+            return n > 0 ? [`${n} ${r}`] : [];
+          });
+          return items.length === 0 ? "nothing" : items.join(", ");
         };
-        const partner = (() => {
-          if (isDirect) return prev.tradeOffer.to ?? null;
-          for (let i = 0; i < prev.playerCount; i++) {
-            if (i === from) continue;
-            const before = prev.resources[i]!;
-            const after = game.resources[i]!;
-            const changed = resKeys.some((r) => (before as any)[r] !== (after as any)[r]);
-            if (changed) return i;
-          }
-          return null;
-        })();
-        if (partner !== null) {
-          const viewerInvolved = from === playerIndex || partner === playerIndex;
-          const fromName = namesForRoster[from] ?? `Player ${from}`;
-          const partnerName = namesForRoster[partner] ?? `Player ${partner}`;
-          const beforeFrom = prev.resources[from]!;
-          const afterFrom = game.resources[from]!;
-          const beforeP = prev.resources[partner]!;
-          const afterP = game.resources[partner]!;
-          const anySwitch =
-            resKeys.some((r) => (beforeFrom as any)[r] !== (afterFrom as any)[r]) &&
-            resKeys.some((r) => (beforeP as any)[r] !== (afterP as any)[r]);
-          if (anySwitch) {
-            const fromDelta = resKeys.map((r) => ({
-              r,
-              d: (afterFrom as any)[r] - (beforeFrom as any)[r],
-            })) as {
-              r: (typeof resKeys)[number];
-              d: number;
-            }[];
-            const fromGave = fromDelta.filter((x) => x.d < 0).map((x) => ({ r: x.r, n: -x.d }));
-            const fromGot = fromDelta.filter((x) => x.d > 0).map((x) => ({ r: x.r, n: x.d }));
-
-            if (viewerInvolved) {
-              const youAreFrom = playerIndex === from;
-              const other = youAreFrom ? partnerName : fromName;
-              const gave = youAreFrom ? fmtBundle(fromGave) : fmtBundle(fromGot);
-              const got = youAreFrom ? fmtBundle(fromGot) : fmtBundle(fromGave);
-              showMapToastRef.current(`You traded ${gave} for ${got} with ${other}.`, "info");
-            } else {
-              showMapToastRef.current(
-                `${fromName} traded ${fmtBundle(fromGave)} for ${fmtBundle(fromGot)} with ${partnerName}.`,
-                "info",
-              );
-            }
-          }
+        const fromName = namesForRoster[from] ?? `Player ${from}`;
+        const partnerName = namesForRoster[partner] ?? `Player ${partner}`;
+        const viewerInvolved = from === playerIndex || partner === playerIndex;
+        if (viewerInvolved) {
+          const youAreFrom = playerIndex === from;
+          const other = youAreFrom ? partnerName : fromName;
+          const gave = youAreFrom ? fmtBundle(give) : fmtBundle(want);
+          const got = youAreFrom ? fmtBundle(want) : fmtBundle(give);
+          showMapToastRef.current(`You traded ${gave} for ${got} with ${other}.`, "info");
+        } else {
+          showMapToastRef.current(
+            `${fromName} traded ${fmtBundle(give)} for ${fmtBundle(want)} with ${partnerName}.`,
+            "info",
+          );
         }
       }
 
-      // Toast when a maritime (bank) trade completes (bank + exactly one player change).
-      // Derived from state diff so everyone sees the same amounts. Guarded so that
-      // dice-roll distributions, builds, dev cards, monopoly, and year-of-plenty
-      // don't masquerade as bank trades.
-      const diceJustRolled = prev.dice === null && game.dice !== null;
-      const buildingsChanged =
-        prev.settlements.size !== game.settlements.size ||
-        prev.cities.size !== game.cities.size ||
-        prev.roads.size !== game.roads.size;
-      const devHandsChanged = Array.from({ length: game.playerCount }, (_, i) => i).some(
-        (i) => (prev.devHands[i]?.length ?? 0) !== (game.devHands[i]?.length ?? 0),
-      );
-      const inMain = prev.phase === "MAIN" && game.phase === "MAIN";
-      if (inMain && !diceJustRolled && !buildingsChanged && !devHandsChanged) {
+      // Toast when a maritime (bank) trade completes — also driven by lastAction.
+      if (lastAction && lastAction.kind === "maritime") {
+        const { player, give, take } = lastAction;
         const resKeys = ["wood", "brick", "sheep", "wheat", "ore"] as const;
-        const fmtBundle = (items: { r: (typeof resKeys)[number]; n: number }[]) => {
-          if (items.length === 0) return "nothing";
-          return items.map((x) => `${x.n} ${x.r}`).join(", ");
+        const fmtBundle = (b: Partial<Record<(typeof resKeys)[number], number>>) => {
+          const items = resKeys.flatMap((r) => {
+            const n = b[r] ?? 0;
+            return n > 0 ? [`${n} ${r}`] : [];
+          });
+          return items.length === 0 ? "nothing" : items.join(", ");
         };
-        const bankDelta = resKeys.map((r) => ({
-          r,
-          d: (game.bank as any)[r] - (prev.bank as any)[r],
-        })) as {
-          r: (typeof resKeys)[number];
-          d: number;
-        }[];
-        const bankChanged = bankDelta.some((x) => x.d !== 0);
-        if (bankChanged) {
-          const changedPlayers = Array.from({ length: game.playerCount }, (_, p) => p).filter((p) =>
-            resKeys.some((r) => (game.resources[p] as any)[r] !== (prev.resources[p] as any)[r]),
-          );
-          if (changedPlayers.length === 1) {
-            const p = changedPlayers[0]!;
-            const pDelta = resKeys.map((r) => ({
-              r,
-              d: (game.resources[p] as any)[r] - (prev.resources[p] as any)[r],
-            })) as {
-              r: (typeof resKeys)[number];
-              d: number;
-            }[];
-            const pGave = pDelta.filter((x) => x.d < 0).map((x) => ({ r: x.r, n: -x.d }));
-            const pGot = pDelta.filter((x) => x.d > 0).map((x) => ({ r: x.r, n: x.d }));
-            // Sanity: player delta should oppose bank delta for at least one resource.
-            const opposesBank = resKeys.some((r) => {
-              const bd = bankDelta.find((x) => x.r === r)?.d ?? 0;
-              const pd = pDelta.find((x) => x.r === r)?.d ?? 0;
-              return bd !== 0 && pd !== 0 && Math.sign(bd) === -Math.sign(pd);
-            });
-            if (opposesBank && (pGave.length > 0 || pGot.length > 0)) {
-              const who = p === playerIndex ? "You" : (namesForRoster[p] ?? `Player ${p}`);
-              showMapToastRef.current(
-                `${who} traded ${fmtBundle(pGave)} for ${fmtBundle(pGot)} with the bank.`,
-                "info",
-              );
-            }
-          }
-        }
+        const who = player === playerIndex ? "You" : (namesForRoster[player] ?? `Player ${player}`);
+        showMapToastRef.current(
+          `${who} traded ${fmtBundle(give)} for ${fmtBundle(take)} with the bank.`,
+          "info",
+        );
       }
     }
     prevGameRef.current = game;
-  }, [game, playerIndex, namesForRoster, appendLogEntries]);
+  }, [game, playerIndex, namesForRoster, appendLogEntries, lastAction]);
 
   useLayoutEffect(() => {
     if (!game || playerIndex === null) return;
     const prev = prevGameRef.current;
     if (!prev || prev.version >= game.version) return;
-    const deltas = computeGameVisualDeltas(prev, game, playerIndex);
+    const deltas = computeGameVisualDeltas(prev, game, playerIndex, lastAction);
     setGameVisualDeltas(deltas);
     if (deltas.cardFlyEvents.length > 0) {
       const svg = boardSvgRef.current;
@@ -1147,7 +1091,7 @@ export default function PlayApp() {
       setGameVisualDeltas(emptyGameVisualDeltas());
       visualDeltasTimeoutRef.current = null;
     }, 900);
-  }, [game, playerIndex, cardFlights]);
+  }, [game, playerIndex, cardFlights, lastAction]);
 
   const displayedResources = useMemo(() => {
     if (!game) return null;
@@ -1591,6 +1535,8 @@ export default function PlayApp() {
                     viewerIndex={playerIndex}
                     playerNames={namesForRoster}
                     playerColorIndices={playerColorIndices}
+                    playerHandSizes={playerHandSizes}
+                    playerDevCounts={playerDevCounts}
                     orientation="column"
                   />
                 </div>

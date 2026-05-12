@@ -1,4 +1,4 @@
-import type { DevCardKind, Resource } from "@catan/shared";
+import type { ActionHint, DevCardKind, Resource } from "@catan/shared";
 
 export type DevPlayedByKind = Record<DevCardKind, number>;
 import type { BoardGraph } from "./board-graph.js";
@@ -89,4 +89,13 @@ export type GameState = {
   devPlayedByKind: DevPlayedByKind[];
 };
 
-export type ApplyResult = { state: GameState; events?: string[] };
+export type ApplyResult = {
+  state: GameState;
+  events?: string[];
+  /**
+   * Privacy-aware description of what this command did. The server keeps the
+   * full hint and redacts per viewer at the wire boundary; clients consume it
+   * for animations and the game log without diffing masked state.
+   */
+  lastAction?: ActionHint;
+};

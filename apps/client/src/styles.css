@@ -2243,6 +2243,28 @@ label.field span {
   opacity: 0.9;
 }
 
+.card-fly-back {
+  width: 1.9rem;
+  height: 2.45rem;
+  border-radius: 4px;
+  background: linear-gradient(140deg, #6b4f37 0%, #4a3624 55%, #2f2114 100%);
+  border: 1px solid rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 0 2px rgba(255, 220, 170, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.card-fly-back-glyph {
+  width: 65%;
+  height: 65%;
+  opacity: 0.55;
+  filter: brightness(1.4) saturate(0.6);
+  pointer-events: none;
+  user-select: none;
+}
+
 .is-receiving {
   animation: card-fly-receive 0.72s cubic-bezier(0.22, 1.1, 0.36, 1);
 }

@@ -11,6 +11,12 @@ export type CardFlyEvent = {
   from: FlyEndpoint;
   to: FlyEndpoint;
   delayMs: number;
+  /**
+   * When false, the card is rendered face-down for this viewer (private steal/discard).
+   * The `resource` field is still populated (used by layout + per-resource displayedResources math)
+   * but must not be displayed.
+   */
+  revealed: boolean;
 };
 
 export type GameVisualDeltas = {

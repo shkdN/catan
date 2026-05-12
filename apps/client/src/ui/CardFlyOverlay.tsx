@@ -19,6 +19,7 @@ type Burst = {
   id: string;
   center: Point;
   resource: Resource;
+  revealed: boolean;
   showPlusOne: boolean;
 };
 
@@ -30,6 +31,9 @@ const ACCENT: Record<Resource, string> = {
   ore: "#5e6670",
 };
 
+const NEUTRAL_ACCENT = "#8a7c66";
+const NEUTRAL_ACCENT_RGB = "180, 168, 150";
+
 const RECEIVE_DURATION_MS = 720;
 
 const pulseTimers = new WeakMap<HTMLElement, number>();
@@ -38,9 +42,12 @@ function pulsePlayerDestination(
   player: number,
   resource: Resource,
   viewerIndex: number,
+  revealed: boolean,
 ): void {
+  // Hidden flights always pulse the opponent's roster card (we never reveal the
+  // viewer's own resource stack pulse for a hidden flight — viewer is uninvolved).
   const target =
-    player === viewerIndex
+    revealed && player === viewerIndex
       ? document.querySelector(`.resource-strip--bar .resource-stack--${resource}`) ??
         document.querySelector(".resource-strip-bar-wrap")
       : document.querySelector(`.player-roster-card[data-player-index="${player}"]`);
@@ -48,7 +55,10 @@ function pulsePlayerDestination(
   const existing = pulseTimers.get(target);
   if (existing != null) window.clearTimeout(existing);
   target.classList.remove("is-receiving");
-  target.style.setProperty("--receive-rgb", ACCENT_RGB[resource]);
+  target.style.setProperty(
+    "--receive-rgb",
+    revealed ? ACCENT_RGB[resource] : NEUTRAL_ACCENT_RGB,
+  );
   void target.offsetWidth;
   target.classList.add("is-receiving");
   const id = window.setTimeout(() => {
@@ -71,7 +81,12 @@ export function CardFlyOverlay({
     (flight: ManagedFlight, impact: { center: Point; resource: Resource } | null) => {
       onCardLanded(flight.id);
       if (flight.to.kind === "player") {
-        pulsePlayerDestination(flight.to.player, flight.resource, viewerIndex);
+        pulsePlayerDestination(
+          flight.to.player,
+          flight.resource,
+          viewerIndex,
+          flight.revealed,
+        );
       }
       if (impact && !reduceMotion) {
         setBursts((prev) => [
@@ -80,7 +95,9 @@ export function CardFlyOverlay({
             id: flight.id,
             center: impact.center,
             resource: impact.resource,
-            showPlusOne: flight.to.kind === "player",
+            revealed: flight.revealed,
+            // Hidden flights skip the +1 floater so opponents don't get a count cue.
+            showPlusOne: flight.revealed && flight.to.kind === "player",
           },
         ]);
       }
@@ -105,6 +122,7 @@ export function CardFlyOverlay({
             fromPoint={flight.fromPoint}
             toPoint={flight.toPoint}
             resource={flight.resource}
+            revealed={flight.revealed}
             delayMs={flight.delayMs}
             reduceMotion={reduceMotion}
             onTakeoff={() => onCardTakeoff(flight.id)}
@@ -116,8 +134,8 @@ export function CardFlyOverlay({
         <Fragment key={`burst-${b.id}`}>
           <ImpactSparkles
             center={b.center}
-            accentColor={ACCENT[b.resource]}
-            accentRgb={ACCENT_RGB[b.resource]}
+            accentColor={b.revealed ? ACCENT[b.resource] : NEUTRAL_ACCENT}
+            accentRgb={b.revealed ? ACCENT_RGB[b.resource] : NEUTRAL_ACCENT_RGB}
             onDone={b.showPlusOne ? undefined : () => removeBurst(b.id)}
           />
           {b.showPlusOne ? (

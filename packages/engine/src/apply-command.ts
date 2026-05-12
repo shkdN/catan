@@ -1,4 +1,4 @@
-import type { DevCardKind, GameCommand, Resource } from "@catan/shared";
+import type { ActionHint, DevCardKind, GameCommand, Resource, ResourceBundle } from "@catan/shared";
 import { RESOURCES } from "@catan/shared";
 import { canMaritime } from "./board-gen.js";
 import type { ApplyResult, GameState } from "./game-types.js";
@@ -61,15 +61,20 @@ function playerOrderFromActive(s: GameState): number[] {
   return Array.from({ length: s.playerCount }, (_, k) => (s.activePlayer + k) % s.playerCount);
 }
 
-function distributeProduction(s: GameState, diceSum: number): void {
+function distributeProduction(
+  s: GameState,
+  diceSum: number,
+): { hex: number; resource: Resource }[] {
   type Payout = { player: number; res: Resource; amount: number };
   const list: Payout[] = [];
+  const producingHexes: { hex: number; resource: Resource }[] = [];
   for (let h = 0; h < s.graph.hexCount; h++) {
     if (h === s.robberHex) continue;
     if (s.number[h] !== diceSum) continue;
     const terr = s.terrain[h];
     if (terr === "desert") continue;
     const res = terr as Resource;
+    producingHexes.push({ hex: h, resource: res });
     for (let v = 0; v < s.graph.vertexCount; v++) {
       if (!settlementTouchesHex(s.graph, v, h)) continue;
       if (s.settlements.get(v) !== undefined) {
@@ -92,6 +97,7 @@ function distributeProduction(s: GameState, diceSum: number): void {
       left--;
     }
   }
+  return producingHexes;
 }
 
 function beginMainTurn(s: GameState): void {
@@ -242,11 +248,14 @@ export function applyCommand(
       }
       if (s.discardRequired.size > 0) s.phase = "DISCARD";
       else s.phase = "ROBBER_MOVE";
-    } else {
-      distributeProduction(s, sum);
-      s.phase = "MAIN";
+      return { ok: true, value: { state: s } };
     }
-    return { ok: true, value: { state: s } };
+    const perHex = distributeProduction(s, sum);
+    s.phase = "MAIN";
+    return {
+      ok: true,
+      value: { state: s, lastAction: { kind: "production", perHex } },
+    };
   }
 
   if (cmd.type === "DISCARD") {
@@ -262,14 +271,22 @@ export function applyCommand(
       tot += c;
     }
     if (tot !== need) return { ok: false, error: "Wrong discard count" };
+    const bundle: ResourceBundle = {};
     for (const r of ["wood", "brick", "sheep", "wheat", "ore"] as Resource[]) {
       const c = cards[r] ?? 0;
+      if (c > 0) bundle[r] = c;
       s.resources[playerIndex][r] -= c;
       s.bank[r] += c;
     }
     s.discardRequired.delete(playerIndex);
     if (s.discardRequired.size === 0) s.phase = "ROBBER_MOVE";
-    return { ok: true, value: { state: s } };
+    return {
+      ok: true,
+      value: {
+        state: s,
+        lastAction: { kind: "discard", player: playerIndex, count: tot, bundle },
+      },
+    };
   }
 
   if (cmd.type === "MOVE_ROBBER") {
@@ -291,14 +308,31 @@ export function applyCommand(
       } else {
         s.phase = "MAIN";
       }
+      return { ok: true, value: { state: s } };
     } else if (victims.length === 1) {
-      stealRandom(s, playerIndex, victims[0]!);
+      const victim = victims[0]!;
+      const picked = stealRandom(s, playerIndex, victim);
       s.robberMovedTo = null;
       s.phase = afterRobberMainPhase(s);
+      if (picked !== null) {
+        return {
+          ok: true,
+          value: {
+            state: s,
+            lastAction: {
+              kind: "steal",
+              thief: playerIndex,
+              victim,
+              resource: picked,
+            },
+          },
+        };
+      }
+      return { ok: true, value: { state: s } };
     } else {
       s.phase = "ROBBER_STEAL";
+      return { ok: true, value: { state: s } };
     }
-    return { ok: true, value: { state: s } };
   }
 
   if (cmd.type === "CHOOSE_STEAL_TARGET") {
@@ -308,21 +342,36 @@ export function applyCommand(
     const hex = s.robberMovedTo ?? s.robberHex;
     const victims = playersAdjacentToHex(s.graph, hex, s.settlements, s.cities, playerIndex);
     if (!victims.includes(cmd.victimPlayerIndex)) return { ok: false, error: "Invalid victim" };
-    stealRandom(s, playerIndex, cmd.victimPlayerIndex);
+    const picked = stealRandom(s, playerIndex, cmd.victimPlayerIndex);
     s.robberMovedTo = null;
     s.phase = afterRobberMainPhase(s);
+    if (picked !== null) {
+      return {
+        ok: true,
+        value: {
+          state: s,
+          lastAction: {
+            kind: "steal",
+            thief: playerIndex,
+            victim: cmd.victimPlayerIndex,
+            resource: picked,
+          },
+        },
+      };
+    }
     return { ok: true, value: { state: s } };
   }
 
-  function stealRandom(s: GameState, thief: number, victim: number): void {
+  function stealRandom(s: GameState, thief: number, victim: number): Resource | null {
     const opts: Resource[] = [];
     for (const r of ["wood", "brick", "sheep", "wheat", "ore"] as Resource[]) {
       for (let k = 0; k < (s.resources[victim][r] ?? 0); k++) opts.push(r);
     }
-    if (opts.length === 0) return;
+    if (opts.length === 0) return null;
     const pick = opts[Math.floor(rnd(s) * opts.length)]!;
     s.resources[victim][pick]--;
     s.resources[thief][pick]++;
+    return pick;
   }
 
   function afterRobberMainPhase(s: GameState): GameState["phase"] {
@@ -344,9 +393,10 @@ export function applyCommand(
     if (!legal.includes(cmd.edgeId)) return { ok: false, error: "Illegal road" };
     if (s.phase === "MAIN" && !canPay(s.resources[playerIndex], COST_ROAD))
       return { ok: false, error: "Cannot afford" };
-    if (s.phase === "MAIN") pay(s.resources[playerIndex], COST_ROAD);
+    const wasMain = s.phase === "MAIN";
+    if (wasMain) pay(s.resources[playerIndex], COST_ROAD);
     for (const r of ["wood", "brick", "sheep", "wheat", "ore"] as Resource[]) {
-      if (s.phase === "MAIN") s.bank[r] += COST_ROAD[r] ?? 0;
+      if (wasMain) s.bank[r] += COST_ROAD[r] ?? 0;
     }
     s.roads.set(cmd.edgeId, playerIndex);
     s.roadsBuilt[playerIndex]++;
@@ -356,6 +406,17 @@ export function applyCommand(
       if (s.roadBuildingRemaining <= 0) s.phase = "MAIN";
     }
     checkWinner(s, playerIndex);
+    if (wasMain) {
+      const cost: ResourceBundle = {};
+      for (const r of RESOURCES) if (COST_ROAD[r]) cost[r] = COST_ROAD[r]!;
+      return {
+        ok: true,
+        value: {
+          state: s,
+          lastAction: { kind: "buildCost", player: playerIndex, cost },
+        },
+      };
+    }
     return { ok: true, value: { state: s } };
   }
 
@@ -382,7 +443,15 @@ export function applyCommand(
     s.settlementsBuilt[playerIndex]++;
     recomputeAwards(s);
     checkWinner(s, playerIndex);
-    return { ok: true, value: { state: s } };
+    const settlementCost: ResourceBundle = {};
+    for (const r of RESOURCES) if (COST_SETTLEMENT[r]) settlementCost[r] = COST_SETTLEMENT[r]!;
+    return {
+      ok: true,
+      value: {
+        state: s,
+        lastAction: { kind: "buildCost", player: playerIndex, cost: settlementCost },
+      },
+    };
   }
 
   if (cmd.type === "BUILD_CITY") {
@@ -402,7 +471,15 @@ export function applyCommand(
     s.citiesBuilt[playerIndex]++;
     recomputeAwards(s);
     checkWinner(s, playerIndex);
-    return { ok: true, value: { state: s } };
+    const cityCost: ResourceBundle = {};
+    for (const r of RESOURCES) if (COST_CITY[r]) cityCost[r] = COST_CITY[r]!;
+    return {
+      ok: true,
+      value: {
+        state: s,
+        lastAction: { kind: "buildCost", player: playerIndex, cost: cityCost },
+      },
+    };
   }
 
   if (cmd.type === "BUY_DEV_CARD") {
@@ -422,7 +499,13 @@ export function applyCommand(
     });
     s.devBoughtThisTurn = true;
     checkWinner(s, playerIndex);
-    return { ok: true, value: { state: s } };
+    return {
+      ok: true,
+      value: {
+        state: s,
+        lastAction: { kind: "devBuy", player: playerIndex, devKind: kind },
+      },
+    };
   }
 
   if (cmd.type === "PLAY_KNIGHT") {
@@ -457,14 +540,27 @@ export function applyCommand(
     bumpDevPlayed(s, playerIndex, "monopoly");
     s.devPlayedThisTurn = true;
     const r = cmd.resource;
+    const perPlayerLost: number[] = Array.from({ length: s.playerCount }, () => 0);
     for (let p = 0; p < s.playerCount; p++) {
       if (p === playerIndex) continue;
       const n = s.resources[p][r];
+      perPlayerLost[p] = n;
       s.resources[p][r] = 0;
       s.resources[playerIndex][r] += n;
     }
     checkWinner(s, playerIndex);
-    return { ok: true, value: { state: s } };
+    return {
+      ok: true,
+      value: {
+        state: s,
+        lastAction: {
+          kind: "monopoly",
+          player: playerIndex,
+          resource: r,
+          perPlayerLost,
+        },
+      },
+    };
   }
 
   if (cmd.type === "PLAY_YEAR_OF_PLENTY") {
@@ -493,7 +589,13 @@ export function applyCommand(
       s.resources[playerIndex][b]++;
     }
     checkWinner(s, playerIndex);
-    return { ok: true, value: { state: s } };
+    return {
+      ok: true,
+      value: {
+        state: s,
+        lastAction: { kind: "yop", player: playerIndex, resources: [a, b] },
+      },
+    };
   }
 
   if (cmd.type === "PLAY_ROAD_BUILDING") {
@@ -536,7 +638,18 @@ export function applyCommand(
     s.bank[cmd.give] += cmd.giveAmount;
     s.bank[cmd.take] -= cmd.takeAmount;
     s.resources[playerIndex][cmd.take] += cmd.takeAmount;
-    return { ok: true, value: { state: s } };
+    return {
+      ok: true,
+      value: {
+        state: s,
+        lastAction: {
+          kind: "maritime",
+          player: playerIndex,
+          give: { [cmd.give]: cmd.giveAmount } as ResourceBundle,
+          take: { [cmd.take]: cmd.takeAmount } as ResourceBundle,
+        },
+      },
+    };
   }
 
   if (cmd.type === "OFFER_TRADE") {
@@ -609,9 +722,16 @@ export function applyCommand(
         s.resources[o.to][r] += o.give[r] ?? 0;
         s.resources[o.to][r] -= o.want[r] ?? 0;
       }
+      const tradeHint: ActionHint = {
+        kind: "trade",
+        from: o.from,
+        partner: o.to,
+        give: { ...o.give },
+        want: { ...o.want },
+      };
       s.tradeOffer = null;
       checkWinner(s, o.from);
-      return { ok: true, value: { state: s } };
+      return { ok: true, value: { state: s, lastAction: tradeHint } };
     }
 
     // Broadcast: any non-offerer can accept; it does not execute until offerer selects a partner.
@@ -676,9 +796,16 @@ export function applyCommand(
       s.resources[partner][r] += o.give[r] ?? 0;
       s.resources[partner][r] -= o.want[r] ?? 0;
     }
+    const broadcastTradeHint: ActionHint = {
+      kind: "trade",
+      from: o.from,
+      partner,
+      give: { ...o.give },
+      want: { ...o.want },
+    };
     s.tradeOffer = null;
     checkWinner(s, o.from);
-    return { ok: true, value: { state: s } };
+    return { ok: true, value: { state: s, lastAction: broadcastTradeHint } };
   }
 
   if (cmd.type === "END_TURN") {
