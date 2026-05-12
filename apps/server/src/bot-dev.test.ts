@@ -81,4 +81,41 @@ describe("chooseBotMainPhaseDev", () => {
     ];
     expect(chooseBotMainPhaseDev(g, 0)).toBeNull();
   });
+
+  it("plays knight aggressively when a rich opponent sits on a hot hex", () => {
+    const g = mainGameWithSettlement();
+    /** Move the robber off our hex so we're not just being defensive. */
+    let safeHex = g.graph.hexCount - 1;
+    for (let h = 0; h < g.graph.hexCount; h++) {
+      const verts = g.graph.hexVertices[h] ?? [];
+      if (!verts.some((v) => g.settlements.get(v) === 0 || g.cities.get(v) === 0)) {
+        safeHex = h;
+        break;
+      }
+    }
+    g.robberHex = safeHex;
+    /** Find a 6/8 hex away from us and put a rich opponent on it. */
+    let placed = false;
+    for (let h = 0; h < g.graph.hexCount; h++) {
+      if (h === safeHex) continue;
+      if (g.number[h] !== 6 && g.number[h] !== 8) continue;
+      const verts = g.graph.hexVertices[h] ?? [];
+      if (verts.some((v) => g.settlements.get(v) === 0 || g.cities.get(v) === 0)) continue;
+      const free = verts.find(
+        (v) => !g.settlements.has(v) && !g.cities.has(v),
+      );
+      if (free == null) continue;
+      g.settlements.set(free, 1);
+      g.settlementsBuilt[1] = 1;
+      placed = true;
+      break;
+    }
+    if (!placed) return;
+    g.resources[1] = { wood: 0, brick: 0, sheep: 0, wheat: 6, ore: 0 };
+    g.devHands[0] = [
+      { id: "k1", kind: "knight", boughtOnTurn: g.turnNumber - 1 },
+    ];
+    const cmd = chooseBotMainPhaseDev(g, 0);
+    expect(cmd?.type).toBe("PLAY_KNIGHT");
+  });
 });

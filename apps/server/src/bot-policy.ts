@@ -28,6 +28,12 @@ import {
   chooseBotTradeResponse,
   resolveOwnTrade,
 } from "./bot-trade.js";
+import {
+  mctsContextForMain,
+  mctsContextForSetup,
+  mctsPickMainAction,
+  mctsPickSetupVertex,
+} from "./bot-mcts.js";
 
 export {
   chooseBotTradeResponse,
@@ -76,25 +82,37 @@ function pickBestRoadEdge(
   return best;
 }
 
-function bestMaritime(
+/**
+ * Enumerate maritime trade options ranked by score, after the same legality
+ * and value checks the heuristic uses. Exposed so MCTS can take the top-K
+ * as candidates; `bestMaritime` calls this with K=1 for the heuristic path.
+ */
+export function topMaritimeTrades(
   game: GameState,
   selfIndex: number,
   ctx: BotContext,
-): GameCommand | null {
+  K: number,
+): Array<{ cmd: Extract<GameCommand, { type: "MARITIME_TRADE" }>; score: number }> {
   const { graph, resources, bank, settlements, cities } = game;
   const pr = resources[selfIndex]!;
   const values = resourceValues(game, selfIndex, ctx);
-  let best:
-    | {
-        cmd: Extract<GameCommand, { type: "MARITIME_TRADE" }>;
-        score: number;
-      }
-    | null = null;
+
+  /** When the hand is bloated (>7 cards), be more aggressive about converting surplus. */
+  const handSize = ctx.hands[selfIndex] ?? 0;
+  const overhanded = handSize > 7;
+
+  const options: Array<{
+    cmd: Extract<GameCommand, { type: "MARITIME_TRADE" }>;
+    score: number;
+  }> = [];
+
   for (const give of RESOURCES) {
-    if (values[give] > 0.7) continue;
+    /** Don't trade away high-value resources unless we have a true surplus. */
+    const hasSurplus = (pr[give] ?? 0) >= 4;
+    if (!hasSurplus && values[give] > 0.85) continue;
     for (const take of RESOURCES) {
       if (give === take) continue;
-      if (values[take] <= values[give]) continue;
+      if (values[take] <= values[give] - 0.05) continue;
       for (const [giveAmount, takeAmount] of [
         [2, 1],
         [3, 1],
@@ -114,36 +132,51 @@ function bestMaritime(
             selfIndex,
           )
         ) {
-          /** Score = surplus we shed × low value, vs needed take × high value. */
-          const score = values[take] * takeAmount - values[give] * giveAmount;
-          if (!best || score > best.score) {
-            best = {
-              cmd: {
-                type: "MARITIME_TRADE",
-                give,
-                giveAmount,
-                take,
-                takeAmount,
-              },
-              score,
-            };
-          }
+          let score = values[take] * takeAmount - values[give] * giveAmount;
+          if (giveAmount === 2) score += 0.15;
+          if (overhanded) score += 0.25;
+          options.push({
+            cmd: {
+              type: "MARITIME_TRADE",
+              give,
+              giveAmount,
+              take,
+              takeAmount,
+            },
+            score,
+          });
           break;
         }
       }
     }
   }
-  /** Hard bots are stricter about wasting cards on bank trades. */
-  const minScore = ctx.config.difficulty !== "easy" ? 0.35 : 0.0;
-  return best && best.score > minScore ? best.cmd : null;
+
+  let minScore = ctx.config.difficulty !== "easy" ? 0.3 : -0.05;
+  if (overhanded) minScore = -0.1;
+  options.sort((a, b) => b.score - a.score);
+  return options.filter((o) => o.score > minScore).slice(0, Math.max(1, K));
 }
 
-type BotDrainContext = {
+function bestMaritime(
+  game: GameState,
+  selfIndex: number,
+  ctx: BotContext,
+): GameCommand | null {
+  return topMaritimeTrades(game, selfIndex, ctx, 1)[0]?.cmd ?? null;
+}
+
+export type BotDrainContext = {
   playerCount: number;
   isBot: readonly boolean[];
   forceResolveOwnTrade: boolean;
   alreadyOfferedThisTurn: boolean;
   difficulty?: BotDifficulty;
+  /** When set, skip MCTS branches in `chooseBotCommand` (recursion guard for rollouts). */
+  suppressRollouts?: boolean;
+  /** When set, skip player-to-player trade offers (rollout simplification). */
+  suppressTradeOffers?: boolean;
+  /** Optional abort signal so MCTS can cut off if a user action lands mid-decision. */
+  signal?: AbortSignal;
 };
 
 export function chooseBotCommand(
@@ -164,6 +197,11 @@ export function chooseBotCommand(
       selfIndex,
       false,
     );
+    if (config.useRollouts && !ctx?.suppressRollouts) {
+      const mctsCtx = mctsContextForSetup(config, ctx?.signal);
+      const v = mctsPickSetupVertex(game, selfIndex, botCtx, legal, mctsCtx);
+      if (v != null) return { type: "PLACE_SETUP_SETTLEMENT", vertexId: v };
+    }
     const best = pickBestSettlementVertex(game, selfIndex, legal, botCtx);
     if (best == null) return null;
     return { type: "PLACE_SETUP_SETTLEMENT", vertexId: best };
@@ -186,7 +224,7 @@ export function chooseBotCommand(
   }
 
   if (phase === "PRE_ROLL") {
-    const pre = chooseBotPreRollDev(game, selfIndex);
+    const pre = chooseBotPreRollDev(game, selfIndex, botCtx);
     if (pre) return pre;
     return { type: "ROLL_DICE" };
   }
@@ -240,14 +278,34 @@ export function chooseBotCommand(
     const dev = chooseBotMainPhaseDev(game, selfIndex, botCtx);
     if (dev) return dev;
 
-    /** Plan the strongest immediate buy (city > settlement > road > dev) with lookahead. */
+    /**
+     * Hard/AI bots delegate the build/maritime/end-turn decision to MCTS;
+     * easy bots and any rollout-internal call (suppressRollouts) take the
+     * heuristic path. If MCTS returns END_TURN, give the heuristic trade
+     * offer one chance before actually ending the turn (a free move that
+     * may set up a future buy).
+     */
+    if (config.useRollouts && !ctx?.suppressRollouts) {
+      const mctsCtx = mctsContextForMain(config, ctx?.signal);
+      const mctsCmd = mctsPickMainAction(game, selfIndex, botCtx, mctsCtx);
+      if (mctsCmd) {
+        if (mctsCmd.type === "END_TURN") {
+          if (!ctx?.suppressTradeOffers && !ctx?.alreadyOfferedThisTurn) {
+            const offer = chooseBotTradeOffer(game, selfIndex, config);
+            if (offer) return offer;
+          }
+          return mctsCmd;
+        }
+        return mctsCmd;
+      }
+      /** MCTS budget exhausted with no candidate — fall through to heuristic. */
+    }
+
+    /** Heuristic fallback (also the easy-mode path). */
     const buy = chooseBestBuild(game, selfIndex, botCtx);
     if (buy) {
-      /** Reject "road" if the score is too poor (don't waste resources on dead-end roads). */
-      if (buy.cmd.type === "BUILD_ROAD" && buy.score < 0.4) {
-        /** Skip the road; consider trades / dev / end turn instead. */
-      } else if (buy.cmd.type === "BUY_DEV_CARD") {
-        /** Skip dev when our hand is large and we'd rather build / trade. */
+      if (buy.cmd.type === "BUY_DEV_CARD") {
+        /** Don't burn dev when our hand is bloated — push us toward building / trading first. */
         const handSize = botCtx.hands[selfIndex] ?? 0;
         if (handSize <= 7 || botCtx.config.difficulty === "easy") {
           return buy.cmd;
@@ -262,7 +320,7 @@ export function chooseBotCommand(
     if (m) return m;
 
     /** Player-to-player offer once per turn. */
-    if (!ctx?.alreadyOfferedThisTurn) {
+    if (!ctx?.suppressTradeOffers && !ctx?.alreadyOfferedThisTurn) {
       const offer = chooseBotTradeOffer(game, selfIndex, config);
       if (offer) return offer;
     }

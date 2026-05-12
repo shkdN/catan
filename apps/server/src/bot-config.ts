@@ -54,6 +54,21 @@ export type BotConfig = {
   /** Smart discard: keep wheat+ore when a city is on the build plan. */
   useSmartDiscard: boolean;
 
+  /** When true, hard-bot MAIN/SETUP picks delegate to bot-mcts.ts instead of pure heuristic. */
+  useRollouts: boolean;
+  /** Total rollouts to attempt per MAIN-phase decision (split across candidates). */
+  rolloutBudget: number;
+  /** Max ply depth inside a single rollout before truncation + leaf evaluator. */
+  rolloutDepth: number;
+  /** Wall-clock budget per MAIN decision in ms. MCTS aborts and returns null when exceeded. */
+  rolloutBudgetMs: number;
+  /** Top-K setup vertex candidates by heuristic to evaluate via rollouts. */
+  setupCandidateK: number;
+  /** Rollouts per setup vertex candidate. */
+  setupRollouts: number;
+  /** Wall-clock budget per setup decision in ms. */
+  setupBudgetMs: number;
+
   /** Tiny noise added to ties so easy bots are less robotic. */
   tieBreakerNoise: number;
 };
@@ -66,32 +81,40 @@ export type BotConfig = {
 const HARD_CONFIG: BotConfig = {
   difficulty: "hard",
   pipWeight: 1.0,
-  diversityWeight: 1.5,
-  cityKitWeight: 1.4,
-  roadKitWeight: 0.9,
-  portWeight: 1.2,
-  expansionWeight: 1.1,
-  threatWeight: 1.0,
-  coastPenalty: 0.7,
-  redNumberBonus: 0.7,
+  diversityWeight: 1.55,
+  cityKitWeight: 1.5,
+  roadKitWeight: 0.95,
+  portWeight: 1.25,
+  expansionWeight: 1.15,
+  threatWeight: 1.05,
+  coastPenalty: 0.75,
+  redNumberBonus: 0.75,
 
   useSmartRobber: true,
-  blockLeaderWeight: 1.6,
+  blockLeaderWeight: 1.75,
   pickRichestVictim: true,
 
   useBuildLookahead: true,
   denyLeaderTrades: true,
 
-  acceptTradeEdge: 0.45,
-  offerTradeEdge: 0.55,
+  acceptTradeEdge: 0.3,
+  offerTradeEdge: 0.45,
   preferNonLeaderTradePartner: true,
 
-  monopolyMinGain: 5,
+  monopolyMinGain: 4,
   yopRequireImmediateBuy: true,
   chaseLargestArmy: true,
   smartRoadBuilding: true,
 
   useSmartDiscard: true,
+
+  useRollouts: true,
+  rolloutBudget: 24,
+  rolloutDepth: 14,
+  rolloutBudgetMs: 700,
+  setupCandidateK: 5,
+  setupRollouts: 8,
+  setupBudgetMs: 1500,
 
   tieBreakerNoise: 0.04,
 };
@@ -126,6 +149,14 @@ export const BOT_CONFIG: Record<BotDifficulty, BotConfig> = {
     smartRoadBuilding: false,
 
     useSmartDiscard: false,
+
+    useRollouts: false,
+    rolloutBudget: 0,
+    rolloutDepth: 0,
+    rolloutBudgetMs: 0,
+    setupCandidateK: 0,
+    setupRollouts: 0,
+    setupBudgetMs: 0,
 
     tieBreakerNoise: 0.18,
   },
