@@ -1,21 +1,16 @@
 import { Fragment, useCallback, useState } from "react";
-import type { RefObject } from "react";
 import { AnimatePresence, useReducedMotion } from "framer-motion";
 import type { Resource } from "@catan/shared";
-import type { BoardGraph } from "@catan/engine";
-import type { CardFlyEvent } from "../hooks/gameVisualDeltas/types";
 import { ACCENT_RGB, CardFlight } from "./CardFlight";
 import { ImpactSparkles } from "./ImpactSparkles";
 import { PlusOneFloater } from "./PlusOneFloater";
+import type { ManagedFlight } from "./cardFlight/useCardFlightManager";
 
 type Props = {
-  events: CardFlyEvent[];
-  graph: BoardGraph;
-  svgRef: RefObject<SVGSVGElement>;
+  flights: ManagedFlight[];
   viewerIndex: number;
-  flownEventIds: Set<string>;
-  onCardTakeoff: (eventId: string) => void;
-  onCardLanded: (eventId: string) => void;
+  onCardTakeoff: (id: string) => void;
+  onCardLanded: (id: string) => void;
 };
 
 type Point = { x: number; y: number };
@@ -64,11 +59,8 @@ function pulsePlayerDestination(
 }
 
 export function CardFlyOverlay({
-  events,
-  graph,
-  svgRef,
+  flights,
   viewerIndex,
-  flownEventIds,
   onCardTakeoff,
   onCardLanded,
 }: Props) {
@@ -76,19 +68,19 @@ export function CardFlyOverlay({
   const [bursts, setBursts] = useState<Burst[]>([]);
 
   const handleDone = useCallback(
-    (event: CardFlyEvent, impact: { center: Point; resource: Resource } | null) => {
-      onCardLanded(event.id);
-      if (event.to.kind === "player") {
-        pulsePlayerDestination(event.to.player, event.resource, viewerIndex);
+    (flight: ManagedFlight, impact: { center: Point; resource: Resource } | null) => {
+      onCardLanded(flight.id);
+      if (flight.to.kind === "player") {
+        pulsePlayerDestination(flight.to.player, flight.resource, viewerIndex);
       }
       if (impact && !reduceMotion) {
         setBursts((prev) => [
           ...prev,
           {
-            id: event.id,
+            id: flight.id,
             center: impact.center,
             resource: impact.resource,
-            showPlusOne: event.to.kind === "player",
+            showPlusOne: flight.to.kind === "player",
           },
         ]);
       }
@@ -100,28 +92,25 @@ export function CardFlyOverlay({
     setBursts((prev) => prev.filter((b) => b.id !== id));
   }, []);
 
-  if (events.length === 0 && bursts.length === 0) return null;
+  const inflightFlights = flights.filter((f) => f.status === "inflight");
+
+  if (inflightFlights.length === 0 && bursts.length === 0) return null;
 
   return (
     <div className="card-fly-overlay" aria-hidden>
       <AnimatePresence>
-        {events
-          .filter((e) => !flownEventIds.has(e.id))
-          .map((event) => (
-            <CardFlight
-              key={event.id}
-              from={event.from}
-              to={event.to}
-              resource={event.resource}
-              delayMs={event.delayMs}
-              graph={graph}
-              svgRef={svgRef}
-              viewerIndex={viewerIndex}
-              reduceMotion={reduceMotion}
-              onTakeoff={() => onCardTakeoff(event.id)}
-              onDone={(impact) => handleDone(event, impact)}
-            />
-          ))}
+        {inflightFlights.map((flight) => (
+          <CardFlight
+            key={flight.id}
+            fromPoint={flight.fromPoint}
+            toPoint={flight.toPoint}
+            resource={flight.resource}
+            delayMs={flight.delayMs}
+            reduceMotion={reduceMotion}
+            onTakeoff={() => onCardTakeoff(flight.id)}
+            onDone={(impact) => handleDone(flight, impact)}
+          />
+        ))}
       </AnimatePresence>
       {bursts.map((b) => (
         <Fragment key={`burst-${b.id}`}>
