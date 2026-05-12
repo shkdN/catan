@@ -12,6 +12,7 @@ import type {
   Resource,
   WireServerMessage,
 } from "@catan/shared";
+import { RESOURCES } from "@catan/shared";
 import type { GameState, SerializedGameState } from "@catan/engine";
 import {
   canPay,
@@ -34,6 +35,7 @@ import { GameDockBottomBar } from "./ui/GameDockBottomBar";
 import { GameEventLog } from "./ui/GameEventLog";
 import { AppToast } from "./ui/AppToast";
 import { MapGameToast, type MapToast } from "./ui/MapGameToast";
+import { CardFlyOverlay } from "./ui/CardFlyOverlay";
 import { MapDiscardOverlay } from "./ui/MapDiscardOverlay";
 import { MapStealChoiceOverlay } from "./ui/MapStealChoiceOverlay";
 import { MapTradeOfferOverlay } from "./ui/MapTradeOfferOverlay";
@@ -46,7 +48,11 @@ import { RoomJoinView } from "./ui/RoomJoinView";
 import { generateRandomName } from "./randomName";
 import { useMatchDuration } from "./hooks/useMatchDuration";
 import { computeGameVisualDeltas } from "./hooks/gameVisualDeltas/computeGameVisualDeltas";
-import { emptyGameVisualDeltas, type GameVisualDeltas } from "./hooks/gameVisualDeltas/types";
+import {
+  emptyGameVisualDeltas,
+  type CardFlyEvent,
+  type GameVisualDeltas,
+} from "./hooks/gameVisualDeltas/types";
 import type { ChatEntry } from "./chat/types";
 import { GameChatPanel } from "./ui/GameChatPanel";
 import type { MapTheme } from "./ui/mapThemeToggle.types";
@@ -160,6 +166,7 @@ export default function PlayApp() {
   const mapToastTimersRef = useRef<Map<string, number>>(new Map());
   const prevGameRef = useRef<GameState | null>(null);
   const gameRef = useRef<GameState | null>(null);
+  const boardSvgRef = useRef<SVGSVGElement>(null);
   gameRef.current = game;
   const prevBuildCountsRef = useRef<{
     v: number;
@@ -168,6 +175,9 @@ export default function PlayApp() {
     cities: number;
   } | null>(null);
   const [gameVisualDeltas, setGameVisualDeltas] = useState<GameVisualDeltas>(emptyGameVisualDeltas);
+  const [activeFlyEvents, setActiveFlyEvents] = useState<CardFlyEvent[]>([]);
+  const [takenOffEventIds, setTakenOffEventIds] = useState<Set<string>>(() => new Set());
+  const [flownEventIds, setFlownEventIds] = useState<Set<string>>(() => new Set());
   const visualDeltasTimeoutRef = useRef<number | null>(null);
 
   const dismissMapToast = useCallback(() => {
@@ -1122,20 +1132,94 @@ export default function PlayApp() {
     if (!game || playerIndex === null) return;
     const prev = prevGameRef.current;
     if (!prev || prev.version >= game.version) return;
-    setGameVisualDeltas(computeGameVisualDeltas(prev, game, playerIndex));
+    const deltas = computeGameVisualDeltas(prev, game, playerIndex);
+    setGameVisualDeltas(deltas);
+    if (deltas.cardFlyEvents.length > 0) {
+      setActiveFlyEvents((cur) => [...cur, ...deltas.cardFlyEvents]);
+    }
     if (visualDeltasTimeoutRef.current != null) {
       window.clearTimeout(visualDeltasTimeoutRef.current);
     }
     visualDeltasTimeoutRef.current = window.setTimeout(() => {
       setGameVisualDeltas(emptyGameVisualDeltas());
+      setActiveFlyEvents([]);
+      setTakenOffEventIds(new Set());
+      setFlownEventIds(new Set());
       visualDeltasTimeoutRef.current = null;
-    }, 900);
+    }, 4500);
   }, [game, playerIndex]);
 
+  // Drain active fly events once every event has landed so the lists don't grow unbounded.
+  useEffect(() => {
+    if (activeFlyEvents.length === 0) return;
+    if (activeFlyEvents.every((e) => flownEventIds.has(e.id))) {
+      setActiveFlyEvents([]);
+      setTakenOffEventIds(new Set());
+      setFlownEventIds(new Set());
+    }
+  }, [activeFlyEvents, flownEventIds]);
+
+  const displayedResources = useMemo(() => {
+    if (!game) return null;
+    // Visualize each flight as a real card movement:
+    //   pendingDeparture (source, !takenOff): cards still sitting in the source stack — add back
+    //   arriving (destination, !landed): cards still mid-flight — subtract from destination
+    const arriving: Record<Resource, number>[] = Array.from(
+      { length: game.playerCount },
+      () => ({ wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 }),
+    );
+    const pendingDeparture: Record<Resource, number>[] = Array.from(
+      { length: game.playerCount },
+      () => ({ wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 }),
+    );
+    for (const e of activeFlyEvents) {
+      if (e.to.kind === "player" && e.to.player < game.playerCount && !flownEventIds.has(e.id)) {
+        arriving[e.to.player]![e.resource] += 1;
+      }
+      if (
+        e.from.kind === "player" &&
+        e.from.player < game.playerCount &&
+        !takenOffEventIds.has(e.id)
+      ) {
+        pendingDeparture[e.from.player]![e.resource] += 1;
+      }
+    }
+    return game.resources.map((bag, p) => {
+      const out = { ...bag };
+      for (const r of RESOURCES) {
+        out[r] = Math.max(0, (bag[r] ?? 0) - arriving[p]![r] + pendingDeparture[p]![r]);
+      }
+      return out;
+    });
+  }, [game, activeFlyEvents, flownEventIds, takenOffEventIds]);
+
+  const displayedGame = useMemo<GameState | null>(
+    () => (game && displayedResources ? { ...game, resources: displayedResources } : game),
+    [game, displayedResources],
+  );
+
+  const handleCardTakeoff = useCallback((eventId: string) => {
+    setTakenOffEventIds((prev) => {
+      if (prev.has(eventId)) return prev;
+      const next = new Set(prev);
+      next.add(eventId);
+      return next;
+    });
+  }, []);
+
+  const handleCardLanded = useCallback((eventId: string) => {
+    setFlownEventIds((prev) => {
+      if (prev.has(eventId)) return prev;
+      const next = new Set(prev);
+      next.add(eventId);
+      return next;
+    });
+  }, []);
+
   const dockProps = useMemo(() => {
-    if (!game || playerIndex === null) return null;
+    if (!displayedGame || playerIndex === null) return null;
     return {
-      game,
+      game: displayedGame,
       playerIndex,
       active: Boolean(active),
       send,
@@ -1163,7 +1247,7 @@ export default function PlayApp() {
       mainTimerPausedLeftMs,
     };
   }, [
-    game,
+    displayedGame,
     playerIndex,
     active,
     send,
@@ -1457,9 +1541,19 @@ export default function PlayApp() {
                     onPickVertex={handlePickVertex}
                     onPickEdge={handlePickEdge}
                     onPickHex={handlePickHex}
+                    svgRef={boardSvgRef}
                   />
                 </BoardCanvas>
                 <MapGameToast toasts={mapToasts} />
+                <CardFlyOverlay
+                  events={activeFlyEvents}
+                  graph={game.graph}
+                  svgRef={boardSvgRef}
+                  viewerIndex={playerIndex}
+                  flownEventIds={flownEventIds}
+                  onCardTakeoff={handleCardTakeoff}
+                  onCardLanded={handleCardLanded}
+                />
                 <AnimatePresence>
                   {game.tradeOffer ? (
                     <MapTradeOfferOverlay
@@ -1523,7 +1617,7 @@ export default function PlayApp() {
                 <div className="sidebar-opponents">
                   <h3 className="sidebar-section-title">Players</h3>
                   <PlayerRoster
-                    game={game}
+                    game={displayedGame ?? game}
                     viewerIndex={playerIndex}
                     playerNames={namesForRoster}
                     playerColorIndices={playerColorIndices}

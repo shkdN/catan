@@ -1,9 +1,33 @@
 import { motion } from "framer-motion";
-import type { GameCommand, PlayerColorIndex } from "@catan/shared";
+import type { GameCommand, PlayerColorIndex, Resource } from "@catan/shared";
+import { RESOURCES } from "@catan/shared";
 import type { GameState } from "@catan/engine";
 import { ArrowDown, ArrowUp, Check, User, Users, X } from "lucide-react";
 import { colorSlotForPlayer, PLAYER_ACCENT } from "../playerColorTheme";
-import { ResourcePile } from "./ResourcePile";
+import { ResourceStack } from "./ResourceStack";
+
+function TradeBundle({ bundle }: { bundle: Partial<Record<Resource, number>> }) {
+  const items = RESOURCES.filter((r) => (bundle[r] ?? 0) > 0);
+  if (items.length === 0) {
+    return <span className="map-trade-bundle-empty card-muted">—</span>;
+  }
+  return (
+    <span className="map-trade-bundle">
+      {items.map((r) => {
+        const n = bundle[r] ?? 0;
+        return (
+          <ResourceStack
+            key={r}
+            resource={r}
+            count={n}
+            size="sm"
+            title={n > 1 ? `${n}× ${r}` : r}
+          />
+        );
+      })}
+    </span>
+  );
+}
 
 type Props = {
   game: GameState;
@@ -73,7 +97,7 @@ export function MapTradeOfferOverlay({ game, viewerIndex, playerNames, playerCol
             <ArrowDown className="map-trade-arrow map-trade-arrow--give" size={18} aria-hidden />
             <div className="map-trade-pile">
               <span className="map-trade-label">{giveLabel}</span>
-              <ResourcePile bundle={offer.give} compact />
+              <TradeBundle bundle={offer.give} />
             </div>
           </div>
           <div className="map-trade-row">
@@ -83,7 +107,7 @@ export function MapTradeOfferOverlay({ game, viewerIndex, playerNames, playerCol
             <ArrowUp className="map-trade-arrow map-trade-arrow--want" size={18} aria-hidden />
             <div className="map-trade-pile">
               <span className="map-trade-label">{wantLabel}</span>
-              <ResourcePile bundle={offer.want} compact />
+              <TradeBundle bundle={offer.want} />
             </div>
           </div>
         </div>

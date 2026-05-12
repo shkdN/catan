@@ -1,7 +1,7 @@
 import type { Resource } from "@catan/shared";
 import { RESOURCES } from "@catan/shared";
-import { ResourceGlyph } from "./ResourceGlyph";
-import { SPRITES } from "./spriteAssets";
+import { DevCardStack } from "./DevCardStack";
+import { ResourceStack } from "./ResourceStack";
 
 type Props = {
   bank: Record<Resource, number>;
@@ -9,6 +9,8 @@ type Props = {
   bankDelta?: Partial<Record<Resource, number>>;
   devDeckDelta?: number;
 };
+
+const BANK_STACK_DEPTH = 3;
 
 export function BankSupplyStrip({ bank, devDeckRemaining, bankDelta, devDeckDelta = 0 }: Props) {
   return (
@@ -23,7 +25,13 @@ export function BankSupplyStrip({ bank, devDeckRemaining, bankDelta, devDeckDelt
           return (
             <div key={r} className={`bank-strip-cell${cellFlash}`} title={r}>
               <span className="bank-strip-count">{n}</span>
-              <ResourceGlyph resource={r} size={18} strokeWidth={2} />
+              <ResourceStack
+                resource={r}
+                count={n > 0 ? BANK_STACK_DEPTH : 0}
+                size="sm"
+                showBadge={false}
+                orientation="vertical"
+              />
             </div>
           );
         })}
@@ -32,13 +40,11 @@ export function BankSupplyStrip({ bank, devDeckRemaining, bankDelta, devDeckDelt
           title="Development cards in deck"
         >
           <span className="bank-strip-count">{devDeckRemaining}</span>
-          <img
-            className="bank-strip-dev-icon"
-            src={SPRITES.developmentCard}
-            width={18}
-            height={18}
-            alt=""
-            aria-hidden
+          <DevCardStack
+            count={devDeckRemaining > 0 ? BANK_STACK_DEPTH : 0}
+            size="sm"
+            showBadge={false}
+            orientation="vertical"
           />
         </div>
       </div>

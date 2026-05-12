@@ -1,4 +1,5 @@
 import { createElement, memo, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { RefObject } from "react";
 import { motion } from "framer-motion";
 import type { PlayerColorIndex, Resource } from "@catan/shared";
 import { colorSlotForPlayer, PLAYER_ROOF, PLAYER_STROKE } from "./playerColorTheme";
@@ -371,6 +372,7 @@ type Props = {
   onPickHex: (h: number) => void;
   playerColorIndices?: PlayerColorIndex[];
   visualDeltas?: GameVisualDeltas;
+  svgRef?: RefObject<SVGSVGElement>;
 };
 
 function Board({
@@ -384,6 +386,7 @@ function Board({
   onPickHex,
   playerColorIndices,
   visualDeltas: visualDeltasProp,
+  svgRef,
 }: Props) {
   const visualDeltas = visualDeltasProp ?? emptyGameVisualDeltas();
   const { graph, terrain, number: pip, robberHex, roads, settlements, cities } = state;
@@ -581,6 +584,7 @@ function Board({
   return (
     <div ref={wrapRef} className="board-svg-measure">
       <svg
+        ref={svgRef}
         viewBox={vb}
         className="board-svg"
         role="img"
