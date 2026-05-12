@@ -77,7 +77,8 @@ export type WireErrorCode =
   | "ROOM_NOT_FOUND"
   | "NOT_IN_ROOM"
   | "SPECTATE_FULL"
-  | "ALREADY_PLAYER";
+  | "ALREADY_PLAYER"
+  | "MATCH_IN_PROGRESS";
 
 export type PublicRoomStatus = "joinable" | "in_progress";
 

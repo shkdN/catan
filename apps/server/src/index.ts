@@ -895,7 +895,7 @@ io.on("connection", (socket) => {
       if (room.game) {
         socket.emit("msg", {
           type: "ERROR",
-          code: "ROOM_NOT_FOUND",
+          code: "MATCH_IN_PROGRESS",
           message: "That match has already started.",
         } satisfies WireServerMessage);
         return;

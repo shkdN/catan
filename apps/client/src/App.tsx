@@ -162,6 +162,8 @@ export default function PlayApp() {
   const [lobbyError, setLobbyError] = useState<string | null>(null);
   /** Room code we have emitted JOIN_ROOM for but not yet received JOINED (avoids flashing join gate after home join). */
   const [pendingJoinTo, setPendingJoinTo] = useState<string | null>(null);
+  const pendingJoinToRef = useRef<string | null>(null);
+  pendingJoinToRef.current = pendingJoinTo;
   const [actionMode, setActionMode] = useState<"road" | "settlement" | "city" | null>(null);
   const [monoPick, setMonoPick] = useState<Resource>("wood");
   const [tradeTo, setTradeTo] = useState<number>(-1);
@@ -723,8 +725,19 @@ export default function PlayApp() {
         return;
       }
       if (m.type === "ERROR") {
+        const pendingTarget = pendingJoinToRef.current;
         setPendingJoinTo(null);
         clearSpectateTimeout();
+        // The match a user tried to join just started — silently redirect them
+        // to spectate it instead of bouncing back to the lobby with an error.
+        if (m.code === "MATCH_IN_PROGRESS") {
+          const target = (pendingTarget ?? urlRoomRef.current ?? "").toUpperCase();
+          if (target) {
+            setLobbyError(null);
+            navigateRef.current(`/spectate/${target}`, { replace: true });
+            return;
+          }
+        }
         if (
           urlIsSpectatePathRef.current &&
           (m.code === "SPECTATE_FULL" ||
