@@ -1372,7 +1372,14 @@ export default function PlayApp() {
     urlRoomCode &&
     !game &&
     !joiningThisRoom &&
+    !isSpectatePath &&
     (!roomCode || roomCode.toUpperCase() !== urlRoomCode.toUpperCase()),
+  );
+  const showSpectatorConnecting = Boolean(
+    isSpectatePath &&
+    urlRoomCode &&
+    !game &&
+    !roomCode,
   );
 
   const lastInviteRoomProbeRef = useRef<{ code: string; t: number } | null>(null);
@@ -1385,6 +1392,22 @@ export default function PlayApp() {
     lastInviteRoomProbeRef.current = { code, t: now };
     socket.emit("msg", { type: "CHECK_ROOM", roomCode: code });
   }, [socket, showJoinGate, urlRoomCode]);
+
+  // Reactively (re)issue SPECTATE_ROOM when the route is a spectate URL and
+  // we don't yet have an active room. This handles the case where the
+  // socket connected before navigation, so `tryReconnect` on `connect` won't
+  // refire — without this, the spectator handshake never starts.
+  const lastSpectateEmitRef = useRef<{ code: string; t: number } | null>(null);
+  useEffect(() => {
+    if (!socket || !isSpectatePath || !urlRoomCode) return;
+    if (roomCode && roomCode.toUpperCase() === urlRoomCode.toUpperCase() && isSpectator) return;
+    const code = urlRoomCode.toUpperCase();
+    const now = Date.now();
+    const prev = lastSpectateEmitRef.current;
+    if (prev && prev.code === code && now - prev.t < 900) return;
+    lastSpectateEmitRef.current = { code, t: now };
+    socket.emit("msg", { type: "SPECTATE_ROOM", roomCode: code });
+  }, [socket, isSpectatePath, urlRoomCode, roomCode, isSpectator]);
 
   if (!socket) {
     return (
@@ -1404,6 +1427,8 @@ export default function PlayApp() {
           <>
             {joiningThisRoom ? (
               <p className="connecting">Joining room…</p>
+            ) : showSpectatorConnecting ? (
+              <p className="connecting">Connecting to spectator view…</p>
             ) : showJoinGate ? (
               <RoomJoinView
                 roomCode={urlRoomCode}
