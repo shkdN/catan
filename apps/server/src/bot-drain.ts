@@ -1,6 +1,6 @@
 import { applyCommand } from "@catan/engine";
 import type { GameState } from "@catan/engine";
-import type { BotDifficulty, GameCommand } from "@catan/shared";
+import type { ActionHint, BotDifficulty, GameCommand } from "@catan/shared";
 import type { Server } from "socket.io";
 import { aiBotConfigured, chooseBotCommandAi } from "./bot-ai.js";
 import { botConfigFor } from "./bot-config.js";
@@ -68,6 +68,8 @@ export type RoomDrainSlice = {
   botLastOfferTurnKey?: string | null;
   /** AbortController for any in-flight async bot step (e.g. an AI HTTP call). */
   botStepAborter?: AbortController | null;
+  /** Updated when a bot command applies; mirrors `Room.lastAction`. */
+  lastAction?: ActionHint | null;
 };
 
 export type ChatLogEntry = {
@@ -186,6 +188,7 @@ function applyAndUpdate(
   const turnKeyBefore = turnKey(capturedGame);
   room.game = r.value.state;
   room.version = room.game.version;
+  room.lastAction = r.value.lastAction ?? null;
   if (!room.game.tradeOffer) room.botTradeDeadlineMs = null;
   if (cmd.type === "OFFER_TRADE" || cmd.type === "OFFER_BROADCAST_TRADE") {
     room.botLastOfferTurnKey = turnKeyBefore;

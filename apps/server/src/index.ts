@@ -3,11 +3,14 @@ import {
   autoDiscardSelection,
   createGameState,
   applyCommand,
+  computePlayerDevCounts,
+  computePlayerHandSizes,
   gameStateToJson,
+  maskGameStateForViewer,
   pickAutoRobberHex,
   pickAutoStealVictim,
 } from "@catan/engine";
-import type { GameState } from "@catan/engine";
+import type { ApplyResult, GameState } from "@catan/engine";
 import { aiBotConfigured } from "./bot-ai.js";
 import { clearBotDrainSchedule, drainBotTurns } from "./bot-drain.js";
 import { createPersistence, type PersistedRoom } from "./persistence.js";
@@ -16,6 +19,7 @@ import {
   BOT_DIFFICULTIES,
   PLAYER_COLOR_SLOTS,
   RESOURCES,
+  type ActionHint,
   type BotDifficulty,
   type DevCardKind,
   type GameCommand,
@@ -87,7 +91,24 @@ type Room = {
   matchEndedAtMs: number | null;
   /** Recent chat (capped). In-memory only; reset on server restart. Surfaced to AI bots so they can address banter. */
   chatLog: { playerIndex: number; playerName: string; text: string; at: number }[];
+  /**
+   * Privacy-aware hint describing the most recent command's outcome. Sticky
+   * until the next command produces a new hint, so reconnecting clients still
+   * see the right animation/log. Transient — never persisted.
+   */
+  lastAction: ActionHint | null;
 };
+
+/**
+ * Apply an engine result to the room: advance game/version and capture the
+ * lastAction hint. Returns the engine state for convenience.
+ */
+function applyEngineResult(room: Room, result: ApplyResult): GameState {
+  room.game = result.state;
+  room.version = result.state.version;
+  room.lastAction = result.lastAction ?? null;
+  return result.state;
+}
 
 function nextAvailableColor(room: Room): PlayerColorIndex {
   const used = new Set(room.players.map((p) => p.colorIndex));
@@ -181,6 +202,7 @@ function restoreRoomFromPersistence(p: PersistedRoom): Room {
     matchStartedAtMs: p.matchStartedAtMs,
     matchEndedAtMs: p.matchEndedAtMs,
     chatLog: [],
+    lastAction: null,
   };
 }
 
@@ -241,6 +263,29 @@ function randomSecret(): string {
   return randomBytes(16).toString("hex");
 }
 
+/**
+ * Strip per-viewer-private fields from `lastAction`. The full hint is stored
+ * server-side; this returns a copy safe to send to `viewerSeat`.
+ */
+function redactActionHintForViewer(
+  hint: ActionHint,
+  viewerSeat: number,
+): ActionHint {
+  switch (hint.kind) {
+    case "steal":
+      if (viewerSeat === hint.thief || viewerSeat === hint.victim) return hint;
+      return { ...hint, resource: null };
+    case "discard":
+      if (viewerSeat === hint.player) return hint;
+      return { ...hint, bundle: null };
+    case "devBuy":
+      if (viewerSeat === hint.player) return hint;
+      return { ...hint, devKind: null };
+    default:
+      return hint;
+  }
+}
+
 function emitRoomState(room: Room, io: Server): void {
   syncRollTimer(room, io);
   syncMainTimer(room, io);
@@ -248,7 +293,6 @@ function emitRoomState(room: Room, io: Server): void {
   if (room.game && room.game.phase === "ENDED" && room.matchEndedAtMs === null) {
     room.matchEndedAtMs = Date.now();
   }
-  const raw = room.game ? gameStateToJson(room.game) : null;
   const playerNames = room.players.map((p) => p.name);
   const playerColorIndices = room.players.map((p) => p.colorIndex);
   const playerIsBot = room.players.map((p) => p.isBot);
@@ -258,9 +302,16 @@ function emitRoomState(room: Room, io: Server): void {
   const rollOn = room.rollPhaseSecondsPerTurn != null && room.rollPhaseSecondsPerTurn > 0;
   const mainOn = room.mainPhaseSecondsPerTurn != null && room.mainPhaseSecondsPerTurn > 0;
   const discardOn = room.discardPhaseSecondsPerTurn != null && room.discardPhaseSecondsPerTurn > 0;
-  const msg: WireServerMessage = {
-    type: "STATE",
-    state: raw,
+  // Compute totals once from the unmasked state — they're public information
+  // that opponent rosters need after `state.resources[p]` is masked to zeros.
+  const playerHandSizes = room.game ? computePlayerHandSizes(room.game) : undefined;
+  const playerDevCounts = room.game ? computePlayerDevCounts(room.game) : undefined;
+  // Cache one masked serialization per seat — multiple sockets per seat then
+  // share. For ENDED games maskGameStateForViewer returns identity, so all
+  // seats produce equivalent JSON; but we still build per-seat to keep code paths uniform.
+  const maskedBySeat = new Map<number, ReturnType<typeof gameStateToJson>>();
+  const baseMsg = {
+    type: "STATE" as const,
     version: room.version,
     playerNames,
     playerColorIndices,
@@ -281,9 +332,30 @@ function emitRoomState(room: Room, io: Server): void {
     matchStartedAtMs: room.game ? room.matchStartedAtMs : null,
     matchEndedAtMs: room.game ? room.matchEndedAtMs : null,
     aiBotAvailable: aiBotConfigured(),
+    playerHandSizes,
+    playerDevCounts,
   };
-  for (const p of room.players) {
-    for (const sid of p.socketIds) io.to(sid).emit("msg", msg);
+  for (let seat = 0; seat < room.players.length; seat++) {
+    const player = room.players[seat]!;
+    if (player.socketIds.size === 0) continue;
+    let raw: ReturnType<typeof gameStateToJson> | null = null;
+    if (room.game) {
+      const cached = maskedBySeat.get(seat);
+      if (cached) raw = cached;
+      else {
+        raw = gameStateToJson(maskGameStateForViewer(room.game, seat));
+        maskedBySeat.set(seat, raw);
+      }
+    }
+    const lastAction = room.lastAction
+      ? redactActionHintForViewer(room.lastAction, seat)
+      : null;
+    const msg: WireServerMessage = {
+      ...baseMsg,
+      state: raw,
+      lastAction,
+    };
+    for (const sid of player.socketIds) io.to(sid).emit("msg", msg);
   }
   persistence.saveRoom(snapshotRoomForPersistence(room));
 }
@@ -425,9 +497,7 @@ function onDiscardTimerFire(room: Room, io: Server): void {
     const cards = autoDiscardSelection(g, p, need);
     const r = applyCommand(g, p, { type: "DISCARD", cards });
     if (!r.ok) break;
-    g = r.value.state;
-    room.game = g;
-    room.version = g.version;
+    g = applyEngineResult(room, r.value);
   }
   emitRoomState(room, io);
   drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
@@ -497,8 +567,7 @@ function onRollTimerFire(room: Room, io: Server): void {
     drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
     return;
   }
-  room.game = r.value.state;
-  room.version = room.game.version;
+  applyEngineResult(room, r.value);
   emitRoomState(room, io);
   drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
 }
@@ -519,8 +588,7 @@ function onMainTimerFire(room: Room, io: Server): void {
         drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
         return;
       }
-      room.game = r.value.state;
-      room.version = room.game.version;
+      applyEngineResult(room, r.value);
       emitRoomState(room, io);
       drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
       return;
@@ -544,9 +612,7 @@ function onMainTimerFire(room: Room, io: Server): void {
         drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
         return;
       }
-      g = r.value.state;
-      room.game = g;
-      room.version = g.version;
+      g = applyEngineResult(room, r.value);
       if (g.phase !== "ROBBER_STEAL") {
         emitRoomState(room, io);
         drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
@@ -573,9 +639,7 @@ function onMainTimerFire(room: Room, io: Server): void {
         drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
         return;
       }
-      g = r.value.state;
-      room.game = g;
-      room.version = g.version;
+      g = applyEngineResult(room, r.value);
       emitRoomState(room, io);
       drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
       return;
@@ -736,6 +800,7 @@ io.on("connection", (socket) => {
         matchStartedAtMs: null,
         matchEndedAtMs: null,
         chatLog: [],
+        lastAction: null,
       };
       rooms.set(code, room);
       socketPlayer.set(socket.id, { roomCode: code, secret: hostSecret });
@@ -1532,6 +1597,7 @@ io.on("connection", (socket) => {
           room.victoryPointsToWin,
         );
         room.version = 1;
+        room.lastAction = null;
         room.matchStartedAtMs = Date.now();
         room.matchEndedAtMs = null;
         broadcastRoom(room, io);
@@ -1559,8 +1625,7 @@ io.on("connection", (socket) => {
         drainBotTurns(room, io, emitRoomState, botDrainOpts(room, io));
         return;
       }
-      room.game = result.value.state;
-      room.version = room.game.version;
+      applyEngineResult(room, result.value);
       broadcastRoom(room, io);
     }
 

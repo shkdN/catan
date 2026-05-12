@@ -3,12 +3,14 @@ import { motion } from "framer-motion";
 import type { Easing } from "framer-motion";
 import type { Resource } from "@catan/shared";
 import { ResourceStack } from "./ResourceStack";
+import { SPRITES } from "./spriteAssets";
 import type { Point } from "./cardFlight/resolveFlightPoints";
 
 type Props = {
   fromPoint: Point;
   toPoint: Point;
   resource: Resource;
+  revealed: boolean;
   delayMs: number;
   reduceMotion: boolean;
   onTakeoff: () => void;
@@ -38,6 +40,7 @@ function CardFlightInner({
   fromPoint,
   toPoint,
   resource,
+  revealed,
   delayMs,
   reduceMotion,
   onTakeoff,
@@ -133,7 +136,19 @@ function CardFlightInner({
           animate={poseAnimate}
           transition={poseTransition}
         >
-          <ResourceStack resource={resource} count={1} size="sm" showBadge={false} />
+          {revealed ? (
+            <ResourceStack resource={resource} count={1} size="sm" showBadge={false} />
+          ) : (
+            <div className="card-fly-back" aria-hidden>
+              <img
+                className="card-fly-back-glyph"
+                src={SPRITES.developmentCard}
+                alt=""
+                aria-hidden
+                draggable={false}
+              />
+            </div>
+          )}
           <motion.span
             className="card-fly-shine"
             initial={{ x: "-110%" }}
@@ -157,6 +172,7 @@ export const CardFlight = memo(CardFlightInner, (prev, next) => {
     prev.toPoint.x === next.toPoint.x &&
     prev.toPoint.y === next.toPoint.y &&
     prev.resource === next.resource &&
+    prev.revealed === next.revealed &&
     prev.delayMs === next.delayMs &&
     prev.reduceMotion === next.reduceMotion
   );
