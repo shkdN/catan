@@ -1,4 +1,4 @@
-import { useCallback, type KeyboardEvent } from "react";
+import { useCallback, useState, type KeyboardEvent } from "react";
 import { MenuDialog } from "./MenuDialog";
 import { generateRandomName } from "../../randomName";
 
@@ -10,6 +10,7 @@ type Props = {
   joinCode: string;
   setJoinCode: (v: string) => void;
   onJoinRoomByCode: (code: string) => void;
+  onSpectateRoomByCode: (code: string) => void;
 };
 
 export function JoinRoomDialog({
@@ -20,13 +21,17 @@ export function JoinRoomDialog({
   joinCode,
   setJoinCode,
   onJoinRoomByCode,
+  onSpectateRoomByCode,
 }: Props) {
+  const [asSpectator, setAsSpectator] = useState(false);
+
   const submit = useCallback(() => {
     const code = joinCode.trim().toUpperCase();
     if (!code) return;
-    onJoinRoomByCode(code);
+    if (asSpectator) onSpectateRoomByCode(code);
+    else onJoinRoomByCode(code);
     onClose();
-  }, [joinCode, onClose, onJoinRoomByCode]);
+  }, [joinCode, onClose, onJoinRoomByCode, onSpectateRoomByCode, asSpectator]);
 
   const onKey = useCallback(
     (e: KeyboardEvent<HTMLInputElement>) => {
@@ -74,6 +79,14 @@ export function JoinRoomDialog({
             autoFocus
           />
         </label>
+        <label className="menu-field menu-field--inline">
+          <input
+            type="checkbox"
+            checked={asSpectator}
+            onChange={(e) => setAsSpectator(e.target.checked)}
+          />
+          <span>Watch as spectator (read-only, no seat at the table)</span>
+        </label>
       </div>
       <div className="menu-dialog-actions">
         <button type="button" className="btn-ghost btn-compact" onClick={onClose}>
@@ -85,7 +98,7 @@ export function JoinRoomDialog({
           onClick={submit}
           disabled={joinCode.trim().length === 0}
         >
-          Join room
+          {asSpectator ? "Spectate room" : "Join room"}
         </button>
       </div>
     </MenuDialog>

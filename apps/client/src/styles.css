@@ -3646,6 +3646,60 @@ code {
     0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
+.phase-spectator-chip {
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: #fff;
+  background: rgba(90, 130, 175, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.phase-spectator-count {
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+}
+
+.public-room-card-meta {
+  font-size: 0.78rem;
+  color: rgba(230, 230, 230, 0.7);
+  letter-spacing: 0.04em;
+}
+
+[data-theme="dark"] .public-room-card-meta {
+  color: rgba(180, 195, 205, 0.7);
+}
+
+.game-chat-readonly {
+  font-size: 0.78rem;
+  padding: 0.6rem 0.75rem;
+  margin: 0;
+  text-align: center;
+  font-style: italic;
+}
+
+.menu-field--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.menu-field--inline span {
+  font-size: 0.85rem;
+}
+
 .phase-banner-match {
   display: flex;
   flex-wrap: wrap;
