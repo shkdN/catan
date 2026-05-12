@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import type { ResourceStackSize } from './ResourceStack'
 import { SPRITES } from './spriteAssets'
 
@@ -23,7 +24,7 @@ const SIZE_CLASS: Record<ResourceStackSize, string> = {
   bar: 'resource-stack--bar',
 }
 
-export function DevCardStack({
+function DevCardStackInner({
   count,
   size = 'md',
   showBadge = true,
@@ -72,3 +73,5 @@ export function DevCardStack({
     </div>
   )
 }
+
+export const DevCardStack = memo(DevCardStackInner)

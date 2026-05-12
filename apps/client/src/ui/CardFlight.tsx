@@ -77,7 +77,6 @@ function CardFlightInner({
   const midX = dx * 0.5;
   const midY = dy * 0.5 - lift;
 
-  const rgb = ACCENT_RGB[resource];
   const delaySec = delayMs / 1000;
 
   const arcTimes = [0, 0.07, 0.18, 0.50, 0.86, 1];
@@ -85,14 +84,6 @@ function CardFlightInner({
   const arcAnimate = {
     x: [0, dx * -0.02, dx * 0.12, midX, dx * 0.88, dx],
     y: [0, 14, -lift * 0.45, midY, dy - lift * 0.10, dy],
-    filter: [
-      `drop-shadow(0 6px 8px rgba(0,0,0,0.30)) drop-shadow(0 0 0px rgba(${rgb},0))`,
-      `drop-shadow(0 4px 5px rgba(0,0,0,0.40)) drop-shadow(0 0 6px rgba(${rgb},0.25))`,
-      `drop-shadow(0 18px 22px rgba(0,0,0,0.45)) drop-shadow(0 0 18px rgba(${rgb},0.50))`,
-      `drop-shadow(0 36px 42px rgba(0,0,0,0.55)) drop-shadow(0 0 32px rgba(${rgb},0.70))`,
-      `drop-shadow(0 18px 22px rgba(0,0,0,0.50)) drop-shadow(0 0 16px rgba(${rgb},0.40))`,
-      `drop-shadow(0 6px 8px rgba(0,0,0,0.45)) drop-shadow(0 0 0px rgba(${rgb},0))`,
-    ],
   };
 
   const arcTransition = {
@@ -129,7 +120,6 @@ function CardFlightInner({
         initial={{
           x: 0,
           y: 0,
-          filter: `drop-shadow(0 6px 8px rgba(0,0,0,0.30)) drop-shadow(0 0 0px rgba(${rgb},0))`,
         }}
         animate={arcAnimate}
         exit={{ opacity: 0, transition: EXIT_TRANSITION }}

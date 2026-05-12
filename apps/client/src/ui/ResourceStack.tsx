@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import type { Resource } from '@catan/shared'
 import { ResourceGlyph } from './ResourceGlyph'
 
@@ -26,7 +27,7 @@ const SIZE_CLASS: Record<ResourceStackSize, string> = {
   bar: 'resource-stack--bar',
 }
 
-export function ResourceStack({
+function ResourceStackInner({
   resource,
   count,
   size = 'md',
@@ -68,3 +69,5 @@ export function ResourceStack({
     </div>
   )
 }
+
+export const ResourceStack = memo(ResourceStackInner)
