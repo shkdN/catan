@@ -1,4 +1,4 @@
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { centerTransform } from "./CardFlight";
 
@@ -16,19 +16,30 @@ const SPARK_DURATION_S = 0.62;
 const FLASH_DURATION_S = 0.22;
 const RING_DURATION_S = 0.55;
 
+const SPARK_TIMES = [0, 0.30, 1];
+const SPARK_EASE: [number, number, number, number] = [0.18, 0.68, 0.28, 1];
+
 function ImpactSparklesInner({ center, accentColor, accentRgb, onDone }: Props) {
+  const [seed] = useState(() => Math.floor(Math.random() * 0xffffffff));
+
   const sparks = useMemo(() => {
-    const rng = mulberry32(Math.floor(center.x * 13 + center.y * 7));
+    const rng = mulberry32(seed);
     return Array.from({ length: SPARK_COUNT }, (_, i) => {
       const angle = ((Math.PI * 2) / SPARK_COUNT) * i + (rng() - 0.5) * 0.7;
-      const distance = 38 + rng() * 44;
+      const distance = 40 + rng() * 46;
+      const dx = Math.cos(angle) * distance;
+      const dy = Math.sin(angle) * distance;
+      // Peak-distance keyframe at t=0.30 (matches scale/opacity peak).
+      // Spark is ~55% of the way out at peak brightness, then drifts to full.
       return {
         i,
-        dx: Math.cos(angle) * distance,
-        dy: Math.sin(angle) * distance,
+        midX: dx * 0.55,
+        midY: dy * 0.55,
+        dx,
+        dy,
       };
     });
-  }, [center.x, center.y]);
+  }, [seed]);
 
   return (
     <>
@@ -81,16 +92,16 @@ function ImpactSparklesInner({ center, accentColor, accentRgb, onDone }: Props) 
           }
           initial={{ x: 0, y: 0, scale: 0.4, opacity: 0 }}
           animate={{
-            x: [0, s.dx],
-            y: [0, s.dy],
+            x: [0, s.midX, s.dx],
+            y: [0, s.midY, s.dy],
             scale: [0.4, 1.15, 0.3],
             opacity: [0, 1, 0],
           }}
           transformTemplate={centerTransform}
           transition={{
             duration: SPARK_DURATION_S,
-            ease: [0.18, 0.68, 0.28, 1],
-            times: [0, 0.30, 1],
+            ease: SPARK_EASE,
+            times: SPARK_TIMES,
           }}
           onAnimationComplete={idx === sparks.length - 1 ? onDone : undefined}
         />

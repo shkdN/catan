@@ -2217,8 +2217,9 @@ label.field span {
 .card-fly-card {
   position: absolute;
   transform: translate(-50%, -50%);
-  will-change: transform, filter;
+  will-change: transform;
   pointer-events: none;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35));
 }
 
 .card-fly-pose {
@@ -2236,10 +2237,10 @@ label.field span {
   background: linear-gradient(
     110deg,
     transparent 35%,
-    rgba(255, 255, 255, 0.75) 50%,
+    rgba(255, 255, 255, 0.85) 50%,
     transparent 65%
   );
-  mix-blend-mode: screen;
+  opacity: 0.9;
 }
 
 .is-receiving {
@@ -2360,20 +2361,6 @@ label.field span {
   }
 }
 
-.card-fly-trail {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  will-change: transform, opacity;
-}
-
-.card-fly-trail-pose {
-  position: relative;
-  transform-style: preserve-3d;
-  filter: blur(20px) drop-shadow(0 0 18px rgba(var(--trailGlow, 230, 180, 88), 0.55));
-  will-change: transform, opacity, filter;
-}
-
 .card-fly-spark {
   position: absolute;
   width: 16px;
@@ -2386,7 +2373,6 @@ label.field span {
     transparent 72%
   );
   border-radius: 50%;
-  mix-blend-mode: screen;
   transform: translate(-50%, -50%);
   will-change: transform, opacity;
 }
@@ -2403,9 +2389,7 @@ label.field span {
     var(--flashColor, rgba(248, 210, 106, 0.85)) 35%,
     transparent 72%
   );
-  mix-blend-mode: screen;
   transform: translate(-50%, -50%);
-  filter: blur(2px);
   will-change: transform, opacity;
 }
 
@@ -2419,7 +2403,6 @@ label.field span {
   box-shadow:
     0 0 12px 2px var(--ringColor, rgba(248, 210, 106, 0.45)),
     inset 0 0 8px 1px var(--ringColor, rgba(248, 210, 106, 0.35));
-  mix-blend-mode: screen;
   transform: translate(-50%, -50%);
   will-change: transform, opacity;
 }

@@ -24,6 +24,7 @@ export function CinematicBackdrop({ variant = "menu" }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
+    if (variant !== "menu") return;
     const imgEl = imageRef.current;
     if (!imgEl) return;
     let mouseX = 0;
@@ -49,7 +50,7 @@ export function CinematicBackdrop({ variant = "menu" }: Props) {
       window.removeEventListener("mousemove", onMove);
       cancelAnimationFrame(raf);
     };
-  }, []);
+  }, [variant]);
 
   useEffect(() => {
     if (variant !== "menu") return;

@@ -11,13 +11,17 @@ const FAN_OFFSET = 24;
 const FAN_CAP = 120;
 const MONOPOLY_FLIGHT_CAP = 12;
 
+const vertexToEdgeCache = new WeakMap<BoardGraph, number[][]>();
 function buildVertexToEdgeLists(g: BoardGraph): number[][] {
+  const cached = vertexToEdgeCache.get(g);
+  if (cached) return cached;
   const a: number[][] = Array.from({ length: g.vertexCount }, () => []);
   for (let e = 0; e < g.edgeCount; e++) {
     const [x, y] = g.edgeVertices[e]!;
     a[x]!.push(e);
     a[y]!.push(e);
   }
+  vertexToEdgeCache.set(g, a);
   return a;
 }
 
