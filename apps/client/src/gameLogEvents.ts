@@ -240,30 +240,31 @@ export function deriveGameLogEvents(
         )
       }
     } else {
-      const viewerDelta = resDelta(
-        prev.resources[viewerIndex]!,
-        next.resources[viewerIndex]!,
-      )
-      const viewerGained = RESOURCES.filter((r) => (viewerDelta[r] ?? 0) > 0)
-      const viewerParts: LogPart[] = [
-        { kind: 'text', text: `${sum} was rolled — ` },
-      ]
-      if (viewerGained.length === 0) {
-        viewerParts.push({ kind: 'text', text: 'you got no resources.' })
-      } else {
-        viewerParts.push({ kind: 'text', text: 'you got ' })
-        viewerGained.forEach((r, i) => {
-          const n = viewerDelta[r]!
-          if (i > 0)
-            viewerParts.push({
-              kind: 'text',
-              text: i === viewerGained.length - 1 ? ' and ' : ', ',
-            })
-          viewerParts.push({ kind: 'res', resource: r, count: n })
-        })
-        viewerParts.push({ kind: 'text', text: '.' })
+      const viewerResPrev = prev.resources[viewerIndex]
+      const viewerResNext = next.resources[viewerIndex]
+      if (viewerResPrev && viewerResNext) {
+        const viewerDelta = resDelta(viewerResPrev, viewerResNext)
+        const viewerGained = RESOURCES.filter((r) => (viewerDelta[r] ?? 0) > 0)
+        const viewerParts: LogPart[] = [
+          { kind: 'text', text: `${sum} was rolled — ` },
+        ]
+        if (viewerGained.length === 0) {
+          viewerParts.push({ kind: 'text', text: 'you got no resources.' })
+        } else {
+          viewerParts.push({ kind: 'text', text: 'you got ' })
+          viewerGained.forEach((r, i) => {
+            const n = viewerDelta[r]!
+            if (i > 0)
+              viewerParts.push({
+                kind: 'text',
+                text: i === viewerGained.length - 1 ? ' and ' : ', ',
+              })
+            viewerParts.push({ kind: 'res', resource: r, count: n })
+          })
+          viewerParts.push({ kind: 'text', text: '.' })
+        }
+        push(viewerParts, viewerGained.length > 0 ? 'you-gain' : 'info', true)
       }
-      push(viewerParts, viewerGained.length > 0 ? 'you-gain' : 'info', true)
 
       // Per-opponent production totals: derive from public state (settlements
       // and cities adjacent to producing hexes), since opponent resources are
