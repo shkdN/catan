@@ -426,6 +426,7 @@ function LobbyHomePanel({
   onRoomMainPhaseSecondsPerTurn,
   onRoomDiscardPhaseSecondsPerTurn,
   onJoinRoomByCode,
+  onSpectateRoomByCode,
   lobbyPlayerNames,
   lobbyPlayerColorIndices,
   lobbyPlayerIsBot,
@@ -509,6 +510,7 @@ function LobbyHomePanel({
         joinCode={joinCode}
         setJoinCode={setJoinCode}
         onJoinRoomByCode={onJoinRoomByCode}
+        onSpectateRoomByCode={onSpectateRoomByCode}
       />
       <PublicRoomsDialog
         open={browseOpen}
@@ -516,6 +518,7 @@ function LobbyHomePanel({
         publicRooms={publicRooms}
         onRefresh={onRefreshPublicRooms}
         onJoinRoomByCode={onJoinRoomByCode}
+        onSpectateRoomByCode={onSpectateRoomByCode}
       />
     </>
   );

@@ -97,6 +97,12 @@ type Room = {
    * see the right animation/log. Transient — never persisted.
    */
   lastAction: ActionHint | null;
+  /**
+   * Socket IDs of connected spectators (read-only viewers). Transient — never
+   * persisted; rebuilt as sockets join via SPECTATE_ROOM. Each spectator
+   * receives the unmasked game state and unredacted lastAction.
+   */
+  spectators: Set<string>;
 };
 
 /**
@@ -123,6 +129,10 @@ const socketPlayer = new Map<
   string,
   { roomCode: string; secret: string }
 >();
+/** Inverse of `Room.spectators`: socket → the single roomCode it's spectating. */
+const socketSpectator = new Map<string, string>();
+/** Hard cap per room to bound work in emitRoomState. */
+const SPECTATOR_CAP = 50;
 
 const persistence = createPersistence();
 
@@ -203,6 +213,7 @@ function restoreRoomFromPersistence(p: PersistedRoom): Room {
     matchEndedAtMs: p.matchEndedAtMs,
     chatLog: [],
     lastAction: null,
+    spectators: new Set<string>(),
   };
 }
 
@@ -227,9 +238,12 @@ function performLobbyEviction(roomCode: string, secret: string, io: Server): voi
   const wasHost = secret === room.hostSecret;
   const leftName = room.players[idx]!.name;
   room.players.splice(idx, 1);
-  if (room.players.length === 0) {
+  if (room.players.length === 0 && room.spectators.size === 0) {
     rooms.delete(roomCode);
     persistence.deleteRoom(roomCode);
+  } else if (room.players.length === 0) {
+    // Spectators still watching an empty lobby — keep alive.
+    broadcastRoom(room, io);
   } else {
     if (wasHost) room.hostSecret = room.players[0]!.secret;
     emitPlayerPresence(io, roomCode, {
@@ -334,6 +348,7 @@ function emitRoomState(room: Room, io: Server): void {
     aiBotAvailable: aiBotConfigured(),
     playerHandSizes,
     playerDevCounts,
+    spectatorCount: room.spectators.size,
   };
   for (let seat = 0; seat < room.players.length; seat++) {
     const player = room.players[seat]!;
@@ -356,6 +371,18 @@ function emitRoomState(room: Room, io: Server): void {
       lastAction,
     };
     for (const sid of player.socketIds) io.to(sid).emit("msg", msg);
+  }
+  if (room.spectators.size > 0) {
+    // Spectators see the unmasked state and unredacted lastAction — replay-style
+    // visibility chosen at design time. Computed once and shared across sockets.
+    const spectatorRaw = room.game ? gameStateToJson(room.game) : null;
+    const spectatorMsg: WireServerMessage = {
+      ...baseMsg,
+      state: spectatorRaw,
+      lastAction: room.lastAction ?? null,
+      isSpectatorView: true,
+    };
+    for (const sid of room.spectators) io.to(sid).emit("msg", spectatorMsg);
   }
   persistence.saveRoom(snapshotRoomForPersistence(room));
 }
@@ -758,6 +785,25 @@ io.on("connection", (socket) => {
   socket.on("msg", (raw: WireClientMessage) => {
     if (!raw || typeof raw !== "object") return;
 
+    // Spectators are read-only. They can switch rooms (SPECTATE_ROOM),
+    // leave (LEAVE_SPECTATE), browse listings, and check rooms — nothing else.
+    if (socketSpectator.has(socket.id)) {
+      const allowedForSpectator: ReadonlySet<WireClientMessage["type"]> = new Set([
+        "SPECTATE_ROOM",
+        "LEAVE_SPECTATE",
+        "LIST_PUBLIC_ROOMS",
+        "CHECK_ROOM",
+      ]);
+      if (!allowedForSpectator.has(raw.type)) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: "Spectators cannot perform this action.",
+        } satisfies WireServerMessage);
+        return;
+      }
+    }
+
     if (raw.type === "CREATE_ROOM") {
       let code = randomCode();
       while (rooms.has(code)) code = randomCode();
@@ -801,6 +847,7 @@ io.on("connection", (socket) => {
         matchEndedAtMs: null,
         chatLog: [],
         lastAction: null,
+        spectators: new Set<string>(),
       };
       rooms.set(code, room);
       socketPlayer.set(socket.id, { roomCode: code, secret: hostSecret });
@@ -848,7 +895,7 @@ io.on("connection", (socket) => {
       if (room.game) {
         socket.emit("msg", {
           type: "ERROR",
-          code: "ROOM_NOT_FOUND",
+          code: "MATCH_IN_PROGRESS",
           message: "That match has already started.",
         } satisfies WireServerMessage);
         return;
@@ -879,6 +926,76 @@ io.on("connection", (socket) => {
         playerIndex,
       } satisfies import("@catan/shared").WireServerMessage);
       broadcastRoom(room, io);
+      return;
+    }
+
+    if (raw.type === "SPECTATE_ROOM") {
+      const code = String(raw.roomCode || "").toUpperCase();
+      const room = rooms.get(code);
+      if (!room) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "No room exists with that code.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      // Soft block: same socket can't simultaneously be a player and spectator
+      // in the same room. (Doesn't stop a second incognito tab — that's the
+      // documented full-visibility asymmetry.)
+      const sp = socketPlayer.get(socket.id);
+      if (sp && sp.roomCode === room.code) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ALREADY_PLAYER",
+          message: "You are already a player in this room.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      if (room.spectators.size >= SPECTATOR_CAP && !room.spectators.has(socket.id)) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "SPECTATE_FULL",
+          message: "Spectator capacity reached for this room.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      // If this socket was already spectating a different room, leave it first.
+      const prev = socketSpectator.get(socket.id);
+      if (prev && prev !== room.code) {
+        const prevRoom = rooms.get(prev);
+        if (prevRoom) {
+          prevRoom.spectators.delete(socket.id);
+          socket.leave(prev);
+          broadcastRoom(prevRoom, io);
+        }
+      }
+      room.spectators.add(socket.id);
+      socketSpectator.set(socket.id, room.code);
+      socket.join(room.code);
+      socket.emit("msg", {
+        type: "SPECTATING",
+        roomCode: room.code,
+        spectatorCount: room.spectators.size,
+      } satisfies WireServerMessage);
+      broadcastRoom(room, io);
+      return;
+    }
+
+    if (raw.type === "LEAVE_SPECTATE") {
+      const code = socketSpectator.get(socket.id);
+      if (!code) return;
+      const room = rooms.get(code);
+      socketSpectator.delete(socket.id);
+      if (room) {
+        room.spectators.delete(socket.id);
+        socket.leave(room.code);
+        socket.emit("msg", {
+          type: "SPECTATE_LEFT",
+          roomCode: room.code,
+        } satisfies WireServerMessage);
+        broadcastRoom(room, io);
+      }
       return;
     }
 
@@ -925,12 +1042,18 @@ io.on("connection", (socket) => {
       const roomsList: PublicRoomSummary[] = [];
       const totalPlayers = io.of("/").sockets.size;
       for (const r of rooms.values()) {
-        if (!r.isPublic || r.game || r.players.length >= r.expectedPlayerCount) continue;
+        if (!r.isPublic) continue;
+        if (r.game?.phase === "ENDED") continue;
+        const inProgress = r.game != null;
+        if (!inProgress && r.players.length >= r.expectedPlayerCount) continue;
         roomsList.push({
           code: r.code,
           players: r.players.length,
           maxPlayers: r.expectedPlayerCount,
           hostName: r.players[0]?.name || "Host",
+          status: inProgress ? "in_progress" : "joinable",
+          matchStartedAtMs: inProgress ? r.matchStartedAtMs : null,
+          spectatorCount: r.spectators.size,
         });
       }
       roomsList.sort((a, b) => a.code.localeCompare(b.code));
@@ -1338,11 +1461,17 @@ io.on("connection", (socket) => {
       if (!room.game) {
         // Lobby: remove the seat outright so the host can still start the match.
         room.players.splice(idx, 1);
-        if (room.players.length === 0) {
+        if (room.players.length === 0 && room.spectators.size === 0) {
           clearBotDrainSchedule(room);
           clearPhaseTimersState(room);
           rooms.delete(room.code);
           persistence.deleteRoom(room.code);
+          return;
+        }
+        if (room.players.length === 0) {
+          // Spectators still watching an empty lobby — keep the room alive so
+          // the broadcast below can deliver an "all players gone" view. No host.
+          broadcastRoom(room, io);
           return;
         }
         if (wasHost) room.hostSecret = room.players[0]!.secret;
@@ -1371,8 +1500,8 @@ io.on("connection", (socket) => {
       room.version += 1;
 
       const everyoneIsBot = room.players.every((p) => p.isBot);
-      if (everyoneIsBot) {
-        // No humans left to watch the match — tear it down rather than letting bots play forever.
+      if (everyoneIsBot && room.spectators.size === 0) {
+        // No humans and no spectators left — tear it down rather than letting bots play forever.
         clearBotDrainSchedule(room);
         clearPhaseTimersState(room);
         rooms.delete(room.code);
@@ -1674,27 +1803,36 @@ io.on("connection", (socket) => {
 
   socket.on("disconnect", () => {
     const sp = socketPlayer.get(socket.id);
-    if (!sp) return;
-    const room = rooms.get(sp.roomCode);
-    if (room) {
-      const idx = findPlayerIndex(room, sp.secret);
-      if (idx >= 0) {
-        room.players[idx]!.socketIds.delete(socket.id);
-        const stillConnected = room.players[idx]!.socketIds.size > 0;
-        if (!stillConnected) {
-          emitPlayerPresence(io, room.code, {
-            type: "PLAYER_PRESENCE",
-            event: "disconnected",
-            playerIndex: idx,
-            playerName: room.players[idx]!.name,
-          });
-        }
-        if (!stillConnected && !room.game) {
-          scheduleLobbyEvict(room, sp.secret, io);
+    if (sp) {
+      const room = rooms.get(sp.roomCode);
+      if (room) {
+        const idx = findPlayerIndex(room, sp.secret);
+        if (idx >= 0) {
+          room.players[idx]!.socketIds.delete(socket.id);
+          const stillConnected = room.players[idx]!.socketIds.size > 0;
+          if (!stillConnected) {
+            emitPlayerPresence(io, room.code, {
+              type: "PLAYER_PRESENCE",
+              event: "disconnected",
+              playerIndex: idx,
+              playerName: room.players[idx]!.name,
+            });
+          }
+          if (!stillConnected && !room.game) {
+            scheduleLobbyEvict(room, sp.secret, io);
+          }
         }
       }
+      socketPlayer.delete(socket.id);
     }
-    socketPlayer.delete(socket.id);
+    const spectateCode = socketSpectator.get(socket.id);
+    if (spectateCode) {
+      socketSpectator.delete(socket.id);
+      const room = rooms.get(spectateCode);
+      if (room && room.spectators.delete(socket.id)) {
+        broadcastRoom(room, io);
+      }
+    }
   });
 });
 

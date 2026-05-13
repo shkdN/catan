@@ -7,7 +7,19 @@ type Props = {
   publicRooms: PublicRoomSummary[];
   onRefresh: () => void;
   onJoinRoomByCode: (code: string) => void;
+  onSpectateRoomByCode: (code: string) => void;
 };
+
+function formatElapsedSince(startedAtMs: number | null): string | null {
+  if (startedAtMs == null) return null;
+  const elapsed = Math.max(0, Date.now() - startedAtMs);
+  const totalMin = Math.floor(elapsed / 60_000);
+  if (totalMin < 1) return "just started";
+  if (totalMin < 60) return `${totalMin}m`;
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
 
 export function PublicRoomsDialog({
   open,
@@ -15,6 +27,7 @@ export function PublicRoomsDialog({
   publicRooms,
   onRefresh,
   onJoinRoomByCode,
+  onSpectateRoomByCode,
 }: Props) {
   return (
     <MenuDialog
@@ -26,7 +39,7 @@ export function PublicRoomsDialog({
     >
       <div className="public-rooms-dialog-header">
         <p className="menu-dialog-lead public-rooms-dialog-lead">
-          Open camps that aren't full. The scroll refreshes automatically.
+          Open camps that aren't full, plus matches in progress you can watch.
         </p>
         <button type="button" className="btn-ghost btn-compact" onClick={onRefresh}>
           Refresh
@@ -41,6 +54,8 @@ export function PublicRoomsDialog({
         <ul className="public-rooms-grid">
           {publicRooms.map((r) => {
             const pips = new Array(r.maxPlayers).fill(0).map((_, i) => i < r.players);
+            const inProgress = r.status === "in_progress";
+            const elapsed = formatElapsedSince(r.matchStartedAtMs);
             return (
               <li key={r.code} className="public-room-card">
                 <div className="public-room-card-main">
@@ -60,17 +75,38 @@ export function PublicRoomsDialog({
                       {r.players}/{r.maxPlayers}
                     </span>
                   </span>
+                  {inProgress ? (
+                    <span className="public-room-card-meta">
+                      Live{elapsed ? ` · ${elapsed}` : ""}
+                      {r.spectatorCount > 0 ? ` · ${r.spectatorCount} watching` : ""}
+                    </span>
+                  ) : r.spectatorCount > 0 ? (
+                    <span className="public-room-card-meta">{r.spectatorCount} watching</span>
+                  ) : null}
                 </div>
-                <button
-                  type="button"
-                  className="btn-primary btn-compact public-room-join"
-                  onClick={() => {
-                    onJoinRoomByCode(r.code);
-                    onClose();
-                  }}
-                >
-                  Join
-                </button>
+                {inProgress ? (
+                  <button
+                    type="button"
+                    className="btn-primary btn-compact public-room-join"
+                    onClick={() => {
+                      onSpectateRoomByCode(r.code);
+                      onClose();
+                    }}
+                  >
+                    Spectate
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn-primary btn-compact public-room-join"
+                    onClick={() => {
+                      onJoinRoomByCode(r.code);
+                      onClose();
+                    }}
+                  >
+                    Join
+                  </button>
+                )}
               </li>
             );
           })}

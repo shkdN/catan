@@ -10,9 +10,11 @@ type Props = {
   viewerIndex: number;
   playerColorIndices: PlayerColorIndex[];
   onSend: (text: string) => void;
+  /** When true, the composer is hidden (spectator mode — read-only). */
+  readOnly?: boolean;
 };
 
-export function GameChatPanel({ messages, viewerIndex, playerColorIndices, onSend }: Props) {
+export function GameChatPanel({ messages, viewerIndex, playerColorIndices, onSend, readOnly }: Props) {
   const formId = useId();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState("");
@@ -55,35 +57,41 @@ export function GameChatPanel({ messages, viewerIndex, playerColorIndices, onSen
           })
         )}
       </div>
-      <form
-        className="game-chat-form"
-        id={formId}
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        <input
-          id={`${formId}-input`}
-          className="game-chat-input"
-          type="text"
-          value={draft}
-          maxLength={MAX_DRAFT}
-          placeholder="Message the table…"
-          aria-label="Message"
-          autoComplete="off"
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              submit();
-            }
+      {readOnly ? (
+        <p className="game-chat-readonly card-muted" role="note">
+          You're watching as a spectator — chat is read-only.
+        </p>
+      ) : (
+        <form
+          className="game-chat-form"
+          id={formId}
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
           }}
-        />
-        <button type="submit" className="btn-primary btn-compact game-chat-send">
-          Send
-        </button>
-      </form>
+        >
+          <input
+            id={`${formId}-input`}
+            className="game-chat-input"
+            type="text"
+            value={draft}
+            maxLength={MAX_DRAFT}
+            placeholder="Message the table…"
+            aria-label="Message"
+            autoComplete="off"
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+          />
+          <button type="submit" className="btn-primary btn-compact game-chat-send">
+            Send
+          </button>
+        </form>
+      )}
     </div>
   );
 }

@@ -16,6 +16,10 @@ type Props = {
   mapTheme: MapTheme;
   onMapThemeChange: (nextTheme: MapTheme) => void;
   onLeave?: () => void;
+  /** When true, render the spectator badge and use a less-alarming leave dialog. */
+  isSpectator?: boolean;
+  /** Number of read-only viewers currently in the room. Shown when > 0. */
+  spectatorCount?: number;
 };
 
 function phaseShortLabel(phase: GameState["phase"]): string {
@@ -57,6 +61,8 @@ export function PhaseBanner({
   mapTheme,
   onMapThemeChange,
   onLeave,
+  isSpectator,
+  spectatorCount,
 }: Props) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const activeName = playerNames[game.activePlayer] ?? `Player ${game.activePlayer}`;
@@ -98,6 +104,19 @@ export function PhaseBanner({
             <code className="phase-room-code">{roomCode}</code>
           </div>
           <MatchTimerBadge label={matchDurationLabel} />
+          {isSpectator ? (
+            <span className="phase-spectator-chip" title="Read-only spectator view">
+              Spectating
+            </span>
+          ) : null}
+          {spectatorCount && spectatorCount > 0 ? (
+            <span
+              className="phase-spectator-count"
+              title={`${spectatorCount} ${spectatorCount === 1 ? "person is" : "people are"} watching`}
+            >
+              {spectatorCount} watching
+            </span>
+          ) : null}
         </div>
 
         <div className="phase-banner-mid">
@@ -134,11 +153,15 @@ export function PhaseBanner({
       {onLeave ? (
         <ConfirmDialog
           open={confirmOpen}
-          title="Leave match?"
-          description="The match has already started. If you leave, you will not be able to rejoin with this room code."
-          confirmText="Leave"
+          title={isSpectator ? "Stop watching?" : "Leave match?"}
+          description={
+            isSpectator
+              ? "You can come back to this room any time while the match is still running."
+              : "The match has already started. If you leave, you will not be able to rejoin with this room code."
+          }
+          confirmText={isSpectator ? "Stop watching" : "Leave"}
           cancelText="Stay"
-          tone="danger"
+          tone={isSpectator ? "default" : "danger"}
           onCancel={() => setConfirmOpen(false)}
           onConfirm={() => {
             setConfirmOpen(false);

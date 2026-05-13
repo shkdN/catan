@@ -107,6 +107,9 @@ export default function PlayApp() {
   const location = useLocation();
   const urlRoomRef = useRef(urlRoomCode);
   urlRoomRef.current = urlRoomCode;
+  const isSpectatePath = location.pathname.toLowerCase().startsWith("/spectate/");
+  const urlIsSpectatePathRef = useRef(isSpectatePath);
+  urlIsSpectatePathRef.current = isSpectatePath;
 
   const [socketBootId, setSocketBootId] = useState(0);
   const socketRef = useRef<Socket | null>(null);
@@ -115,6 +118,8 @@ export default function PlayApp() {
   const [roomCode, setRoomCode] = useState("");
   const [playerSecret, setPlayerSecret] = useState("");
   const [playerIndex, setPlayerIndex] = useState<number | null>(null);
+  const [isSpectator, setIsSpectator] = useState(false);
+  const [spectatorCount, setSpectatorCount] = useState(0);
   const [playerNames, setPlayerNames] = useState<string[]>([]);
   const [playerIsBot, setPlayerIsBot] = useState<boolean[]>([]);
   const [playerBotDifficulty, setPlayerBotDifficulty] = useState<
@@ -157,6 +162,8 @@ export default function PlayApp() {
   const [lobbyError, setLobbyError] = useState<string | null>(null);
   /** Room code we have emitted JOIN_ROOM for but not yet received JOINED (avoids flashing join gate after home join). */
   const [pendingJoinTo, setPendingJoinTo] = useState<string | null>(null);
+  const pendingJoinToRef = useRef<string | null>(null);
+  pendingJoinToRef.current = pendingJoinTo;
   const [actionMode, setActionMode] = useState<"road" | "settlement" | "city" | null>(null);
   const [monoPick, setMonoPick] = useState<Resource>("wood");
   const [tradeTo, setTradeTo] = useState<number>(-1);
@@ -344,6 +351,8 @@ export default function PlayApp() {
     setRoomCode("");
     setPlayerSecret("");
     setPlayerIndex(null);
+    setIsSpectator(false);
+    setSpectatorCount(0);
     setPlayerNames([]);
     setPlayerIsBot([]);
     setPlayerBotDifficulty([]);
@@ -372,6 +381,7 @@ export default function PlayApp() {
 
   const resetConnectionFromRoom = useCallback(() => {
     localStorage.removeItem("catanSession");
+    localStorage.removeItem("catanSpectateSession");
     setPendingJoinTo(null);
     clearRoomSessionState();
     socketRef.current?.disconnect();
@@ -556,7 +566,7 @@ export default function PlayApp() {
   const leaveRoom = useCallback(() => {
     const sock = socketRef.current;
     if (sock?.connected) {
-      sock.emit("msg", { type: "LEAVE_ROOM" });
+      sock.emit("msg", isSpectator ? { type: "LEAVE_SPECTATE" } : { type: "LEAVE_ROOM" });
     }
     dismissLobbyToast();
     skipHomeUrlSyncRef.current = true;
@@ -565,7 +575,7 @@ export default function PlayApp() {
     window.setTimeout(() => {
       skipHomeUrlSyncRef.current = false;
     }, 0);
-  }, [resetConnectionFromRoom, navigate, dismissLobbyToast]);
+  }, [resetConnectionFromRoom, navigate, dismissLobbyToast, isSpectator]);
 
   useEffect(() => {
     setLobbyError(null);
@@ -585,14 +595,17 @@ export default function PlayApp() {
   useEffect(() => {
     if (skipHomeUrlSyncRef.current) return;
     if (!roomCode) return;
-    const target = `/room/${roomCode}`;
+    const target = isSpectator ? `/spectate/${roomCode}` : `/room/${roomCode}`;
     if (location.pathname === target) return;
     if (location.pathname === "/") {
+      if (isSpectator) {
+        socketRef.current?.emit("msg", { type: "LEAVE_SPECTATE" });
+      }
       resetConnectionFromRoom();
       return;
     }
     navigate(target, { replace: true });
-  }, [roomCode, location.pathname, navigate, resetConnectionFromRoom]);
+  }, [roomCode, isSpectator, location.pathname, navigate, resetConnectionFromRoom]);
 
   useEffect(() => {
     if (playerIndex === null || !game) return;
@@ -607,7 +620,29 @@ export default function PlayApp() {
     socketRef.current = s;
     setSocket(s);
 
+    let spectateTimeoutHandle: number | null = null;
+
     const tryReconnect = () => {
+      // Spectate path: skip the player-secret flow entirely; the URL is
+      // the only credential a spectator has.
+      if (urlIsSpectatePathRef.current && urlRoomRef.current) {
+        const target = urlRoomRef.current;
+        s.emit("msg", { type: "SPECTATE_ROOM", roomCode: target });
+        if (spectateTimeoutHandle != null) window.clearTimeout(spectateTimeoutHandle);
+        spectateTimeoutHandle = window.setTimeout(() => {
+          spectateTimeoutHandle = null;
+          // No SPECTATING / ERROR within 5s — likely an older server build
+          // without the spectator wire types. Bail home cleanly.
+          if (!roomCodeRef.current) {
+            showLobbyToastRef.current(
+              "Spectating is unavailable on this server.",
+              "error",
+            );
+            navigateRef.current("/", { replace: true });
+          }
+        }, 5000);
+        return;
+      }
       const saved = localStorage.getItem("catanSession");
       if (!saved) return;
       let rc: string;
@@ -628,17 +663,29 @@ export default function PlayApp() {
 
     s.on("connect", tryReconnect);
 
+    const clearSpectateTimeout = () => {
+      if (spectateTimeoutHandle != null) {
+        window.clearTimeout(spectateTimeoutHandle);
+        spectateTimeoutHandle = null;
+      }
+    };
+
     s.on("msg", (m: WireServerMessage) => {
       if (m.type === "ROOM_STATUS") {
         const pathRoom = urlRoomRef.current;
         if (!pathRoom || m.roomCode.toUpperCase() !== pathRoom) return;
         if (m.status === "open") return;
+        if (m.status === "started") {
+          // Match started — but we can still watch it.
+          setPendingJoinTo(null);
+          setLobbyError(null);
+          navigateRef.current(`/spectate/${m.roomCode.toUpperCase()}`, { replace: true });
+          return;
+        }
         const msg =
           m.status === "not_found"
             ? "No room exists with that code."
-            : m.status === "started"
-              ? "That match has already started."
-              : "This lobby is full.";
+            : "This lobby is full.";
         showLobbyToastRef.current(msg, "error");
         setPendingJoinTo(null);
         setLobbyError(null);
@@ -678,7 +725,29 @@ export default function PlayApp() {
         return;
       }
       if (m.type === "ERROR") {
+        const pendingTarget = pendingJoinToRef.current;
         setPendingJoinTo(null);
+        clearSpectateTimeout();
+        // The match a user tried to join just started — silently redirect them
+        // to spectate it instead of bouncing back to the lobby with an error.
+        if (m.code === "MATCH_IN_PROGRESS") {
+          const target = (pendingTarget ?? urlRoomRef.current ?? "").toUpperCase();
+          if (target) {
+            setLobbyError(null);
+            navigateRef.current(`/spectate/${target}`, { replace: true });
+            return;
+          }
+        }
+        if (
+          urlIsSpectatePathRef.current &&
+          (m.code === "SPECTATE_FULL" ||
+            m.code === "ALREADY_PLAYER" ||
+            m.code === "ROOM_NOT_FOUND")
+        ) {
+          showLobbyToastRef.current(m.message, "error");
+          navigateRef.current("/", { replace: true });
+          return;
+        }
         if (gameRef.current && m.code === "ILLEGAL_MOVE") {
           showMapToastRef.current(`${m.code}: ${m.message}`, "error");
         }
@@ -693,6 +762,7 @@ export default function PlayApp() {
           setRoomCode(m.roomCode);
           setPlayerSecret(m.playerSecret);
           setPlayerIndex(m.playerIndex);
+          setIsSpectator(false);
         });
         localStorage.setItem(
           "catanSession",
@@ -702,7 +772,35 @@ export default function PlayApp() {
             playerIndex: m.playerIndex,
           }),
         );
+        localStorage.removeItem("catanSpectateSession");
         navigateRef.current(`/room/${m.roomCode}`, { replace: true });
+      }
+      if (m.type === "SPECTATING") {
+        clearSpectateTimeout();
+        flushSync(() => {
+          setPendingJoinTo(null);
+          setLobbyError(null);
+          setRoomCode(m.roomCode);
+          setPlayerSecret("");
+          setPlayerIndex(null);
+          setIsSpectator(true);
+          setSpectatorCount(m.spectatorCount);
+        });
+        try {
+          localStorage.setItem(
+            "catanSpectateSession",
+            JSON.stringify({ roomCode: m.roomCode }),
+          );
+        } catch {}
+        navigateRef.current(`/spectate/${m.roomCode}`, { replace: true });
+        return;
+      }
+      if (m.type === "SPECTATE_LEFT") {
+        clearSpectateTimeout();
+        localStorage.removeItem("catanSpectateSession");
+        clearRoomSessionState();
+        navigateRef.current("/", { replace: true });
+        return;
       }
       if (m.type === "PUBLIC_ROOMS") {
         setPublicRooms(m.rooms);
@@ -726,6 +824,8 @@ export default function PlayApp() {
       }
       if (m.type === "STATE") {
         setVersion(m.version);
+        if (typeof m.spectatorCount === "number") setSpectatorCount(m.spectatorCount);
+        if (m.isSpectatorView) setIsSpectator(true);
         if (Array.isArray(m.playerNames)) setPlayerNames(m.playerNames);
         if (
           Array.isArray(m.playerIsBot) &&
@@ -813,6 +913,7 @@ export default function PlayApp() {
     });
 
     return () => {
+      clearSpectateTimeout();
       s.removeAllListeners();
       socketRef.current = null;
       setSocket(null);
@@ -985,7 +1086,9 @@ export default function PlayApp() {
   }, [game]);
 
   useEffect(() => {
-    if (!game || playerIndex === null) return;
+    if (!game) return;
+    if (playerIndex === null && !isSpectator) return;
+    const viewerSeat = playerIndex ?? -1;
     const prev = prevGameRef.current;
     if (!prev) {
       prevGameRef.current = game;
@@ -1005,7 +1108,7 @@ export default function PlayApp() {
       return;
     }
     if (prev.version < game.version) {
-      const newEntries = deriveGameLogEvents(prev, game, namesForRoster, playerIndex, lastAction);
+      const newEntries = deriveGameLogEvents(prev, game, namesForRoster, viewerSeat, lastAction);
       appendLogEntries(newEntries);
       const mapToastEntries = newEntries.filter((e) => e.mapToast);
       for (const line of mapToastEntries) {
@@ -1069,19 +1172,21 @@ export default function PlayApp() {
       }
     }
     prevGameRef.current = game;
-  }, [game, playerIndex, namesForRoster, appendLogEntries, lastAction]);
+  }, [game, playerIndex, isSpectator, namesForRoster, appendLogEntries, lastAction]);
 
   useLayoutEffect(() => {
-    if (!game || playerIndex === null) return;
+    if (!game) return;
+    if (playerIndex === null && !isSpectator) return;
+    const viewerSeat = playerIndex ?? -1;
     const prev = prevGameRef.current;
     if (!prev || prev.version >= game.version) return;
-    const deltas = computeGameVisualDeltas(prev, game, playerIndex, lastAction);
+    const deltas = computeGameVisualDeltas(prev, game, viewerSeat, lastAction);
     setGameVisualDeltas(deltas);
     if (deltas.cardFlyEvents.length > 0) {
       const svg = boardSvgRef.current;
       const graph = game.graph;
       cardFlights.enqueue(deltas.cardFlyEvents, (ev) =>
-        resolveFlightPoints(ev, { graph, svg, viewerIndex: playerIndex }),
+        resolveFlightPoints(ev, { graph, svg, viewerIndex: viewerSeat }),
       );
     }
     if (visualDeltasTimeoutRef.current != null) {
@@ -1091,7 +1196,7 @@ export default function PlayApp() {
       setGameVisualDeltas(emptyGameVisualDeltas());
       visualDeltasTimeoutRef.current = null;
     }, 900);
-  }, [game, playerIndex, cardFlights, lastAction]);
+  }, [game, playerIndex, isSpectator, cardFlights, lastAction]);
 
   const displayedResources = useMemo(() => {
     if (!game) return null;
@@ -1240,6 +1345,19 @@ export default function PlayApp() {
     [socket, name, navigate, location.pathname],
   );
 
+  const spectateRoomByCode = useCallback(
+    (code: string) => {
+      if (!socket) return;
+      const c = code.toUpperCase().trim();
+      if (!c) return;
+      setLobbyError(null);
+      const target = `/spectate/${c}`;
+      if (location.pathname !== target) navigate(target, { replace: true });
+      socket.emit("msg", { type: "SPECTATE_ROOM", roomCode: c });
+    },
+    [socket, navigate, location.pathname],
+  );
+
   const onHomePath = location.pathname === "/";
   const inRoomForUrl = Boolean(
     urlRoomCode && roomCode && roomCode.toUpperCase() === urlRoomCode.toUpperCase(),
@@ -1254,7 +1372,14 @@ export default function PlayApp() {
     urlRoomCode &&
     !game &&
     !joiningThisRoom &&
+    !isSpectatePath &&
     (!roomCode || roomCode.toUpperCase() !== urlRoomCode.toUpperCase()),
+  );
+  const showSpectatorConnecting = Boolean(
+    isSpectatePath &&
+    urlRoomCode &&
+    !game &&
+    !roomCode,
   );
 
   const lastInviteRoomProbeRef = useRef<{ code: string; t: number } | null>(null);
@@ -1267,6 +1392,22 @@ export default function PlayApp() {
     lastInviteRoomProbeRef.current = { code, t: now };
     socket.emit("msg", { type: "CHECK_ROOM", roomCode: code });
   }, [socket, showJoinGate, urlRoomCode]);
+
+  // Reactively (re)issue SPECTATE_ROOM when the route is a spectate URL and
+  // we don't yet have an active room. This handles the case where the
+  // socket connected before navigation, so `tryReconnect` on `connect` won't
+  // refire — without this, the spectator handshake never starts.
+  const lastSpectateEmitRef = useRef<{ code: string; t: number } | null>(null);
+  useEffect(() => {
+    if (!socket || !isSpectatePath || !urlRoomCode) return;
+    if (roomCode && roomCode.toUpperCase() === urlRoomCode.toUpperCase() && isSpectator) return;
+    const code = urlRoomCode.toUpperCase();
+    const now = Date.now();
+    const prev = lastSpectateEmitRef.current;
+    if (prev && prev.code === code && now - prev.t < 900) return;
+    lastSpectateEmitRef.current = { code, t: now };
+    socket.emit("msg", { type: "SPECTATE_ROOM", roomCode: code });
+  }, [socket, isSpectatePath, urlRoomCode, roomCode, isSpectator]);
 
   if (!socket) {
     return (
@@ -1286,6 +1427,8 @@ export default function PlayApp() {
           <>
             {joiningThisRoom ? (
               <p className="connecting">Joining room…</p>
+            ) : showSpectatorConnecting ? (
+              <p className="connecting">Connecting to spectator view…</p>
             ) : showJoinGate ? (
               <RoomJoinView
                 roomCode={urlRoomCode}
@@ -1332,6 +1475,7 @@ export default function PlayApp() {
                   })
                 }
                 onJoinRoomByCode={joinRoomByCode}
+                onSpectateRoomByCode={spectateRoomByCode}
                 onKickPlayer={(playerIndex) =>
                   socket.emit("msg", { type: "KICK_PLAYER", playerIndex })
                 }
@@ -1389,6 +1533,7 @@ export default function PlayApp() {
                   })
                 }
                 onJoinRoomByCode={joinRoomByCode}
+                onSpectateRoomByCode={spectateRoomByCode}
                 onKickPlayer={(playerIndex) =>
                   socket.emit("msg", { type: "KICK_PLAYER", playerIndex })
                 }
@@ -1422,7 +1567,7 @@ export default function PlayApp() {
             ) : null}
           </>
         )}
-        {game && playerIndex !== null && (
+        {game && (playerIndex !== null || isSpectator) && (
           <GameView
             mapTheme={mapTheme}
             phaseBanner={
@@ -1431,11 +1576,13 @@ export default function PlayApp() {
                 roomCode={roomCode}
                 matchDurationLabel={matchDurationLabel}
                 playerNames={namesForRoster}
-                viewerIndex={playerIndex}
+                viewerIndex={playerIndex ?? -1}
                 viewerIsActive={Boolean(active)}
                 mapTheme={mapTheme}
                 onMapThemeChange={setMapTheme}
                 onLeave={leaveRoom}
+                isSpectator={isSpectator}
+                spectatorCount={spectatorCount}
               />
             }
             board={
@@ -1443,7 +1590,7 @@ export default function PlayApp() {
                 <BoardCanvas
                   game={game}
                   viewerIsActive={Boolean(active)}
-                  viewerIndex={playerIndex}
+                  viewerIndex={playerIndex ?? -1}
                   onRollDice={handleRollDice}
                   onKnightBeforeRoll={handleKnightBeforeRoll}
                 >
@@ -1464,22 +1611,22 @@ export default function PlayApp() {
                 <MapGameToast toasts={mapToasts} />
                 <CardFlyOverlay
                   flights={cardFlights.flights}
-                  viewerIndex={playerIndex}
+                  viewerIndex={playerIndex ?? -1}
                   onCardTakeoff={cardFlights.markTakeoff}
                   onCardLanded={cardFlights.markLanded}
                 />
                 <AnimatePresence>
-                  {game.tradeOffer ? (
+                  {!isSpectator && game.tradeOffer ? (
                     <MapTradeOfferOverlay
                       key="map-trade"
                       game={game}
-                      viewerIndex={playerIndex}
+                      viewerIndex={playerIndex ?? -1}
                       playerNames={namesForRoster}
                       playerColorIndices={playerColorIndices}
                       send={send}
                     />
                   ) : null}
-                  {discardNeed != null && game.phase === "DISCARD" ? (
+                  {discardNeed != null && playerIndex !== null && game.phase === "DISCARD" ? (
                     <MapDiscardOverlay
                       key="map-discard"
                       game={game}
@@ -1517,9 +1664,10 @@ export default function PlayApp() {
                   <h3 className="sidebar-section-title">Chat</h3>
                   <GameChatPanel
                     messages={chatMessages}
-                    viewerIndex={playerIndex}
+                    viewerIndex={playerIndex ?? -1}
                     playerColorIndices={playerColorIndices}
                     onSend={sendChat}
+                    readOnly={isSpectator}
                   />
                 </section>
                 <BankSupplyStrip
@@ -1532,7 +1680,7 @@ export default function PlayApp() {
                   <h3 className="sidebar-section-title">Players</h3>
                   <PlayerRoster
                     game={displayedGame ?? game}
-                    viewerIndex={playerIndex}
+                    viewerIndex={playerIndex ?? -1}
                     playerNames={namesForRoster}
                     playerColorIndices={playerColorIndices}
                     playerHandSizes={playerHandSizes}
@@ -1542,18 +1690,18 @@ export default function PlayApp() {
                 </div>
               </div>
             }
-            bottomBar={dockProps ? <GameDockBottomBar {...dockProps} /> : null}
+            bottomBar={!isSpectator && dockProps ? <GameDockBottomBar {...dockProps} /> : null}
           />
         )}
         {game &&
-        playerIndex !== null &&
+        (playerIndex !== null || isSpectator) &&
         game.phase === "ENDED" &&
         game.winner !== null &&
         !winEndModalDismissed ? (
           <WinCelebrationModal
             game={game}
             playerNames={namesForRoster}
-            viewerIndex={playerIndex}
+            viewerIndex={playerIndex ?? -1}
             isHost={isHost}
             onAnotherGame={() => socket?.emit("msg", { type: "RETURN_TO_LOBBY" })}
             onLeave={leaveRoom}
@@ -1561,7 +1709,7 @@ export default function PlayApp() {
           />
         ) : null}
         {game &&
-        playerIndex !== null &&
+        (playerIndex !== null || isSpectator) &&
         game.phase === "ENDED" &&
         game.winner !== null &&
         winEndModalDismissed ? (

@@ -75,7 +75,12 @@ export type WireErrorCode =
   | "INVALID_COMMAND"
   | "ILLEGAL_MOVE"
   | "ROOM_NOT_FOUND"
-  | "NOT_IN_ROOM";
+  | "NOT_IN_ROOM"
+  | "SPECTATE_FULL"
+  | "ALREADY_PLAYER"
+  | "MATCH_IN_PROGRESS";
+
+export type PublicRoomStatus = "joinable" | "in_progress";
 
 export type PublicRoomSummary = {
   code: string;
@@ -83,6 +88,12 @@ export type PublicRoomSummary = {
   /** Host-selected size for this lobby (shown in public browser; joins allowed until this many). */
   maxPlayers: number;
   hostName: string;
+  /** "joinable" when in lobby and not full; "in_progress" when a match is running. ENDED rooms are excluded. */
+  status: PublicRoomStatus;
+  /** Wall-clock ms the running match began. Null when status="joinable". */
+  matchStartedAtMs: number | null;
+  /** Number of read-only spectators currently watching the room. */
+  spectatorCount: number;
 };
 
 export type RoomInviteStatus = "open" | "not_found" | "started" | "full";
@@ -201,8 +212,17 @@ export type WireServerMessage =
        * by the server. Null on join / initial STATE / between commands.
        */
       lastAction?: ActionHint | null;
+      /** Number of read-only spectators currently watching this room. */
+      spectatorCount?: number;
+      /**
+       * True when the payload was rendered for a spectator (unmasked resources,
+       * dev hands, deck, and lastAction). Players never see this flag set.
+       */
+      isSpectatorView?: boolean;
     }
   | { type: "JOINED"; roomCode: string; playerSecret: string; playerIndex: number }
+  | { type: "SPECTATING"; roomCode: string; spectatorCount: number }
+  | { type: "SPECTATE_LEFT"; roomCode: string }
   | {
       type: "PLAYER_PRESENCE";
       event: "disconnected" | "reconnected" | "left";
@@ -220,6 +240,8 @@ export type WireServerMessage =
 export type WireClientMessage =
   | { type: "CREATE_ROOM"; playerName: string; isPublic?: boolean }
   | { type: "JOIN_ROOM"; roomCode: string; playerName: string }
+  | { type: "SPECTATE_ROOM"; roomCode: string }
+  | { type: "LEAVE_SPECTATE" }
   | { type: "RECONNECT"; roomCode: string; playerSecret: string }
   | { type: "CHECK_ROOM"; roomCode: string }
   | { type: "LIST_PUBLIC_ROOMS" }

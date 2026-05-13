@@ -18,6 +18,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       <Routes>
         <Route path="/" element={<PlayApp />} />
         <Route path="/room/:roomCode" element={<PlayApp />} />
+        <Route path="/spectate/:roomCode" element={<PlayApp />} />
       </Routes>
     </BrowserRouter>
   </React.StrictMode>,

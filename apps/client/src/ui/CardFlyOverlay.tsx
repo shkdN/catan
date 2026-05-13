@@ -89,17 +89,23 @@ export function CardFlyOverlay({
         );
       }
       if (impact && !reduceMotion) {
-        setBursts((prev) => [
-          ...prev,
-          {
-            id: flight.id,
-            center: impact.center,
-            resource: impact.resource,
-            revealed: flight.revealed,
-            // Hidden flights skip the +1 floater so opponents don't get a count cue.
-            showPlusOne: flight.revealed && flight.to.kind === "player",
-          },
-        ]);
+        setBursts((prev) => {
+          // `handleDone` can fire more than once per flight id (StrictMode
+          // re-mounts, rapid state churn). Bursts must stay unique by id —
+          // React would otherwise warn about duplicate keys in the JSX map.
+          const filtered = prev.filter((b) => b.id !== flight.id);
+          return [
+            ...filtered,
+            {
+              id: flight.id,
+              center: impact.center,
+              resource: impact.resource,
+              revealed: flight.revealed,
+              // Hidden flights skip the +1 floater so opponents don't get a count cue.
+              showPlusOne: flight.revealed && flight.to.kind === "player",
+            },
+          ];
+        });
       }
     },
     [viewerIndex, reduceMotion, onCardLanded],
