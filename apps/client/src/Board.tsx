@@ -397,6 +397,18 @@ function Board({
     [graph],
   );
 
+  const vertexPixels = useMemo(() => {
+    const arr = new Array<{ x: number; y: number }>(graph.vertexCount);
+    for (let v = 0; v < graph.vertexCount; v++) arr[v] = vertexPixel(graph, v, HEX_SIZE);
+    return arr;
+  }, [graph]);
+
+  const edgeMidpoints = useMemo(() => {
+    const arr = new Array<{ x: number; y: number }>(graph.edgeCount);
+    for (let e = 0; e < graph.edgeCount; e++) arr[e] = edgeMidpoint(graph, e, HEX_SIZE);
+    return arr;
+  }, [graph]);
+
   const tradeDocks = useMemo(() => {
     const all = collectCoastalDocks(graph, HEX_SIZE, centers);
     return all.filter((d) => d.harbor);
@@ -520,6 +532,342 @@ function Board({
         : [],
     [graph, roads, visualDeltas, playerColorIndices],
   );
+
+  const settlementNodes = useMemo(() => {
+    const items: JSX.Element[] = [];
+    for (const [vid, pl] of settlements) {
+      if (cities.has(vid)) continue;
+      const p = vertexPixels[vid]!;
+      const sp = visualDeltas.spawningSettlementVertices.has(vid);
+      const slot = colorSlotForPlayer(pl, playerColorIndices);
+      items.push(
+        <SettlementPiece
+          key={`set-${vid}`}
+          x={p.x}
+          y={p.y}
+          stroke={PLAYER_STROKE[slot]!}
+          roof={PLAYER_ROOF[slot]!}
+          spawning={sp}
+        />,
+      );
+    }
+    return items;
+  }, [
+    settlements,
+    cities,
+    vertexPixels,
+    visualDeltas.spawningSettlementVertices,
+    playerColorIndices,
+  ]);
+
+  const cityNodes = useMemo(() => {
+    if (cities.size === 0) return null;
+    const items: JSX.Element[] = [];
+    for (const [vid, pl] of cities) {
+      const p = vertexPixels[vid]!;
+      const upgrading: "none" | "upgraded" | "new" =
+        visualDeltas.cityUpgradedAtVertex === vid
+          ? "upgraded"
+          : visualDeltas.newCityAtVertices.has(vid)
+            ? "new"
+            : "none";
+      const slot = colorSlotForPlayer(pl, playerColorIndices);
+      items.push(
+        <CityPiece
+          key={`city-${vid}`}
+          x={p.x}
+          y={p.y}
+          stroke={PLAYER_STROKE[slot]!}
+          roof={PLAYER_ROOF[slot]!}
+          upgrading={upgrading}
+        />,
+      );
+    }
+    return items;
+  }, [
+    cities,
+    vertexPixels,
+    visualDeltas.cityUpgradedAtVertex,
+    visualDeltas.newCityAtVertices,
+    playerColorIndices,
+  ]);
+
+  const chitNodes = useMemo(() => {
+    const items: JSX.Element[] = [];
+    for (let h = 0; h < centers.length; h++) {
+      const value = pip[h];
+      if (value == null) continue;
+      const c = centers[h]!;
+      items.push(<ChitPiece key={`chit${h}`} x={c.x} y={c.y} pip={value} chitR={chitR} />);
+    }
+    return items;
+  }, [centers, pip, chitR]);
+
+  const highlightEdgeNodes = useMemo(() => {
+    if (highlightEdges.size === 0) return null;
+    const items: JSX.Element[] = [];
+    for (const e of highlightEdges) {
+      const m = edgeMidpoints[e]!;
+      items.push(
+        <g key={`e${e}`}>
+          <rect
+            x={m.x - edgeHit}
+            y={m.y - edgeHit}
+            width={edgeHit * 2}
+            height={edgeHit * 2}
+            rx={4}
+            transform={`rotate(30 ${m.x} ${m.y})`}
+            fill="transparent"
+            stroke="none"
+            style={{ cursor: "pointer" }}
+            onClick={() => onPickEdge(e)}
+          />
+          <rect
+            className="board-hit-pulse"
+            x={m.x - 7}
+            y={m.y - 7}
+            width={14}
+            height={14}
+            rx={3}
+            transform={`rotate(30 ${m.x} ${m.y})`}
+            fill="rgba(255,214,120,0.92)"
+            stroke="#a06010"
+            strokeWidth={2}
+            pointerEvents="none"
+          />
+        </g>,
+      );
+    }
+    return items;
+  }, [highlightEdges, edgeMidpoints, edgeHit, onPickEdge]);
+
+  const dockConnectorNodes = useMemo(
+    () =>
+      tradeDocks.map((d) => (
+        <g key={`dock-conn-${d.eid}`}>
+          <line
+            className="board-harbor-pier"
+            x1={d.bx}
+            y1={d.by}
+            x2={d.v0x}
+            y2={d.v0y}
+            strokeWidth={HEX_SIZE * 0.046}
+            strokeLinecap="round"
+          />
+          <line
+            className="board-harbor-pier"
+            x1={d.bx}
+            y1={d.by}
+            x2={d.v1x}
+            y2={d.v1y}
+            strokeWidth={HEX_SIZE * 0.046}
+            strokeLinecap="round"
+          />
+        </g>
+      )),
+    [tradeDocks],
+  );
+
+  const dockChipNodes = useMemo(
+    () =>
+      tradeDocks.map((d) => {
+        const hk = d.harbor!;
+        const isGeneric = hk.type === "generic";
+        const a11y =
+          hk.type === "generic"
+            ? "Generic port: trade three of one resource for one from the bank"
+            : `Two-for-one ${hk.resource} port`;
+        const res = hk.type === "specific" ? hk.resource : null;
+        return (
+          <g key={`dock-${d.eid}`} transform={`translate(${d.bx},${d.by})`}>
+            <title>{a11y}</title>
+            {isGeneric ? (
+              <>
+                <rect
+                  className="board-harbor-chip"
+                  x={-26}
+                  y={-13}
+                  width={52}
+                  height={26}
+                  rx={8}
+                  strokeWidth={1.5}
+                />
+                <text
+                  className="board-harbor-chip-text"
+                  x={0}
+                  y={5}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  fontSize={14}
+                  fontWeight={800}
+                  fontFamily="DM Sans, system-ui, sans-serif"
+                >
+                  3:1
+                </text>
+              </>
+            ) : (
+              <>
+                <rect
+                  className="board-harbor-chip"
+                  x={-32}
+                  y={-14}
+                  width={64}
+                  height={28}
+                  rx={8}
+                  strokeWidth={1.5}
+                />
+                <DockResourceIcon resource={res!} />
+                <text
+                  className="board-harbor-chip-text"
+                  x={14}
+                  y={5}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  fontSize={12}
+                  fontWeight={800}
+                  fontFamily="DM Sans, system-ui, sans-serif"
+                >
+                  2:1
+                </text>
+              </>
+            )}
+          </g>
+        );
+      }),
+    [tradeDocks],
+  );
+
+  const hexStaticNodes = useMemo(() => {
+    const items: JSX.Element[] = [];
+    const skinR = HEX_SIZE - 4;
+    for (let h = 0; h < centers.length; h++) {
+      const c = centers[h]!;
+      const t = terrain[h] ?? "desert";
+      const img = hexTileImageRect(c.x, c.y, skinR);
+      const skinPts = hexPolygons.skin[h]!;
+      items.push(
+        <g key={`h${h}`}>
+          <g clipPath={`url(#boardHexClip${h})`}>
+            <image
+              className="board-svg-hex-skin"
+              href={spriteHref(t)}
+              x={img.x}
+              y={img.y}
+              width={img.width}
+              height={img.height}
+              preserveAspectRatio="xMidYMid slice"
+              pointerEvents="none"
+            />
+            <polygon
+              className="board-svg-tile-fringe"
+              points={skinPts}
+              fill="none"
+              stroke="#8a6536"
+              strokeWidth={7}
+              strokeLinejoin="round"
+              filter="url(#tileEdgeFade)"
+              opacity={0.45}
+              pointerEvents="none"
+            />
+          </g>
+          <polygon
+            points={skinPts}
+            fill={isDark ? "url(#paperTileDark)" : "url(#paperTile)"}
+            stroke="none"
+            pointerEvents="none"
+            opacity={isDark ? 0.12 : 0.2}
+          />
+        </g>,
+      );
+    }
+    return items;
+  }, [centers, terrain, hexPolygons, isDark]);
+
+  const hexDynamicNodes = useMemo(() => {
+    const items: JSX.Element[] = [];
+    for (let h = 0; h < centers.length; h++) {
+      const hi = highlightHexes.has(h);
+      const prodFlash = visualDeltas.productionHexes.has(h);
+      if (!hi && !prodFlash) continue;
+      const skinPts = hexPolygons.skin[h]!;
+      items.push(
+        <g key={`hd${h}`}>
+          {hi ? (
+            <>
+              <polygon
+                className="board-hex-robber-ring board-hit-pulse"
+                points={hexPolygons.base[h]!}
+                fill="none"
+                stroke="#ffeb3b"
+                strokeWidth={3.8}
+                strokeLinejoin="round"
+                pointerEvents="none"
+              />
+              <polygon
+                points={skinPts}
+                fill="transparent"
+                stroke="none"
+                style={{ cursor: "pointer" }}
+                onClick={() => onPickHex(h)}
+              />
+            </>
+          ) : null}
+          {prodFlash ? (
+            <polygon
+              className="board-hex-produce-flash"
+              points={hexPolygons.flash[h]!}
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth={2.2}
+              strokeLinejoin="round"
+              pointerEvents="none"
+              opacity={0.7}
+            />
+          ) : null}
+        </g>,
+      );
+    }
+    return items;
+  }, [
+    centers,
+    hexPolygons,
+    highlightHexes,
+    visualDeltas.productionHexes,
+    onPickHex,
+  ]);
+
+  const highlightVertexNodes = useMemo(() => {
+    if (highlightVertices.size === 0) return null;
+    const hitR = Math.round(HEX_SIZE * 0.22);
+    const items: JSX.Element[] = [];
+    for (const v of highlightVertices) {
+      const p = vertexPixels[v]!;
+      items.push(
+        <g key={`v${v}`}>
+          <circle
+            cx={p.x}
+            cy={p.y}
+            r={hitR}
+            fill="transparent"
+            stroke="none"
+            style={{ cursor: "pointer" }}
+            onClick={() => onPickVertex(v)}
+          />
+          <circle
+            className="board-hit-pulse"
+            cx={p.x}
+            cy={p.y}
+            r={10}
+            fill="rgba(255,230,140,0.95)"
+            stroke="#b87300"
+            strokeWidth={2.5}
+            pointerEvents="none"
+          />
+        </g>,
+      );
+    }
+    return items;
+  }, [highlightVertices, vertexPixels, onPickVertex]);
 
   const prevRobberRef = useRef<number | null>(null);
   const [robberSlide, setRobberSlide] = useState<{ x: number; y: number; id: number } | null>(null);
@@ -855,176 +1203,17 @@ function Board({
             coast. */}
         {beachHalo}
 
-        {centers.map((c, h) => {
-          const hi = highlightHexes.has(h);
-          const prodFlash = visualDeltas.productionHexes.has(h);
-          const t = terrain[h] ?? "desert";
-          const skinR = HEX_SIZE - 4;
-          const img = hexTileImageRect(c.x, c.y, skinR);
-          const skinPts = hexPolygons.skin[h]!;
-          return (
-            <g key={`h${h}`}>
-              <g clipPath={`url(#boardHexClip${h})`}>
-                <image
-                  className="board-svg-hex-skin"
-                  href={spriteHref(t)}
-                  x={img.x}
-                  y={img.y}
-                  width={img.width}
-                  height={img.height}
-                  preserveAspectRatio="xMidYMid slice"
-                  pointerEvents="none"
-                />
-                {/* Soft dirt-colored fringe stamped along the tile's inner
-                    perimeter, so the tile edge blends into the dirt ring
-                    underneath instead of ending on a hard polygon line. */}
-                <polygon
-                  className="board-svg-tile-fringe"
-                  points={skinPts}
-                  fill="none"
-                  stroke="#8a6536"
-                  strokeWidth={7}
-                  strokeLinejoin="round"
-                  filter="url(#tileEdgeFade)"
-                  opacity={0.45}
-                  pointerEvents="none"
-                />
-              </g>
-              <polygon
-                points={skinPts}
-                fill={isDark ? "url(#paperTileDark)" : "url(#paperTile)"}
-                stroke="none"
-                pointerEvents="none"
-                opacity={isDark ? 0.12 : 0.2}
-              />
-              {hi ? (
-                <>
-                  <polygon
-                    className="board-hex-robber-ring board-hit-pulse"
-                    points={hexPolygons.base[h]!}
-                    fill="none"
-                    stroke="#ffeb3b"
-                    strokeWidth={3.8}
-                    strokeLinejoin="round"
-                    pointerEvents="none"
-                  />
-                  <polygon
-                    points={skinPts}
-                    fill="transparent"
-                    stroke="none"
-                    style={{ cursor: "pointer" }}
-                    onClick={() => onPickHex(h)}
-                  />
-                </>
-              ) : null}
-              {prodFlash ? (
-                <polygon
-                  className="board-hex-produce-flash"
-                  points={hexPolygons.flash[h]!}
-                  fill="none"
-                  stroke="#ffffff"
-                  strokeWidth={2.2}
-                  strokeLinejoin="round"
-                  pointerEvents="none"
-                  opacity={0.7}
-                />
-              ) : null}
-            </g>
-          );
-        })}
+        {hexStaticNodes}
+        {hexDynamicNodes}
 
         {/* Pier lines from open water to both settlement corners of the coastal hex edge */}
         <g aria-label="Dock connectors" pointerEvents="none">
-          {tradeDocks.map((d) => (
-            <g key={`dock-conn-${d.eid}`}>
-              <line
-                className="board-harbor-pier"
-                x1={d.bx}
-                y1={d.by}
-                x2={d.v0x}
-                y2={d.v0y}
-                strokeWidth={HEX_SIZE * 0.046}
-                strokeLinecap="round"
-              />
-              <line
-                className="board-harbor-pier"
-                x1={d.bx}
-                y1={d.by}
-                x2={d.v1x}
-                y2={d.v1y}
-                strokeWidth={HEX_SIZE * 0.046}
-                strokeLinecap="round"
-              />
-            </g>
-          ))}
+          {dockConnectorNodes}
         </g>
 
         {/* Nine harbor docks (2:1 / 3:1); fixed perimeter placement from engine (Colonist-style). */}
         <g aria-label="Coastal docks" pointerEvents="none">
-          {tradeDocks.map((d) => {
-            const hk = d.harbor!;
-            const isGeneric = hk.type === "generic";
-            const a11y =
-              hk.type === "generic"
-                ? "Generic port: trade three of one resource for one from the bank"
-                : `Two-for-one ${hk.resource} port`;
-            const res = hk.type === "specific" ? hk.resource : null;
-            return (
-              <g key={`dock-${d.eid}`} transform={`translate(${d.bx},${d.by})`}>
-                <title>{a11y}</title>
-                {isGeneric ? (
-                  <>
-                    <rect
-                      className="board-harbor-chip"
-                      x={-26}
-                      y={-13}
-                      width={52}
-                      height={26}
-                      rx={8}
-                      strokeWidth={1.5}
-                    />
-                    <text
-                      className="board-harbor-chip-text"
-                      x={0}
-                      y={5}
-                      textAnchor="middle"
-                      dominantBaseline="middle"
-                      fontSize={14}
-                      fontWeight={800}
-                      fontFamily="DM Sans, system-ui, sans-serif"
-                    >
-                      3:1
-                    </text>
-                  </>
-                ) : (
-                  <>
-                    <rect
-                      className="board-harbor-chip"
-                      x={-32}
-                      y={-14}
-                      width={64}
-                      height={28}
-                      rx={8}
-                      strokeWidth={1.5}
-                    />
-                    <DockResourceIcon resource={res!} />
-                    <text
-                      className="board-harbor-chip-text"
-                      x={14}
-                      y={5}
-                      textAnchor="middle"
-                      dominantBaseline="middle"
-                      fontSize={12}
-                      fontWeight={800}
-                      fontFamily="DM Sans, system-ui, sans-serif"
-                    >
-                      2:1
-                    </text>
-                  </>
-                )}
-              </g>
-            );
-          })}
+          {dockChipNodes}
         </g>
 
         {/* Placed roads */}
@@ -1057,118 +1246,16 @@ function Board({
         </g>
 
         {/* Settlements (vertices that are not cities) */}
-        <g aria-label="Settlements">
-          {[...settlements.entries()]
-            .filter(([vid]) => !cities.has(vid))
-            .map(([vid, pl]) => {
-              const p = vertexPixel(graph, vid, HEX_SIZE);
-              const sp = visualDeltas.spawningSettlementVertices.has(vid);
-              const slot = colorSlotForPlayer(pl, playerColorIndices);
-              return (
-                <SettlementPiece
-                  key={`set-${vid}`}
-                  x={p.x}
-                  y={p.y}
-                  stroke={PLAYER_STROKE[slot]!}
-                  roof={PLAYER_ROOF[slot]!}
-                  spawning={sp}
-                />
-              );
-            })}
-        </g>
+        <g aria-label="Settlements">{settlementNodes}</g>
 
         {/* Cities */}
-        <g aria-label="Cities">
-          {cities.size > 0
-            ? [...cities.entries()].map(([vid, pl]) => {
-                const p = vertexPixel(graph, vid, HEX_SIZE);
-                const upgrading: "none" | "upgraded" | "new" =
-                  visualDeltas.cityUpgradedAtVertex === vid
-                    ? "upgraded"
-                    : visualDeltas.newCityAtVertices.has(vid)
-                      ? "new"
-                      : "none";
-                const slot = colorSlotForPlayer(pl, playerColorIndices);
-                return (
-                  <CityPiece
-                    key={`city-${vid}`}
-                    x={p.x}
-                    y={p.y}
-                    stroke={PLAYER_STROKE[slot]!}
-                    roof={PLAYER_ROOF[slot]!}
-                    upgrading={upgrading}
-                  />
-                );
-              })
-            : null}
-        </g>
+        <g aria-label="Cities">{cityNodes}</g>
 
-        {centers.map((c, h) =>
-          pip[h] != null ? (
-            <ChitPiece key={`chit${h}`} x={c.x} y={c.y} pip={pip[h]!} chitR={chitR} />
-          ) : null,
-        )}
+        {chitNodes}
 
-        {[...highlightEdges].map((e) => {
-          const m = edgeMidpoint(graph, e, HEX_SIZE);
-          return (
-            <g key={`e${e}`}>
-              <rect
-                x={m.x - edgeHit}
-                y={m.y - edgeHit}
-                width={edgeHit * 2}
-                height={edgeHit * 2}
-                rx={4}
-                transform={`rotate(30 ${m.x} ${m.y})`}
-                fill="transparent"
-                stroke="none"
-                style={{ cursor: "pointer" }}
-                onClick={() => onPickEdge(e)}
-              />
-              <rect
-                className="board-hit-pulse"
-                x={m.x - 7}
-                y={m.y - 7}
-                width={14}
-                height={14}
-                rx={3}
-                transform={`rotate(30 ${m.x} ${m.y})`}
-                fill="rgba(255,214,120,0.92)"
-                stroke="#a06010"
-                strokeWidth={2}
-                pointerEvents="none"
-              />
-            </g>
-          );
-        })}
+        {highlightEdgeNodes}
 
-        {[...highlightVertices].map((v) => {
-          const p = vertexPixel(graph, v, HEX_SIZE);
-          const hitR = Math.round(HEX_SIZE * 0.22);
-          return (
-            <g key={`v${v}`}>
-              <circle
-                cx={p.x}
-                cy={p.y}
-                r={hitR}
-                fill="transparent"
-                stroke="none"
-                style={{ cursor: "pointer" }}
-                onClick={() => onPickVertex(v)}
-              />
-              <circle
-                className="board-hit-pulse"
-                cx={p.x}
-                cy={p.y}
-                r={10}
-                fill="rgba(255,230,140,0.95)"
-                stroke="#b87300"
-                strokeWidth={2.5}
-                pointerEvents="none"
-              />
-            </g>
-          );
-        })}
+        {highlightVertexNodes}
 
         {(() => {
           const c = centers[robberHex]!;
