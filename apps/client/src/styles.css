@@ -4607,28 +4607,6 @@ code {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .die-face--tumbling,
-  .die-face--settled {
-    animation: none;
-  }
-  .dice-display-sum--settled {
-    animation: dice-sum-pop-reduced 0.3s ease-out forwards;
-  }
-  .dice-display-sum--tumbling {
-    opacity: 1;
-    filter: none;
-  }
-  @keyframes dice-sum-pop-reduced {
-    0% {
-      opacity: 0.4;
-    }
-    100% {
-      opacity: 1;
-    }
-  }
-}
-
 .die-cell {
   display: flex;
   align-items: center;
