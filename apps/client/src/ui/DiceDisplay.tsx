@@ -62,11 +62,6 @@ function randomFace() {
   return 1 + Math.floor(Math.random() * 6);
 }
 
-function prefersReducedMotion() {
-  if (typeof window === "undefined" || !window.matchMedia) return false;
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
 export function DiceDisplay({ a, b }: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [tumbleA, setTumbleA] = useState<number | null>(null);
@@ -81,12 +76,6 @@ export function DiceDisplay({ a, b }: Props) {
     if (a == null || b == null) {
       setPhase("idle");
       return;
-    }
-
-    if (prefersReducedMotion()) {
-      setPhase("settled");
-      const t = setTimeout(() => setPhase("idle"), SETTLE_DURATION_MS);
-      return () => clearTimeout(t);
     }
 
     setSpin({
