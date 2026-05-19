@@ -12,7 +12,6 @@ type Props = {
   resource: Resource;
   revealed: boolean;
   delayMs: number;
-  reduceMotion: boolean;
   onTakeoff: () => void;
   onDone: (impact: { center: Point; resource: Resource } | null) => void;
 };
@@ -42,7 +41,6 @@ function CardFlightInner({
   resource,
   revealed,
   delayMs,
-  reduceMotion,
   onTakeoff,
   onDone,
 }: Props) {
@@ -52,26 +50,13 @@ function CardFlightInner({
   onTakeoffRef.current = onTakeoff;
 
   useEffect(() => {
-    if (!reduceMotion) return;
-    onTakeoffRef.current();
-    const t = window.setTimeout(
-      () => onDoneRef.current({ center: toPoint, resource }),
-      0,
-    );
-    return () => window.clearTimeout(t);
-  }, [reduceMotion, toPoint, resource]);
-
-  useEffect(() => {
-    if (reduceMotion) return;
     if (delayMs <= 0) {
       onTakeoffRef.current();
       return;
     }
     const t = window.setTimeout(() => onTakeoffRef.current(), delayMs);
     return () => window.clearTimeout(t);
-  }, [reduceMotion, delayMs]);
-
-  if (reduceMotion) return null;
+  }, [delayMs]);
 
   const dx = toPoint.x - fromPoint.x;
   const dy = toPoint.y - fromPoint.y;
@@ -173,7 +158,6 @@ export const CardFlight = memo(CardFlightInner, (prev, next) => {
     prev.toPoint.y === next.toPoint.y &&
     prev.resource === next.resource &&
     prev.revealed === next.revealed &&
-    prev.delayMs === next.delayMs &&
-    prev.reduceMotion === next.reduceMotion
+    prev.delayMs === next.delayMs
   );
 });

@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useState } from "react";
-import { AnimatePresence, useReducedMotion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import type { Resource } from "@catan/shared";
 import { ACCENT_RGB, CardFlight } from "./CardFlight";
 import { ImpactSparkles } from "./ImpactSparkles";
@@ -74,7 +74,6 @@ export function CardFlyOverlay({
   onCardTakeoff,
   onCardLanded,
 }: Props) {
-  const reduceMotion = useReducedMotion() ?? false;
   const [bursts, setBursts] = useState<Burst[]>([]);
 
   const handleDone = useCallback(
@@ -88,7 +87,7 @@ export function CardFlyOverlay({
           flight.revealed,
         );
       }
-      if (impact && !reduceMotion) {
+      if (impact) {
         setBursts((prev) => {
           // `handleDone` can fire more than once per flight id (StrictMode
           // re-mounts, rapid state churn). Bursts must stay unique by id —
@@ -108,7 +107,7 @@ export function CardFlyOverlay({
         });
       }
     },
-    [viewerIndex, reduceMotion, onCardLanded],
+    [viewerIndex, onCardLanded],
   );
 
   const removeBurst = useCallback((id: string) => {
@@ -130,7 +129,6 @@ export function CardFlyOverlay({
             resource={flight.resource}
             revealed={flight.revealed}
             delayMs={flight.delayMs}
-            reduceMotion={reduceMotion}
             onTakeoff={() => onCardTakeoff(flight.id)}
             onDone={(impact) => handleDone(flight, impact)}
           />
