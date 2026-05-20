@@ -6,7 +6,7 @@ type Props = {
   onClose: () => void;
   publicRooms: PublicRoomSummary[];
   onRefresh: () => void;
-  onJoinRoomByCode: (code: string) => void;
+  onSelectPublicRoom: (code: string) => void;
   onSpectateRoomByCode: (code: string) => void;
 };
 
@@ -26,7 +26,7 @@ export function PublicRoomsDialog({
   onClose,
   publicRooms,
   onRefresh,
-  onJoinRoomByCode,
+  onSelectPublicRoom,
   onSpectateRoomByCode,
 }: Props) {
   return (
@@ -100,7 +100,7 @@ export function PublicRoomsDialog({
                     type="button"
                     className="btn-primary btn-compact public-room-join"
                     onClick={() => {
-                      onJoinRoomByCode(r.code);
+                      onSelectPublicRoom(r.code);
                       onClose();
                     }}
                   >

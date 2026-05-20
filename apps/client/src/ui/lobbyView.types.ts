@@ -52,6 +52,7 @@ export type LobbyViewProps = {
   onRoomDiscardPhaseSecondsPerTurn: (v: number | null) => void;
   onStartGame: () => void;
   onJoinRoomByCode: (code: string) => void;
+  onSelectPublicRoom: (code: string) => void;
   onSpectateRoomByCode: (code: string) => void;
   roomCardOnly?: boolean;
   lobbyPlayerNames: string[];

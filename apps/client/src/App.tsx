@@ -1345,6 +1345,18 @@ export default function PlayApp() {
     [socket, name, navigate, location.pathname],
   );
 
+  const goToRoomJoinGate = useCallback(
+    (code: string) => {
+      const c = code.toUpperCase().trim();
+      if (!c) return;
+      setJoinCode(c);
+      setLobbyError(null);
+      const target = `/room/${c}`;
+      if (location.pathname !== target) navigate(target, { replace: true });
+    },
+    [navigate, location.pathname],
+  );
+
   const spectateRoomByCode = useCallback(
     (code: string) => {
       if (!socket) return;
@@ -1475,6 +1487,7 @@ export default function PlayApp() {
                   })
                 }
                 onJoinRoomByCode={joinRoomByCode}
+                onSelectPublicRoom={goToRoomJoinGate}
                 onSpectateRoomByCode={spectateRoomByCode}
                 onKickPlayer={(playerIndex) =>
                   socket.emit("msg", { type: "KICK_PLAYER", playerIndex })
@@ -1533,6 +1546,7 @@ export default function PlayApp() {
                   })
                 }
                 onJoinRoomByCode={joinRoomByCode}
+                onSelectPublicRoom={goToRoomJoinGate}
                 onSpectateRoomByCode={spectateRoomByCode}
                 onKickPlayer={(playerIndex) =>
                   socket.emit("msg", { type: "KICK_PLAYER", playerIndex })
