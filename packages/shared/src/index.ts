@@ -18,11 +18,25 @@ export const BOT_DIFFICULTIES: BotDifficulty[] = ["easy", "hard", "ai"];
 
 /**
  * Selectable game mode / board variant. `"base"` is standard Catan.
+ * `"fog-of-war"` shrouds the rim (centre revealed); `"fog-of-war-full"`
+ * shrouds the whole map so even the opening placements are blind.
  * Extensible — append new modes (and future maps) here.
  */
-export type GameMode = "base" | "fog-of-war";
+export type GameMode = "base" | "fog-of-war" | "fog-of-war-full";
 
-export const GAME_MODES: readonly GameMode[] = ["base", "fog-of-war"];
+export const GAME_MODES: readonly GameMode[] = ["base", "fog-of-war", "fog-of-war-full"];
+
+/** Human-readable lobby label for each game mode. */
+export const GAME_MODE_LABELS: Record<GameMode, string> = {
+  base: "Standard",
+  "fog-of-war": "Fog of War",
+  "fog-of-war-full": "Fog of War — Full Map",
+};
+
+/** True for any fog-of-war variant (the board starts shrouded). */
+export function isFogMode(mode: GameMode): boolean {
+  return mode === "fog-of-war" || mode === "fog-of-war-full";
+}
 
 export type GameCommand =
   | {

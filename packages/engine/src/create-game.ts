@@ -1,3 +1,4 @@
+import { isFogMode } from "@catan/shared";
 import type { DevCardKind, GameMode, Resource, Terrain } from "@catan/shared";
 import type { DevPlayedByKind } from "./game-types.js";
 import { buildStandardBoardGraph, type BoardGraph } from "./board-graph.js";
@@ -22,21 +23,26 @@ function buildDevDeck(rng: () => number): DevCardKind[] {
 }
 
 /**
- * Hexes visible at game start. Base mode reveals the whole board; fog-of-war
- * reveals the centre hex, its ring, and the desert (a fixed landmark — the
- * robber starts on it), leaving the rim shrouded.
+ * Hexes visible at game start. Base mode reveals the whole board.
+ * `"fog-of-war"` reveals the centre hex + its ring; `"fog-of-war-full"`
+ * reveals nothing but the desert, leaving every other hex shrouded so the
+ * opening placements are blind. Both fog modes keep the desert visible — it
+ * is a fixed landmark (the robber starts on it).
  */
 function initialRevealedHexes(
   graph: BoardGraph,
   gameMode: GameMode,
   terrain: readonly Terrain[],
 ): number[] {
-  if (gameMode !== "fog-of-war") {
+  if (!isFogMode(gameMode)) {
     return Array.from({ length: graph.hexCount }, (_, i) => i);
   }
-  const center = graph.axialToHexId.get("0,0") ?? 9;
-  const revealed = new Set<number>([center, ...graph.neighbors[center]!]);
-  // The desert is never shrouded — it is a fixed landmark players can see.
+  const revealed = new Set<number>();
+  if (gameMode === "fog-of-war") {
+    const center = graph.axialToHexId.get("0,0") ?? 9;
+    revealed.add(center);
+    for (const n of graph.neighbors[center]!) revealed.add(n);
+  }
   terrain.forEach((t, h) => {
     if (t === "desert") revealed.add(h);
   });

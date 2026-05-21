@@ -1,5 +1,5 @@
 import type { DevCardKind, Resource, Terrain } from "@catan/shared";
-import { RESOURCES } from "@catan/shared";
+import { RESOURCES, isFogMode } from "@catan/shared";
 import type { DevHandCard, DevPlayedByKind, GameState } from "./game-types.js";
 
 function emptyDevPlayedRow(): DevPlayedByKind {
@@ -41,7 +41,7 @@ function hiddenDevDeck(real: DevCardKind[]): DevCardKind[] {
  * on the viewer.
  */
 export function applyFogMask(state: GameState): GameState {
-  if (state.gameMode !== "fog-of-war" || state.phase === "ENDED") return state;
+  if (!isFogMode(state.gameMode) || state.phase === "ENDED") return state;
   const revealed = new Set(state.revealedHexes);
   const fogHexes: number[] = [];
   const terrain: Terrain[] = state.terrain.map((t, h) => {

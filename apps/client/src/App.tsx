@@ -14,7 +14,7 @@ import type {
   Resource,
   WireServerMessage,
 } from "@catan/shared";
-import { RESOURCES } from "@catan/shared";
+import { GAME_MODES, RESOURCES } from "@catan/shared";
 import type { GameState, SerializedGameState } from "@catan/engine";
 import {
   canPay,
@@ -888,7 +888,7 @@ export default function PlayApp() {
         ) {
           setVictoryPointsToWin(m.roomVictoryPointsToWin);
         }
-        if (m.roomGameMode === "base" || m.roomGameMode === "fog-of-war") {
+        if (m.roomGameMode && GAME_MODES.includes(m.roomGameMode)) {
           setGameMode(m.roomGameMode);
         }
         if (m.roomRollPhaseSecondsPerTurn !== undefined) {

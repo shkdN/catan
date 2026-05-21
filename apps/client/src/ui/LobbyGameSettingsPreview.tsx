@@ -1,3 +1,4 @@
+import { GAME_MODE_LABELS } from "@catan/shared";
 import type { LobbyGameSettingsPreviewProps } from "./lobbyGameSettingsPreview.types";
 
 function timerLabel(seconds: number | null): string {
@@ -52,9 +53,7 @@ export function LobbyGameSettingsPreview({
         </div>
         <div className="lobby-settings-preview-row">
           <span className="lobby-settings-preview-label">Game mode</span>
-          <span className="lobby-settings-preview-value">
-            {gameMode === "fog-of-war" ? "Fog of War" : "Standard"}
-          </span>
+          <span className="lobby-settings-preview-value">{GAME_MODE_LABELS[gameMode]}</span>
         </div>
         <div className="lobby-settings-preview-row">
           <span className="lobby-settings-preview-label">Visibility</span>

@@ -59,6 +59,17 @@ describe("fog of war — initial reveal", () => {
     expect(s.revealedHexes).toContain(s.terrain.indexOf("desert"));
   });
 
+  it("starts a full-map fog game with only the desert revealed", () => {
+    const s = createGameState(4, 1, false, 10, "fog-of-war-full");
+    const deserts = s.terrain
+      .map((t, h) => (t === "desert" ? h : -1))
+      .filter((h) => h >= 0);
+    expect(new Set(s.revealedHexes)).toEqual(new Set(deserts));
+    // The centre is NOT pre-revealed in full-map mode — opening play is blind.
+    const c = s.graph.axialToHexId.get("0,0")!;
+    if (s.terrain[c] !== "desert") expect(s.revealedHexes).not.toContain(c);
+  });
+
   it("starts a base game with every hex revealed", () => {
     const s = createGameState(4, 1, false);
     expect(s.revealedHexes.length).toBe(s.graph.hexCount);

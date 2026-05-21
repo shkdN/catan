@@ -1,5 +1,5 @@
 import type { ActionHint, DevCardKind, GameCommand, Resource, ResourceBundle } from "@catan/shared";
-import { RESOURCES } from "@catan/shared";
+import { RESOURCES, isFogMode } from "@catan/shared";
 import { canMaritime } from "./board-gen.js";
 import type { ApplyResult, GameState } from "./game-types.js";
 import type { Result } from "./game-types.js";
@@ -160,7 +160,7 @@ function revealOnBuild(
   isSetup: boolean,
   player: number,
 ): { hexId: number; resource: Resource | null }[] {
-  if (s.gameMode !== "fog-of-war") return [];
+  if (!isFogMode(s.gameMode)) return [];
   const discoveries: { hexId: number; resource: Resource | null }[] = [];
   for (const h of touchedHexes) {
     if (h < 0 || s.revealedHexes.includes(h)) continue;

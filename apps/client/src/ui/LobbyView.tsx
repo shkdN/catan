@@ -10,7 +10,7 @@ import { LobbyPlayerRoster } from "./LobbyPlayerRoster";
 import { LobbyRoomChat } from "./LobbyRoomChat";
 import { LobbyGameSettingsPreview } from "./LobbyGameSettingsPreview";
 import type { HostControlsProps, LobbyViewProps } from "./lobbyView.types";
-import type { GameMode } from "@catan/shared";
+import { GAME_MODES, GAME_MODE_LABELS, type GameMode } from "@catan/shared";
 
 const VP_MIN = 3;
 const VP_MAX = 50;
@@ -108,8 +108,11 @@ function HostLobbyControls({
               value={gameMode}
               onChange={(e) => setGameMode(e.target.value as GameMode)}
             >
-              <option value="base">Standard</option>
-              <option value="fog-of-war">Fog of War</option>
+              {GAME_MODES.map((m) => (
+                <option key={m} value={m}>
+                  {GAME_MODE_LABELS[m]}
+                </option>
+              ))}
             </Select>
           </label>
           <label className="field">
