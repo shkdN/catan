@@ -21,6 +21,8 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV STATIC_ROOT=/app/apps/client/dist
+# SQLite DB path -- /data is a mounted PVC so the DB survives pod restarts.
+ENV GLASSWICK_DB_PATH=/data/glasswick.db
 
 COPY --from=builder /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml ./
 COPY --from=builder /app/apps/client/package.json ./apps/client/
@@ -34,6 +36,13 @@ COPY --from=builder /app/apps/server/dist ./apps/server/dist
 COPY --from=builder /app/packages/engine/dist ./packages/engine/dist
 COPY --from=builder /app/packages/shared/dist ./packages/shared/dist
 COPY --from=builder /app/apps/client/dist ./apps/client/dist
+
+# Persistent dir for the SQLite DB. Group-writable so OpenShift's
+# arbitrary-UID + GID-0 + fsGroup model can write to a mounted PVC.
+RUN mkdir -p /data && chgrp -R 0 /data && chmod -R g+rwX /data
+
+# Mount a PersistentVolumeClaim here so the DB survives pod restarts.
+VOLUME /data
 
 EXPOSE 3000
 CMD ["node", "apps/server/dist/index.js"]
