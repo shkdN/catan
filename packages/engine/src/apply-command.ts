@@ -147,6 +147,40 @@ function grantSecondSettlementResources(s: GameState, vertex: number, player: nu
   }
 }
 
+/**
+ * Fog-of-war: reveal the hexes a freshly placed piece touches. Each hex
+ * uncovered for the first time outside the setup phases pays its builder the
+ * pioneer bonus — +1 resource of that hex's terrain (a revealed desert pays
+ * nothing). Returns the discoveries for the action hint; always empty for
+ * base-mode games and for setup-phase placements.
+ */
+function revealOnBuild(
+  s: GameState,
+  touchedHexes: readonly number[],
+  isSetup: boolean,
+  player: number,
+): { hexId: number; resource: Resource | null }[] {
+  if (s.gameMode !== "fog-of-war") return [];
+  const discoveries: { hexId: number; resource: Resource | null }[] = [];
+  for (const h of touchedHexes) {
+    if (h < 0 || s.revealedHexes.includes(h)) continue;
+    s.revealedHexes.push(h);
+    if (isSetup) continue;
+    const t = s.terrain[h];
+    if (t === "desert") {
+      discoveries.push({ hexId: h, resource: null });
+      continue;
+    }
+    const r = t as Resource;
+    if (s.bank[r] > 0) {
+      s.bank[r]--;
+      s.resources[player][r]++;
+    }
+    discoveries.push({ hexId: h, resource: r });
+  }
+  return discoveries;
+}
+
 export function applyCommand(
   state: GameState,
   playerIndex: number,
@@ -179,6 +213,7 @@ export function applyCommand(
     s.settlements.set(cmd.vertexId, playerIndex);
     s.settlementsBuilt[playerIndex]++;
     s.lastSettlementVertex = cmd.vertexId;
+    revealOnBuild(s, s.graph.vertexHexes[cmd.vertexId] ?? [], true, playerIndex);
     if (s.phase === "SETUP_R2_SETTLEMENT") {
       grantSecondSettlementResources(s, cmd.vertexId, playerIndex);
       s.setupSecondSettlement.set(playerIndex, cmd.vertexId);
@@ -204,6 +239,7 @@ export function applyCommand(
     if (!legal.includes(cmd.edgeId)) return { ok: false, error: "Illegal road" };
     s.roads.set(cmd.edgeId, playerIndex);
     s.roadsBuilt[playerIndex]++;
+    revealOnBuild(s, s.graph.edgeHexes[cmd.edgeId] ?? [], true, playerIndex);
     recomputeAwards(s);
     afterSetupRoad(s);
     return { ok: true, value: { state: s } };
@@ -400,12 +436,27 @@ export function applyCommand(
     }
     s.roads.set(cmd.edgeId, playerIndex);
     s.roadsBuilt[playerIndex]++;
+    const roadDiscoveries = revealOnBuild(
+      s,
+      s.graph.edgeHexes[cmd.edgeId] ?? [],
+      false,
+      playerIndex,
+    );
     recomputeAwards(s);
     if (s.phase === "ROAD_BUILDING") {
       s.roadBuildingRemaining--;
       if (s.roadBuildingRemaining <= 0) s.phase = "MAIN";
     }
     checkWinner(s, playerIndex);
+    if (roadDiscoveries.length > 0) {
+      return {
+        ok: true,
+        value: {
+          state: s,
+          lastAction: { kind: "discovery", player: playerIndex, hexes: roadDiscoveries },
+        },
+      };
+    }
     if (wasMain) {
       const cost: ResourceBundle = {};
       for (const r of RESOURCES) if (COST_ROAD[r]) cost[r] = COST_ROAD[r]!;
@@ -441,8 +492,27 @@ export function applyCommand(
       s.bank[r] += COST_SETTLEMENT[r] ?? 0;
     s.settlements.set(cmd.vertexId, playerIndex);
     s.settlementsBuilt[playerIndex]++;
+    const settlementDiscoveries = revealOnBuild(
+      s,
+      s.graph.vertexHexes[cmd.vertexId] ?? [],
+      false,
+      playerIndex,
+    );
     recomputeAwards(s);
     checkWinner(s, playerIndex);
+    if (settlementDiscoveries.length > 0) {
+      return {
+        ok: true,
+        value: {
+          state: s,
+          lastAction: {
+            kind: "discovery",
+            player: playerIndex,
+            hexes: settlementDiscoveries,
+          },
+        },
+      };
+    }
     const settlementCost: ResourceBundle = {};
     for (const r of RESOURCES) if (COST_SETTLEMENT[r]) settlementCost[r] = COST_SETTLEMENT[r]!;
     return {
@@ -469,6 +539,8 @@ export function applyCommand(
     s.cities.set(cmd.vertexId, playerIndex);
     s.settlementsBuilt[playerIndex]--;
     s.citiesBuilt[playerIndex]++;
+    // Fog-of-war: no reveal hook needed — a city only upgrades the player's
+    // own settlement, whose vertex hexes were revealed when it was placed.
     recomputeAwards(s);
     checkWinner(s, playerIndex);
     const cityCost: ResourceBundle = {};

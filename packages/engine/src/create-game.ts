@@ -1,6 +1,6 @@
-import type { DevCardKind, Resource } from "@catan/shared";
+import type { DevCardKind, GameMode, Resource, Terrain } from "@catan/shared";
 import type { DevPlayedByKind } from "./game-types.js";
-import { buildStandardBoardGraph } from "./board-graph.js";
+import { buildStandardBoardGraph, type BoardGraph } from "./board-graph.js";
 import { generateBoard } from "./board-gen.js";
 import { createRng, shuffleInPlace } from "./rng.js";
 import type { GameState } from "./game-types.js";
@@ -21,16 +21,40 @@ function buildDevDeck(rng: () => number): DevCardKind[] {
   return deck;
 }
 
+/**
+ * Hexes visible at game start. Base mode reveals the whole board; fog-of-war
+ * reveals the centre hex, its ring, and the desert (a fixed landmark — the
+ * robber starts on it), leaving the rim shrouded.
+ */
+function initialRevealedHexes(
+  graph: BoardGraph,
+  gameMode: GameMode,
+  terrain: readonly Terrain[],
+): number[] {
+  if (gameMode !== "fog-of-war") {
+    return Array.from({ length: graph.hexCount }, (_, i) => i);
+  }
+  const center = graph.axialToHexId.get("0,0") ?? 9;
+  const revealed = new Set<number>([center, ...graph.neighbors[center]!]);
+  // The desert is never shrouded — it is a fixed landmark players can see.
+  terrain.forEach((t, h) => {
+    if (t === "desert") revealed.add(h);
+  });
+  return [...revealed];
+}
+
 export function createGameState(
   playerCount: 2 | 3 | 4,
   seed: number,
   beginnerMap: boolean,
   victoryPointsToWin: number = 10,
+  gameMode: GameMode = "base",
 ): GameState {
   const rng = createRng(seed);
   const harborResourceRng = createRng((seed ^ 0x85ebca6b) >>> 0);
   const graph = buildStandardBoardGraph({ harborResourceRng });
   const board = generateBoard(graph, seed, beginnerMap);
+  const revealedHexes = initialRevealedHexes(graph, gameMode, board.terrain);
   const bank: Record<Resource, number> = {
     wood: 19,
     brick: 19,
@@ -53,6 +77,7 @@ export function createGameState(
     graph,
     playerCount,
     victoryPointsToWin,
+    gameMode,
     rngState: (seed ^ 0x9e3779b9) >>> 0,
     turnNumber: 1,
     firstPlayer,
@@ -60,6 +85,7 @@ export function createGameState(
     phase: "SETUP_R1_SETTLEMENT",
     terrain: [...board.terrain],
     number: [...board.number],
+    revealedHexes,
     robberHex: board.robberHex,
     bank,
     resources,

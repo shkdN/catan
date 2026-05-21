@@ -1,4 +1,4 @@
-import type { DevCardKind, Resource } from "@catan/shared";
+import type { DevCardKind, Resource, Terrain } from "@catan/shared";
 import { RESOURCES } from "@catan/shared";
 import type { DevHandCard, DevPlayedByKind, GameState } from "./game-types.js";
 
@@ -32,14 +32,41 @@ function hiddenDevDeck(real: DevCardKind[]): DevCardKind[] {
 }
 
 /**
+ * Fog-of-war board mask. For a fog-of-war game in progress, hides the terrain
+ * and production number of every hex not in `revealedHexes`: terrain is
+ * replaced with a `"desert"` sentinel (clients and bots key off `fogHexes`,
+ * never this value) and number with `null`. The hidden hex ids are listed in
+ * `fogHexes`. A no-op for base-mode games and for ended games — the board
+ * fully un-shrouds at game end. Fog is global, so the result does not depend
+ * on the viewer.
+ */
+export function applyFogMask(state: GameState): GameState {
+  if (state.gameMode !== "fog-of-war" || state.phase === "ENDED") return state;
+  const revealed = new Set(state.revealedHexes);
+  const fogHexes: number[] = [];
+  const terrain: Terrain[] = state.terrain.map((t, h) => {
+    // The desert is never shrouded — it is a fixed landmark (robber start).
+    if (revealed.has(h) || t === "desert") return t;
+    fogHexes.push(h);
+    return "desert";
+  });
+  const fog = new Set(fogHexes);
+  const number: (number | null)[] = state.number.map((n, h) =>
+    fog.has(h) ? null : n,
+  );
+  return { ...state, terrain, number, fogHexes };
+}
+
+/**
  * Project the engine state for delivery to a specific viewer. Hides opponent
- * resource breakdowns, opponent dev card identities, and the dev deck order.
+ * resource breakdowns, opponent dev card identities, and the dev deck order,
+ * then applies the fog-of-war board mask (a no-op outside fog-of-war games).
  *
- * Public state (board, settlements, cities, roads, bank, dice, robber,
+ * Public state (settlements, cities, roads, bank, dice, robber,
  * largest-army/longest-road awards, etc.) passes through unchanged.
  *
  * When `phase === "ENDED"`, returns the unmasked state so the end-game stats
- * panel and winner totals can show VP cards.
+ * panel and winner totals can show VP cards — and the whole board.
  */
 export function maskGameStateForViewer(state: GameState, viewerIndex: number): GameState {
   if (state.phase === "ENDED") return state;
@@ -50,13 +77,13 @@ export function maskGameStateForViewer(state: GameState, viewerIndex: number): G
   const devHands = state.devHands.map((hand, p) =>
     p === viewerIndex ? hand : hiddenDevHand(hand, p),
   );
-  return {
+  return applyFogMask({
     ...state,
     resources,
     devHands,
     devDeck: hiddenDevDeck(state.devDeck),
     // `devDiscard` is public (every played card is revealed when played).
-  };
+  });
 }
 
 export function computePlayerHandSizes(state: GameState): number[] {
@@ -106,6 +133,9 @@ export function gameStateFromJson(raw: SerializedGameState): GameState {
   return {
     ...raw,
     firstPlayer: raw.firstPlayer ?? 0,
+    gameMode: raw.gameMode ?? "base",
+    revealedHexes:
+      raw.revealedHexes ?? Array.from({ length: raw.graph.hexCount }, (_, i) => i),
     diceSumCounts,
     devPlayedByKind,
     settlements: new Map(raw.settlements),

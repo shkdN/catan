@@ -16,6 +16,14 @@ export type BotDifficulty = "easy" | "hard" | "ai";
 
 export const BOT_DIFFICULTIES: BotDifficulty[] = ["easy", "hard", "ai"];
 
+/**
+ * Selectable game mode / board variant. `"base"` is standard Catan.
+ * Extensible — append new modes (and future maps) here.
+ */
+export type GameMode = "base" | "fog-of-war";
+
+export const GAME_MODES: readonly GameMode[] = ["base", "fog-of-war"];
+
 export type GameCommand =
   | {
       type: "START_GAME";
@@ -30,6 +38,8 @@ export type GameCommand =
       mainPhaseSecondsPerTurn?: number | null;
       /** Host lobby setting; null = no shared time limit for the discard-after-7 step. */
       discardPhaseSecondsPerTurn?: number | null;
+      /** Host lobby setting; defaults to "base" when omitted. */
+      gameMode?: GameMode;
     }
   | { type: "PLACE_SETUP_SETTLEMENT"; vertexId: number }
   | { type: "PLACE_SETUP_ROAD"; edgeId: number }
@@ -163,6 +173,12 @@ export type ActionHint =
   | {
       kind: "production";
       perHex: { hex: number; resource: Resource }[];
+    }
+  | {
+      kind: "discovery";
+      player: number;
+      /** Hexes uncovered by this build; `resource` is the pioneer reward, null for desert. */
+      hexes: { hexId: number; resource: Resource | null }[];
     };
 
 export type WireServerMessage =
@@ -176,6 +192,8 @@ export type WireServerMessage =
       roomExpectedPlayers?: 2 | 3 | 4;
       /** Lobby only: host’s “Victory points to win” setting for START_GAME. */
       roomVictoryPointsToWin?: number;
+      /** Lobby only: host’s selected game mode for START_GAME. */
+      roomGameMode?: GameMode;
       /** Lobby and in-game: time limit for rolling (PRE_ROLL), or null for none. */
       roomRollPhaseSecondsPerTurn?: number | null;
       /** Lobby and in-game: time limit for the main phase (MAIN), or null for none. */
@@ -248,6 +266,7 @@ export type WireClientMessage =
   | { type: "SET_ROOM_PUBLIC"; isPublic: boolean }
   | { type: "SET_ROOM_EXPECTED_PLAYERS"; expectedPlayerCount: 2 | 3 | 4 }
   | { type: "SET_ROOM_VICTORY_POINTS_TO_WIN"; victoryPointsToWin: number }
+  | { type: "SET_ROOM_GAME_MODE"; gameMode: GameMode }
   | {
       type: "SET_ROOM_PHASE_TIMERS";
       rollPhaseSecondsPerTurn: number | null;

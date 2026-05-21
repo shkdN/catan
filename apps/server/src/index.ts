@@ -3,6 +3,7 @@ import {
   autoDiscardSelection,
   createGameState,
   applyCommand,
+  applyFogMask,
   computePlayerDevCounts,
   computePlayerHandSizes,
   gameStateToJson,
@@ -17,12 +18,14 @@ import { createPersistence, type PersistedRoom } from "./persistence.js";
 import { generateRandomName } from "./random-name.js";
 import {
   BOT_DIFFICULTIES,
+  GAME_MODES,
   PLAYER_COLOR_SLOTS,
   RESOURCES,
   type ActionHint,
   type BotDifficulty,
   type DevCardKind,
   type GameCommand,
+  type GameMode,
   type PlayerColorIndex,
   type PublicRoomSummary,
   type WireClientMessage,
@@ -67,6 +70,8 @@ type Room = {
   expectedPlayerCount: 2 | 3 | 4;
   /** Host lobby setting; must match START_GAME victoryPointsToWin (sanitized). */
   victoryPointsToWin: number;
+  /** Host lobby setting; must match START_GAME gameMode. */
+  gameMode: GameMode;
   rollPhaseSecondsPerTurn: number | null;
   mainPhaseSecondsPerTurn: number | null;
   rollTimerDeadlineMs: number | null;
@@ -152,6 +157,7 @@ function snapshotRoomForPersistence(room: Room): Parameters<typeof persistence.s
     isPublic: room.isPublic,
     expectedPlayerCount: room.expectedPlayerCount,
     victoryPointsToWin: room.victoryPointsToWin,
+    gameMode: room.gameMode,
     rollPhaseSecondsPerTurn: room.rollPhaseSecondsPerTurn,
     mainPhaseSecondsPerTurn: room.mainPhaseSecondsPerTurn,
     discardPhaseSecondsPerTurn: room.discardPhaseSecondsPerTurn,
@@ -191,6 +197,7 @@ function restoreRoomFromPersistence(p: PersistedRoom): Room {
     isPublic: p.isPublic,
     expectedPlayerCount: p.expectedPlayerCount,
     victoryPointsToWin: p.victoryPointsToWin,
+    gameMode: p.gameMode ?? "base",
     rollPhaseSecondsPerTurn: p.rollPhaseSecondsPerTurn,
     mainPhaseSecondsPerTurn: p.mainPhaseSecondsPerTurn,
     discardPhaseSecondsPerTurn: p.discardPhaseSecondsPerTurn,
@@ -334,6 +341,7 @@ function emitRoomState(room: Room, io: Server): void {
     roomPublic: room.isPublic,
     roomExpectedPlayers: room.game ? undefined : room.expectedPlayerCount,
     roomVictoryPointsToWin: room.game ? undefined : room.victoryPointsToWin,
+    roomGameMode: room.game ? undefined : room.gameMode,
     roomRollPhaseSecondsPerTurn: room.rollPhaseSecondsPerTurn,
     roomMainPhaseSecondsPerTurn: room.mainPhaseSecondsPerTurn,
     roomDiscardPhaseSecondsPerTurn: room.discardPhaseSecondsPerTurn,
@@ -373,9 +381,11 @@ function emitRoomState(room: Room, io: Server): void {
     for (const sid of player.socketIds) io.to(sid).emit("msg", msg);
   }
   if (room.spectators.size > 0) {
-    // Spectators see the unmasked state and unredacted lastAction — replay-style
-    // visibility chosen at design time. Computed once and shared across sockets.
-    const spectatorRaw = room.game ? gameStateToJson(room.game) : null;
+    // Spectators see unmasked resources/dev hands and unredacted lastAction —
+    // replay-style visibility chosen at design time — but still see the
+    // fog-of-war board mask (a no-op outside fog games) so they cannot relay
+    // hidden terrain to a player. Computed once and shared across sockets.
+    const spectatorRaw = room.game ? gameStateToJson(applyFogMask(room.game)) : null;
     const spectatorMsg: WireServerMessage = {
       ...baseMsg,
       state: spectatorRaw,
@@ -825,6 +835,7 @@ io.on("connection", (socket) => {
         isPublic: Boolean(raw.isPublic),
         expectedPlayerCount: 4,
         victoryPointsToWin: 10,
+        gameMode: "base",
         rollPhaseSecondsPerTurn: null,
         mainPhaseSecondsPerTurn: null,
         rollTimerDeadlineMs: null,
@@ -1158,6 +1169,35 @@ io.on("connection", (socket) => {
       if (typeof n !== "number" || !Number.isFinite(n)) return;
       const nn = Math.max(3, Math.min(50, Math.round(n)));
       room.victoryPointsToWin = nn;
+      broadcastRoom(room, io);
+      return;
+    }
+
+    if (raw.type === "SET_ROOM_GAME_MODE") {
+      const sp = socketPlayer.get(socket.id);
+      if (!sp) {
+        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        return;
+      }
+      const room = rooms.get(sp.roomCode);
+      if (!room) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "That room no longer exists.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      if (sp.secret !== room.hostSecret) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        return;
+      }
+      if (room.game) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        return;
+      }
+      if (!GAME_MODES.includes(raw.gameMode)) return;
+      room.gameMode = raw.gameMode;
       broadcastRoom(room, io);
       return;
     }
@@ -1716,6 +1756,15 @@ io.on("connection", (socket) => {
           } satisfies WireServerMessage);
           return;
         }
+        const reqMode = c.gameMode ?? room.gameMode;
+        if (reqMode !== room.gameMode) {
+          socket.emit("msg", {
+            type: "ERROR",
+            code: "INVALID_COMMAND",
+            message: "Game mode does not match the host lobby (refresh or rejoin).",
+          } satisfies WireServerMessage);
+          return;
+        }
         clearPhaseTimersState(room);
         room.botTradeDeadlineMs = null;
         room.botLastOfferTurnKey = null;
@@ -1724,6 +1773,7 @@ io.on("connection", (socket) => {
           c.boardSeed ?? Date.now() % 1_000_000_000,
           c.beginnerMap ?? false,
           room.victoryPointsToWin,
+          room.gameMode,
         );
         room.version = 1;
         room.lastAction = null;

@@ -10,6 +10,7 @@ import { LobbyPlayerRoster } from "./LobbyPlayerRoster";
 import { LobbyRoomChat } from "./LobbyRoomChat";
 import { LobbyGameSettingsPreview } from "./LobbyGameSettingsPreview";
 import type { HostControlsProps, LobbyViewProps } from "./lobbyView.types";
+import type { GameMode } from "@catan/shared";
 
 const VP_MIN = 3;
 const VP_MAX = 50;
@@ -41,6 +42,8 @@ function HostLobbyControls({
   setVictoryPointsToWin,
   beginnerMap,
   setBeginnerMap,
+  gameMode,
+  setGameMode,
   roomRollPhaseSecondsPerTurn,
   roomMainPhaseSecondsPerTurn,
   roomDiscardPhaseSecondsPerTurn,
@@ -97,6 +100,16 @@ function HostLobbyControls({
               <option value={2}>2 players</option>
               <option value={3}>3 players</option>
               <option value={4}>4 players</option>
+            </Select>
+          </label>
+          <label className="field">
+            <span>Game mode</span>
+            <Select
+              value={gameMode}
+              onChange={(e) => setGameMode(e.target.value as GameMode)}
+            >
+              <option value="base">Standard</option>
+              <option value="fog-of-war">Fog of War</option>
             </Select>
           </label>
           <label className="field">
@@ -248,6 +261,8 @@ function InRoomLobbyCard({
   setVictoryPointsToWin,
   beginnerMap,
   setBeginnerMap,
+  gameMode,
+  setGameMode,
   onStartGame,
   roomRollPhaseSecondsPerTurn,
   roomMainPhaseSecondsPerTurn,
@@ -282,6 +297,8 @@ function InRoomLobbyCard({
   | "setVictoryPointsToWin"
   | "beginnerMap"
   | "setBeginnerMap"
+  | "gameMode"
+  | "setGameMode"
   | "roomRollPhaseSecondsPerTurn"
   | "roomMainPhaseSecondsPerTurn"
   | "roomDiscardPhaseSecondsPerTurn"
@@ -346,6 +363,7 @@ function InRoomLobbyCard({
                 startCount={startCount}
                 victoryPointsToWin={victoryPointsToWin}
                 beginnerMap={beginnerMap}
+                gameMode={gameMode}
                 roomPublic={roomPublic}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
                 roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
@@ -378,6 +396,8 @@ function InRoomLobbyCard({
                 setVictoryPointsToWin={setVictoryPointsToWin}
                 beginnerMap={beginnerMap}
                 setBeginnerMap={setBeginnerMap}
+                gameMode={gameMode}
+                setGameMode={setGameMode}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
                 roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
                 roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
@@ -418,6 +438,8 @@ function LobbyHomePanel({
   setVictoryPointsToWin,
   beginnerMap,
   setBeginnerMap,
+  gameMode,
+  setGameMode,
   onStartGame,
   roomRollPhaseSecondsPerTurn,
   roomMainPhaseSecondsPerTurn,
@@ -459,6 +481,8 @@ function LobbyHomePanel({
         setVictoryPointsToWin={setVictoryPointsToWin}
         beginnerMap={beginnerMap}
         setBeginnerMap={setBeginnerMap}
+        gameMode={gameMode}
+        setGameMode={setGameMode}
         roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
         roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
         roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
@@ -541,6 +565,8 @@ export function LobbyView({ roomCardOnly = false, ...rest }: LobbyViewProps) {
         setVictoryPointsToWin={rest.setVictoryPointsToWin}
         beginnerMap={rest.beginnerMap}
         setBeginnerMap={rest.setBeginnerMap}
+        gameMode={rest.gameMode}
+        setGameMode={rest.setGameMode}
         roomRollPhaseSecondsPerTurn={rest.roomRollPhaseSecondsPerTurn}
         roomMainPhaseSecondsPerTurn={rest.roomMainPhaseSecondsPerTurn}
         roomDiscardPhaseSecondsPerTurn={rest.roomDiscardPhaseSecondsPerTurn}

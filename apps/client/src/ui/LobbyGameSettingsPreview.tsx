@@ -8,6 +8,7 @@ export function LobbyGameSettingsPreview({
   startCount,
   victoryPointsToWin,
   beginnerMap,
+  gameMode,
   roomPublic,
   roomRollPhaseSecondsPerTurn,
   roomMainPhaseSecondsPerTurn,
@@ -47,6 +48,12 @@ export function LobbyGameSettingsPreview({
           <span className="lobby-settings-preview-label">Map</span>
           <span className="lobby-settings-preview-value">
             {beginnerMap ? "Beginner" : "Standard"}
+          </span>
+        </div>
+        <div className="lobby-settings-preview-row">
+          <span className="lobby-settings-preview-label">Game mode</span>
+          <span className="lobby-settings-preview-value">
+            {gameMode === "fog-of-war" ? "Fog of War" : "Standard"}
           </span>
         </div>
         <div className="lobby-settings-preview-row">

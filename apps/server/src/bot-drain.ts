@@ -1,4 +1,4 @@
-import { applyCommand } from "@catan/engine";
+import { applyCommand, applyFogMask } from "@catan/engine";
 import type { GameState } from "@catan/engine";
 import type { ActionHint, BotDifficulty, GameCommand } from "@catan/shared";
 import type { Server } from "socket.io";
@@ -228,6 +228,9 @@ async function takeOneBotStep(
 ): Promise<StepResult> {
   if (!room.game || room.game.phase === "ENDED") return { applied: false };
   const g = room.game;
+  // Fog-of-war: bots decide from the same masked board a human in their seat
+  // sees (a no-op for base-mode games). Commands still apply to the real `g`.
+  const botView = applyFogMask(g);
   const playerNames = opts.playerNames ?? room.players.map((_, i) => `Player ${i}`);
   const recentChat = opts.recentChat ? opts.recentChat() : [];
 
@@ -242,7 +245,7 @@ async function takeOneBotStep(
     if (need === undefined) return { applied: false };
     const diff = botDifficultyFor(room, p);
 
-    const ai = await tryAiPick(g, p, diff, playerNames, recentChat, signal);
+    const ai = await tryAiPick(botView, p, diff, playerNames, recentChat, signal);
     if (ai && !signal.aborted) {
       const out = applyAndUpdate(room, g, p, ai.cmd, ai.chat);
       if (out.applied) return out;
@@ -250,7 +253,7 @@ async function takeOneBotStep(
 
     if (signal.aborted) return { applied: false };
     const config = botConfigFor(diff);
-    const cards = chooseBotDiscard(g, p, need, config);
+    const cards = chooseBotDiscard(botView, p, need, config);
     return applyAndUpdate(room, g, p, { type: "DISCARD", cards });
   }
 
@@ -260,7 +263,7 @@ async function takeOneBotStep(
     if (responderPi != null) {
       const diff = botDifficultyFor(room, responderPi);
 
-      const ai = await tryAiPick(g, responderPi, diff, playerNames, recentChat, signal);
+      const ai = await tryAiPick(botView, responderPi, diff, playerNames, recentChat, signal);
       if (ai && !signal.aborted) {
         const out = applyAndUpdate(room, g, responderPi, ai.cmd, ai.chat);
         if (out.applied) return out;
@@ -268,7 +271,7 @@ async function takeOneBotStep(
 
       if (signal.aborted) return { applied: false };
       const config = botConfigFor(diff);
-      const resp = chooseBotTradeResponse(g, responderPi, config);
+      const resp = chooseBotTradeResponse(botView, responderPi, config);
       if (resp) {
         const out = applyAndUpdate(room, g, responderPi, resp);
         if (out.applied) return out;
@@ -284,7 +287,7 @@ async function takeOneBotStep(
 
   const diff = botDifficultyFor(room, ap);
 
-  const ai = await tryAiPick(g, ap, diff, playerNames, recentChat, signal);
+  const ai = await tryAiPick(botView, ap, diff, playerNames, recentChat, signal);
   if (ai && !signal.aborted) {
     const out = applyAndUpdate(room, g, ap, ai.cmd, ai.chat);
     if (out.applied) return out;
@@ -298,7 +301,7 @@ async function takeOneBotStep(
     (deadline != null && Date.now() >= deadline) || isOwnBroadcastFullyRejected(room);
   const alreadyOfferedThisTurn = room.botLastOfferTurnKey === turnKey(g);
 
-  const cmd = chooseBotCommand(g, ap, {
+  const cmd = chooseBotCommand(botView, ap, {
     playerCount: g.playerCount,
     isBot: isBotArray(room),
     forceResolveOwnTrade,

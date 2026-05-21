@@ -216,12 +216,17 @@ function buildUserPrompt(
 }
 
 function describeBoard(game: GameState) {
+  // Fog-of-war: hexes in `fogHexes` are still shrouded — report them as "fog"
+  // with an unknown number so the model does not treat them as real deserts.
+  const fog = new Set(game.fogHexes ?? []);
   const hexes = [];
   for (let h = 0; h < game.graph.hexCount; h++) {
+    const fogged = fog.has(h);
     hexes.push({
       hexId: h,
-      terrain: game.terrain[h],
-      number: game.number[h] ?? null,
+      terrain: fogged ? "fog" : game.terrain[h],
+      number: fogged ? null : (game.number[h] ?? null),
+      fogged,
       hasRobber: h === game.robberHex,
     });
   }

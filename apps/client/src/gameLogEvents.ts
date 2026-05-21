@@ -438,6 +438,28 @@ export function deriveGameLogEvents(
     )
   }
 
+  /* --- Fog-of-war discovery (driven by lastAction; reveals are public). --- */
+  if (lastAction && lastAction.kind === 'discovery') {
+    const rewards = lastAction.hexes.filter((h) => h.resource != null)
+    if (rewards.length > 0) {
+      const parts: LogPart[] = [
+        { kind: 'text', text: `${name(names, lastAction.player)} uncovered new land: ` },
+      ]
+      rewards.forEach((h, i) => {
+        if (i > 0) parts.push({ kind: 'text', text: ', ' })
+        parts.push({ kind: 'res', resource: h.resource! })
+      })
+      parts.push({ kind: 'text', text: ' (pioneer bonus).' })
+      push(parts, lastAction.player === viewerIndex ? 'you-gain' : 'info', true)
+    } else {
+      push(
+        [{ kind: 'text', text: `${name(names, lastAction.player)} explored the fog.` }],
+        undefined,
+        true,
+      )
+    }
+  }
+
   /* --- Monopoly (driven by lastAction; resource and per-player counts are public). --- */
   if (lastAction && lastAction.kind === 'monopoly') {
     const { player, resource, perPlayerLost } = lastAction

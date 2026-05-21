@@ -102,6 +102,23 @@ describe("standard board graph", () => {
     const gb = COLONIST_HARBOR_EDGES_CLOCKWISE.map((e) => b.edgeHarbor[e]?.type === "generic").join("");
     expect(ga).not.toBe(gb);
   });
+
+  it("edgeHexes pairs every edge with the hexes that truly border it", () => {
+    const g = buildStandardBoardGraph();
+    for (let e = 0; e < g.edgeCount; e++) {
+      const [v0, v1] = g.edgeVertices[e]!;
+      for (const h of g.edgeHexes[e]!) {
+        if (h < 0) continue;
+        // A hex paired with an edge must list that edge among its sides and
+        // own both of the edge's endpoint vertices.
+        expect(g.hexEdges[h]).toContain(e);
+        expect(g.hexVertices[h]).toContain(v0);
+        expect(g.hexVertices[h]).toContain(v1);
+      }
+      // Every edge borders at least one hex (interior: 2, coastal: 1).
+      expect(g.edgeHexes[e]!.filter((h) => h >= 0).length).toBeGreaterThanOrEqual(1);
+    }
+  });
 });
 
 describe("maritime", () => {

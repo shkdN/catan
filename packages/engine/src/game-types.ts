@@ -1,4 +1,4 @@
-import type { ActionHint, DevCardKind, Resource } from "@catan/shared";
+import type { ActionHint, DevCardKind, GameMode, Resource } from "@catan/shared";
 
 export type DevPlayedByKind = Record<DevCardKind, number>;
 import type { BoardGraph } from "./board-graph.js";
@@ -43,6 +43,8 @@ export type GameState = {
   playerCount: 2 | 3 | 4;
   /** Victory points required to end the game. */
   victoryPointsToWin: number;
+  /** Selected game mode / board variant. */
+  gameMode: GameMode;
   /** RNG stream for steals etc. */
   rngState: number;
   turnNumber: number;
@@ -52,6 +54,17 @@ export type GameState = {
   /** Hex terrain and production numbers */
   terrain: import("@catan/shared").Terrain[];
   number: (number | null)[];
+  /**
+   * Hex ids whose terrain/number are known. Base mode = every hex; fog-of-war
+   * mode starts with only the centre region and grows as players build.
+   * Authoritative on the engine's state.
+   */
+  revealedHexes: number[];
+  /**
+   * Mask-only: hex ids hidden from the viewer, set by `applyFogMask` at the
+   * wire boundary. Always undefined on the engine's authoritative state.
+   */
+  fogHexes?: number[];
   robberHex: number;
   bank: Record<Resource, number>;
   resources: Record<Resource, number>[];

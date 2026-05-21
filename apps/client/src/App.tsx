@@ -8,6 +8,7 @@ import type {
   ActionHint,
   BotDifficulty,
   GameCommand,
+  GameMode,
   PlayerColorIndex,
   PublicRoomSummary,
   Resource,
@@ -138,6 +139,7 @@ export default function PlayApp() {
   const [startCount, setStartCount] = useState<2 | 3 | 4>(4);
   const [victoryPointsToWin, setVictoryPointsToWin] = useState<number>(10);
   const [beginnerMap, setBeginnerMap] = useState(false);
+  const [gameMode, setGameMode] = useState<GameMode>("base");
   const [roomRollPhaseSecondsPerTurn, setRoomRollPhaseSecondsPerTurn] = useState<number | null>(
     null,
   );
@@ -495,6 +497,16 @@ export default function PlayApp() {
     [socket, roomCode, playerIndex, game],
   );
 
+  const handleGameModeChange = useCallback(
+    (v: GameMode) => {
+      setGameMode(v);
+      if (socket && roomCode && playerIndex === 0 && !game) {
+        socket.emit("msg", { type: "SET_ROOM_GAME_MODE", gameMode: v });
+      }
+    },
+    [socket, roomCode, playerIndex, game],
+  );
+
   const emitPhaseTimers = useCallback(
     (roll: number | null, main: number | null, discard: number | null) => {
       if (socket && roomCode && playerIndex === 0 && !game) {
@@ -545,6 +557,7 @@ export default function PlayApp() {
       type: "START_GAME",
       playerCount: startCount,
       beginnerMap,
+      gameMode,
       boardSeed: Date.now(),
       victoryPointsToWin,
       rollPhaseSecondsPerTurn: roomRollPhaseSecondsPerTurn,
@@ -557,6 +570,7 @@ export default function PlayApp() {
     showLobbyToast,
     send,
     beginnerMap,
+    gameMode,
     victoryPointsToWin,
     roomRollPhaseSecondsPerTurn,
     roomMainPhaseSecondsPerTurn,
@@ -873,6 +887,9 @@ export default function PlayApp() {
           Number.isFinite(m.roomVictoryPointsToWin)
         ) {
           setVictoryPointsToWin(m.roomVictoryPointsToWin);
+        }
+        if (m.roomGameMode === "base" || m.roomGameMode === "fog-of-war") {
+          setGameMode(m.roomGameMode);
         }
         if (m.roomRollPhaseSecondsPerTurn !== undefined) {
           setRoomRollPhaseSecondsPerTurn(m.roomRollPhaseSecondsPerTurn);
@@ -1499,6 +1516,8 @@ export default function PlayApp() {
                 setVictoryPointsToWin={handleVictoryPointsToWinChange}
                 beginnerMap={beginnerMap}
                 setBeginnerMap={setBeginnerMap}
+                gameMode={gameMode}
+                setGameMode={handleGameModeChange}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
                 roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
                 roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
@@ -1558,6 +1577,8 @@ export default function PlayApp() {
                 setVictoryPointsToWin={handleVictoryPointsToWinChange}
                 beginnerMap={beginnerMap}
                 setBeginnerMap={setBeginnerMap}
+                gameMode={gameMode}
+                setGameMode={handleGameModeChange}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
                 roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
                 roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}

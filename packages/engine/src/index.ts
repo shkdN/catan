@@ -40,6 +40,7 @@ export {
 } from "./rules-helpers.js";
 export { computeLargestArmyHolder, computeLongestRoadHolder, longestRoadLength } from "./scoring.js";
 export {
+  applyFogMask,
   computePlayerDevCounts,
   computePlayerHandSizes,
   gameStateFromJson,
