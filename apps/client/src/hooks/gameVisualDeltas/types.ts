@@ -3,7 +3,9 @@ import type { Resource } from "@catan/shared";
 export type FlyEndpoint =
   | { kind: "hex"; hexId: number }
   | { kind: "player"; player: number }
-  | { kind: "bank" };
+  | { kind: "bank" }
+  /** The dev-card pile in the bank UI — used as the source of dev-card flights. */
+  | { kind: "devDeck" };
 
 export type CardFlyEvent = {
   id: string;

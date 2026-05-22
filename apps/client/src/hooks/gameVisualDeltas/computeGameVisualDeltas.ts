@@ -374,6 +374,18 @@ function collectDevBuyFromHint(
     `v${next.version}:dev:p${hint.player}`,
     0,
   );
+  // The dev card itself flies from the deck to the buyer. Face-down for every
+  // viewer — CardFlight already renders `SPRITES.developmentCard` (the dev-card
+  // back) for `revealed: false`. The actual kind shows up in the buyer's
+  // dev-hand UI when the flight lands.
+  out.push({
+    id: `v${next.version}:devcard:p${hint.player}`,
+    resource: "wheat", // placeholder; not displayed because revealed=false
+    from: { kind: "devDeck" },
+    to: { kind: "player", player: hint.player },
+    delayMs: 160,
+    revealed: false,
+  });
 }
 
 function collectDiscoveryFromHint(
