@@ -9,19 +9,10 @@ import { WaxSealChip } from "./menu/WaxSealChip";
 import { LobbyPlayerRoster } from "./LobbyPlayerRoster";
 import { LobbyRoomChat } from "./LobbyRoomChat";
 import { LobbyGameSettingsPreview } from "./LobbyGameSettingsPreview";
+import { InfoTooltip } from "./InfoTooltip";
+import { FOG_COVERAGE_HELP, FOG_MODE_HELP, FOG_VISIBILITY_HELP } from "./gameModeHelp";
 import type { HostControlsProps, LobbyViewProps } from "./lobbyView.types";
-import {
-  FOG_COVERAGES,
-  FOG_COVERAGE_LABELS,
-  FOG_VISIBILITIES,
-  FOG_VISIBILITY_LABELS,
-  GAME_MODES,
-  GAME_MODE_LABELS,
-  isFogMode,
-  type FogCoverage,
-  type FogVisibility,
-  type GameMode,
-} from "@catan/shared";
+import { GAME_MODES, GAME_MODE_LABELS, isFogMode, type GameMode } from "@catan/shared";
 
 const VP_MIN = 3;
 const VP_MAX = 50;
@@ -118,7 +109,10 @@ function HostLobbyControls({
             </Select>
           </label>
           <label className="field">
-            <span>Game mode</span>
+            <span>
+              Game mode
+              {isFogMode(gameMode) ? <InfoTooltip text={FOG_MODE_HELP} /> : null}
+            </span>
             <Select
               value={gameMode}
               onChange={(e) => setGameMode(e.target.value as GameMode)}
@@ -132,32 +126,28 @@ function HostLobbyControls({
           </label>
           {isFogMode(gameMode) ? (
             <>
-              <label className="field">
-                <span>Fog coverage</span>
-                <Select
-                  value={fogCoverage}
-                  onChange={(e) => setFogCoverage(e.target.value as FogCoverage)}
-                >
-                  {FOG_COVERAGES.map((v) => (
-                    <option key={v} value={v}>
-                      {FOG_COVERAGE_LABELS[v]}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-              <label className="field">
-                <span>Fog reveal</span>
-                <Select
-                  value={fogVisibility}
-                  onChange={(e) => setFogVisibility(e.target.value as FogVisibility)}
-                >
-                  {FOG_VISIBILITIES.map((v) => (
-                    <option key={v} value={v}>
-                      {FOG_VISIBILITY_LABELS[v]}
-                    </option>
-                  ))}
-                </Select>
-              </label>
+              <div className="switch-field lobby-switch-row">
+                <ToggleSwitch
+                  id={`${idPrefix}-fog-full`}
+                  checked={fogCoverage === "full"}
+                  onCheckedChange={(on) => setFogCoverage(on ? "full" : "rim")}
+                />
+                <label htmlFor={`${idPrefix}-fog-full`} className="switch-field-label">
+                  Full-map fog
+                  <InfoTooltip text={FOG_COVERAGE_HELP} />
+                </label>
+              </div>
+              <div className="switch-field lobby-switch-row">
+                <ToggleSwitch
+                  id={`${idPrefix}-fog-personal`}
+                  checked={fogVisibility === "personal"}
+                  onCheckedChange={(on) => setFogVisibility(on ? "personal" : "shared")}
+                />
+                <label htmlFor={`${idPrefix}-fog-personal`} className="switch-field-label">
+                  Personal fog
+                  <InfoTooltip text={FOG_VISIBILITY_HELP} />
+                </label>
+              </div>
             </>
           ) : null}
           <label className="field">

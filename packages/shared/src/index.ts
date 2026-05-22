@@ -45,12 +45,6 @@ export type FogCoverage = "rim" | "full";
 
 export const FOG_COVERAGES: readonly FogCoverage[] = ["rim", "full"];
 
-/** Human-readable lobby label for each fog coverage. */
-export const FOG_COVERAGE_LABELS: Record<FogCoverage, string> = {
-  rim: "Rim — centre starts visible",
-  full: "Full map — blind opening",
-};
-
 /**
  * Back-compat: the pre-split full-map fog used a dedicated `"fog-of-war-full"`
  * game mode. It is now `gameMode: "fog-of-war"` + `fogCoverage: "full"`. Maps a
@@ -78,12 +72,6 @@ export function resolveFogMode(
 export type FogVisibility = "shared" | "personal";
 
 export const FOG_VISIBILITIES: readonly FogVisibility[] = ["shared", "personal"];
-
-/** Human-readable lobby label for each fog reveal scope. */
-export const FOG_VISIBILITY_LABELS: Record<FogVisibility, string> = {
-  shared: "Shared — everyone sees discoveries",
-  personal: "Personal — only near your pieces",
-};
 
 export type GameCommand =
   | {

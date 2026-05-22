@@ -1,9 +1,6 @@
-import {
-  FOG_COVERAGE_LABELS,
-  FOG_VISIBILITY_LABELS,
-  GAME_MODE_LABELS,
-  isFogMode,
-} from "@catan/shared";
+import { GAME_MODE_LABELS, isFogMode } from "@catan/shared";
+import { InfoTooltip } from "./InfoTooltip";
+import { FOG_COVERAGE_HELP, FOG_MODE_HELP, FOG_VISIBILITY_HELP } from "./gameModeHelp";
 import type { LobbyGameSettingsPreviewProps } from "./lobbyGameSettingsPreview.types";
 
 function timerLabel(seconds: number | null): string {
@@ -60,20 +57,25 @@ export function LobbyGameSettingsPreview({
         </div>
         <div className="lobby-settings-preview-row">
           <span className="lobby-settings-preview-label">Game mode</span>
-          <span className="lobby-settings-preview-value">{GAME_MODE_LABELS[gameMode]}</span>
+          <span className="lobby-settings-preview-value">
+            {GAME_MODE_LABELS[gameMode]}
+            {isFogMode(gameMode) ? <InfoTooltip text={FOG_MODE_HELP} /> : null}
+          </span>
         </div>
         {isFogMode(gameMode) ? (
           <>
             <div className="lobby-settings-preview-row">
-              <span className="lobby-settings-preview-label">Fog coverage</span>
+              <span className="lobby-settings-preview-label">Full-map fog</span>
               <span className="lobby-settings-preview-value">
-                {FOG_COVERAGE_LABELS[fogCoverage]}
+                {fogCoverage === "full" ? "On" : "Off"}
+                <InfoTooltip text={FOG_COVERAGE_HELP} />
               </span>
             </div>
             <div className="lobby-settings-preview-row">
-              <span className="lobby-settings-preview-label">Fog reveal</span>
+              <span className="lobby-settings-preview-label">Personal fog</span>
               <span className="lobby-settings-preview-value">
-                {FOG_VISIBILITY_LABELS[fogVisibility]}
+                {fogVisibility === "personal" ? "On" : "Off"}
+                <InfoTooltip text={FOG_VISIBILITY_HELP} />
               </span>
             </div>
           </>
