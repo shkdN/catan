@@ -153,6 +153,8 @@ export default function PlayApp() {
   const [startCount, setStartCount] = useState<PlayerCount>(4);
   const [victoryPointsToWin, setVictoryPointsToWin] = useState<number>(10);
   const [beginnerMap, setBeginnerMap] = useState(false);
+  const [crazyNumbers, setCrazyNumbers] = useState(false);
+  const [crazyNumbersEvery, setCrazyNumbersEvery] = useState(3);
   const [gameMode, setGameMode] = useState<GameMode>("base");
   const [fogVisibility, setFogVisibility] = useState<FogVisibility>("shared");
   const [fogCoverage, setFogCoverage] = useState<FogCoverage>("rim");
@@ -617,6 +619,7 @@ export default function PlayApp() {
       type: "START_GAME",
       playerCount: startCount,
       beginnerMap,
+      crazyNumbersEvery: crazyNumbers ? crazyNumbersEvery : 0,
       gameMode,
       fogVisibility,
       fogCoverage,
@@ -634,6 +637,8 @@ export default function PlayApp() {
     showLobbyToast,
     send,
     beginnerMap,
+    crazyNumbers,
+    crazyNumbersEvery,
     gameMode,
     fogVisibility,
     fogCoverage,
@@ -1633,6 +1638,10 @@ export default function PlayApp() {
                 setVictoryPointsToWin={handleVictoryPointsToWinChange}
                 beginnerMap={beginnerMap}
                 setBeginnerMap={setBeginnerMap}
+                crazyNumbers={crazyNumbers}
+                setCrazyNumbers={setCrazyNumbers}
+                crazyNumbersEvery={crazyNumbersEvery}
+                setCrazyNumbersEvery={setCrazyNumbersEvery}
                 gameMode={gameMode}
                 setGameMode={handleGameModeChange}
                 fogVisibility={fogVisibility}
@@ -1702,6 +1711,10 @@ export default function PlayApp() {
                 setVictoryPointsToWin={handleVictoryPointsToWinChange}
                 beginnerMap={beginnerMap}
                 setBeginnerMap={setBeginnerMap}
+                crazyNumbers={crazyNumbers}
+                setCrazyNumbers={setCrazyNumbers}
+                crazyNumbersEvery={crazyNumbersEvery}
+                setCrazyNumbersEvery={setCrazyNumbersEvery}
                 gameMode={gameMode}
                 setGameMode={handleGameModeChange}
                 fogVisibility={fogVisibility}

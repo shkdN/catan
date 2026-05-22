@@ -203,7 +203,7 @@ const BEGINNER_RING_NUMBERS: number[] = [5, 2, 6, 3, 8, 10, 9, 12, 11, 4, 8, 10,
  * adjacent to an 8. The token multiset length must equal the producing-hex
  * count — a mismatch is a map-definition bug, so throw rather than mis-fill.
  */
-function assignNumbers(
+export function assignNumbers(
   graph: BoardGraph,
   rng: () => number,
   terrain: readonly Terrain[],

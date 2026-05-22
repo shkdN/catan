@@ -146,6 +146,8 @@ export function gameStateFromJson(raw: SerializedGameState): GameState {
   return {
     ...raw,
     firstPlayer: raw.firstPlayer ?? 0,
+    crazyNumbersEvery: raw.crazyNumbersEvery ?? 0,
+    crazyNumbersTurnCounter: raw.crazyNumbersTurnCounter ?? 0,
     gameMode: fog.gameMode,
     mapVariant: raw.mapVariant ?? "standard",
     fogCoverage: fog.fogCoverage,

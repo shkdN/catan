@@ -21,6 +21,10 @@ export type HostControlsProps = {
   setVictoryPointsToWin: (v: number) => void;
   beginnerMap: boolean;
   setBeginnerMap: (v: boolean) => void;
+  crazyNumbers: boolean;
+  setCrazyNumbers: (v: boolean) => void;
+  crazyNumbersEvery: number;
+  setCrazyNumbersEvery: (v: number) => void;
   gameMode: GameMode;
   setGameMode: (v: GameMode) => void;
   fogCoverage: FogCoverage;
@@ -64,6 +68,10 @@ export type LobbyViewProps = {
   setVictoryPointsToWin: (v: number) => void;
   beginnerMap: boolean;
   setBeginnerMap: (v: boolean) => void;
+  crazyNumbers: boolean;
+  setCrazyNumbers: (v: boolean) => void;
+  crazyNumbersEvery: number;
+  setCrazyNumbersEvery: (v: number) => void;
   gameMode: GameMode;
   setGameMode: (v: GameMode) => void;
   fogCoverage: FogCoverage;

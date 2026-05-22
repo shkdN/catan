@@ -11,6 +11,7 @@ import { LobbyRoomChat } from "./LobbyRoomChat";
 import { LobbyGameSettingsPreview } from "./LobbyGameSettingsPreview";
 import { InfoTooltip } from "./InfoTooltip";
 import {
+  CRAZY_NUMBERS_HELP,
   FOG_COVERAGE_HELP,
   FOG_MODE_HELP,
   FOG_VISIBILITY_HELP,
@@ -53,6 +54,13 @@ function clampVictoryPoints(n: number): number {
   return Math.max(VP_MIN, Math.min(VP_MAX, Math.round(n)));
 }
 
+const CRAZY_MIN = 1;
+const CRAZY_MAX = 20;
+
+function clampCrazyNumbers(n: number): number {
+  return Math.max(CRAZY_MIN, Math.min(CRAZY_MAX, Math.round(n)));
+}
+
 function HostLobbyControls({
   idPrefix,
   roomPublic,
@@ -63,6 +71,10 @@ function HostLobbyControls({
   setVictoryPointsToWin,
   beginnerMap,
   setBeginnerMap,
+  crazyNumbers,
+  setCrazyNumbers,
+  crazyNumbersEvery,
+  setCrazyNumbersEvery,
   gameMode,
   setGameMode,
   fogCoverage,
@@ -113,6 +125,40 @@ function HostLobbyControls({
       setVictoryPointsToWin(next);
     },
     [victoryPointsToWin, setVictoryPointsToWin],
+  );
+
+  const [crazyDraft, setCrazyDraft] = useState(() => String(crazyNumbersEvery));
+
+  useEffect(() => {
+    setCrazyDraft(String(crazyNumbersEvery));
+  }, [crazyNumbersEvery]);
+
+  const commitCrazyFromDraft = useCallback(() => {
+    const parsed = parseInt(crazyDraft.trim(), 10);
+    const c = Number.isFinite(parsed) ? clampCrazyNumbers(parsed) : crazyNumbersEvery;
+    setCrazyDraft(String(c));
+    setCrazyNumbersEvery(c);
+  }, [crazyDraft, crazyNumbersEvery, setCrazyNumbersEvery]);
+
+  const onCrazyInputChange = useCallback(
+    (e: ChangeEvent<HTMLInputElement>) => {
+      const v = e.target.value;
+      setCrazyDraft(v);
+      const parsed = parseInt(v, 10);
+      if (!Number.isFinite(parsed)) return;
+      const c = clampCrazyNumbers(parsed);
+      if (v === String(c)) setCrazyNumbersEvery(c);
+    },
+    [setCrazyNumbersEvery],
+  );
+
+  const stepCrazy = useCallback(
+    (delta: number) => {
+      const next = clampCrazyNumbers(crazyNumbersEvery + delta);
+      setCrazyDraft(String(next));
+      setCrazyNumbersEvery(next);
+    },
+    [crazyNumbersEvery, setCrazyNumbersEvery],
   );
 
   return (
@@ -329,6 +375,63 @@ function HostLobbyControls({
           ) : null}
           <div className="switch-field lobby-switch-row">
             <ToggleSwitch
+              id={`${idPrefix}-crazy-numbers`}
+              checked={crazyNumbers}
+              onCheckedChange={setCrazyNumbers}
+            />
+            <label htmlFor={`${idPrefix}-crazy-numbers`} className="switch-field-label">
+              Crazy numbers
+              <InfoTooltip lines={CRAZY_NUMBERS_HELP} />
+            </label>
+          </div>
+          {crazyNumbers ? (
+            <label className="field">
+              <span>Turns between shuffles</span>
+              <div className="lobby-vp-stepper">
+                <input
+                  id={`${idPrefix}-crazy-every`}
+                  type="number"
+                  inputMode="numeric"
+                  min={CRAZY_MIN}
+                  max={CRAZY_MAX}
+                  step={1}
+                  className="lobby-vp-stepper-input"
+                  value={crazyDraft}
+                  onChange={onCrazyInputChange}
+                  onBlur={commitCrazyFromDraft}
+                  aria-label="Player turns between board number shuffles"
+                />
+                <div className="lobby-vp-stepper-buttons">
+                  <button
+                    type="button"
+                    className="lobby-vp-stepper-btn"
+                    tabIndex={-1}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => stepCrazy(1)}
+                    aria-label="Increase turns between shuffles"
+                  >
+                    <svg viewBox="0 0 10 6" width="10" height="6" aria-hidden>
+                      <path d="M0 6 L5 0 L10 6 Z" fill="currentColor" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    className="lobby-vp-stepper-btn"
+                    tabIndex={-1}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => stepCrazy(-1)}
+                    aria-label="Decrease turns between shuffles"
+                  >
+                    <svg viewBox="0 0 10 6" width="10" height="6" aria-hidden>
+                      <path d="M0 0 L5 6 L10 0 Z" fill="currentColor" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </label>
+          ) : null}
+          <div className="switch-field lobby-switch-row">
+            <ToggleSwitch
               id={`${idPrefix}-public-visibility`}
               checked={roomPublic}
               onCheckedChange={onSetRoomPublic}
@@ -363,6 +466,10 @@ function InRoomLobbyCard({
   setVictoryPointsToWin,
   beginnerMap,
   setBeginnerMap,
+  crazyNumbers,
+  setCrazyNumbers,
+  crazyNumbersEvery,
+  setCrazyNumbersEvery,
   gameMode,
   setGameMode,
   fogCoverage,
@@ -407,6 +514,10 @@ function InRoomLobbyCard({
   | "setVictoryPointsToWin"
   | "beginnerMap"
   | "setBeginnerMap"
+  | "crazyNumbers"
+  | "setCrazyNumbers"
+  | "crazyNumbersEvery"
+  | "setCrazyNumbersEvery"
   | "gameMode"
   | "setGameMode"
   | "fogCoverage"
@@ -518,6 +629,10 @@ function InRoomLobbyCard({
                 setVictoryPointsToWin={setVictoryPointsToWin}
                 beginnerMap={beginnerMap}
                 setBeginnerMap={setBeginnerMap}
+                crazyNumbers={crazyNumbers}
+                setCrazyNumbers={setCrazyNumbers}
+                crazyNumbersEvery={crazyNumbersEvery}
+                setCrazyNumbersEvery={setCrazyNumbersEvery}
                 gameMode={gameMode}
                 setGameMode={setGameMode}
                 fogCoverage={fogCoverage}
@@ -568,6 +683,10 @@ function LobbyHomePanel({
   setVictoryPointsToWin,
   beginnerMap,
   setBeginnerMap,
+  crazyNumbers,
+  setCrazyNumbers,
+  crazyNumbersEvery,
+  setCrazyNumbersEvery,
   gameMode,
   setGameMode,
   fogCoverage,
@@ -619,6 +738,10 @@ function LobbyHomePanel({
         setVictoryPointsToWin={setVictoryPointsToWin}
         beginnerMap={beginnerMap}
         setBeginnerMap={setBeginnerMap}
+        crazyNumbers={crazyNumbers}
+        setCrazyNumbers={setCrazyNumbers}
+        crazyNumbersEvery={crazyNumbersEvery}
+        setCrazyNumbersEvery={setCrazyNumbersEvery}
         gameMode={gameMode}
         setGameMode={setGameMode}
         fogCoverage={fogCoverage}
@@ -711,6 +834,10 @@ export function LobbyView({ roomCardOnly = false, ...rest }: LobbyViewProps) {
         setVictoryPointsToWin={rest.setVictoryPointsToWin}
         beginnerMap={rest.beginnerMap}
         setBeginnerMap={rest.setBeginnerMap}
+        crazyNumbers={rest.crazyNumbers}
+        setCrazyNumbers={rest.setCrazyNumbers}
+        crazyNumbersEvery={rest.crazyNumbersEvery}
+        setCrazyNumbersEvery={rest.setCrazyNumbersEvery}
         gameMode={rest.gameMode}
         setGameMode={rest.setGameMode}
         fogCoverage={rest.fogCoverage}
