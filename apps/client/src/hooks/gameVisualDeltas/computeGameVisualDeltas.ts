@@ -62,6 +62,15 @@ function roadBuildFromVertex(
   return v0;
 }
 
+function collectFogReveals(prev: GameState, next: GameState, out: Set<number>): void {
+  const prevFog = prev.fogHexes;
+  if (!prevFog || prevFog.length === 0) return;
+  const nextFog = new Set(next.fogHexes ?? []);
+  for (const h of prevFog) {
+    if (!nextFog.has(h)) out.add(h);
+  }
+}
+
 function productionHexesForRoll(next: GameState, diceSum: number): Set<number> {
   const out = new Set<number>();
   for (let h = 0; h < next.graph.hexCount; h++) {
@@ -410,6 +419,7 @@ export function computeGameVisualDeltas(
 
   // Setup R2 production reads only public state (terrain, vertex hexes).
   collectSetupR2FlyEvents(prev, next, o.cardFlyEvents);
+  collectFogReveals(prev, next, o.revealingFogHexes);
 
   // Action-hint–driven collectors. Each fires at most once per state version.
   if (lastAction) {
@@ -443,8 +453,6 @@ export function computeGameVisualDeltas(
         // for symmetry / logs; no additional visual emission here.
         break;
       case "discovery":
-        // Fog-of-war reveal. The pioneer reward surfaces via the resource
-        // diff and the game log; no dedicated card-fly animation.
         break;
     }
   }

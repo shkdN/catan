@@ -7453,6 +7453,173 @@ code {
   }
 }
 
+.board-hex-fog-shroud {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: board-fog-shimmer 3.2s ease-in-out infinite;
+}
+
+.board-hex-fog-shroud--revealing {
+  animation: board-fog-dissolve 1s ease-out forwards;
+}
+
+.board-hex-fog-art {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.board-hex-fog-art--revealing {
+  animation: board-fog-dissolve 1s ease-out forwards;
+}
+
+.board-hex-fog-art__veil {
+  animation: board-fog-veil-breathe 4.2s ease-in-out infinite;
+}
+
+.board-hex-fog-art__layer--back {
+  animation: board-fog-wisp-drift-a 5.5s ease-in-out infinite;
+}
+
+.board-hex-fog-art__layer--mid {
+  animation: board-fog-wisp-drift-b 4.8s ease-in-out infinite;
+}
+
+.board-hex-fog-art__layer--front {
+  animation: board-fog-wisp-drift-c 3.6s ease-in-out infinite;
+}
+
+.board-hex-fog-art__layer--haze {
+  animation: board-fog-haze-pulse 3.2s ease-in-out infinite;
+}
+
+.board-svg-hex-skin--fog-reveal {
+  animation: board-fog-terrain-in 1s ease-out forwards;
+}
+
+.board-hex-chit--reveal-in {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: board-fog-chit-in 0.85s cubic-bezier(0.22, 0.9, 0.28, 1) 0.35s forwards;
+  opacity: 0;
+}
+
+@keyframes board-fog-shimmer {
+  0%,
+  100% {
+    opacity: 1;
+    filter: brightness(1);
+  }
+  50% {
+    opacity: 0.9;
+    filter: brightness(1.12);
+  }
+}
+
+@keyframes board-fog-veil-breathe {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.32;
+    transform: scale(1.02);
+  }
+}
+
+@keyframes board-fog-wisp-drift-a {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(3px, -2px) scale(1.03);
+  }
+}
+
+@keyframes board-fog-wisp-drift-b {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(-4px, 2px) scale(1.04);
+  }
+}
+
+@keyframes board-fog-wisp-drift-c {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: translate(2px, 3px) scale(1.02);
+    opacity: 0.92;
+  }
+}
+
+@keyframes board-fog-haze-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes board-fog-dissolve {
+  0% {
+    opacity: 1;
+    filter: blur(0);
+    transform: scale(1);
+  }
+  55% {
+    opacity: 0.45;
+    filter: blur(2px);
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 0;
+    filter: blur(8px);
+    transform: scale(1.08);
+    visibility: hidden;
+  }
+}
+
+@keyframes board-fog-terrain-in {
+  0% {
+    opacity: 0;
+    filter: blur(5px) brightness(1.15);
+  }
+  45% {
+    opacity: 0.75;
+    filter: blur(1.5px) brightness(1.05);
+  }
+  100% {
+    opacity: 1;
+    filter: none;
+  }
+}
+
+@keyframes board-fog-chit-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.55) translateY(8px);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.06) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
 .board-hex-produce-flash {
   animation: board-produce-ring 0.6s ease-out 2;
 }

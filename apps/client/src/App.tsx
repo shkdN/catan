@@ -1279,10 +1279,11 @@ export default function PlayApp() {
     if (visualDeltasTimeoutRef.current != null) {
       window.clearTimeout(visualDeltasTimeoutRef.current);
     }
+    const visualHoldMs = deltas.revealingFogHexes.size > 0 ? 1200 : 900;
     visualDeltasTimeoutRef.current = window.setTimeout(() => {
       setGameVisualDeltas(emptyGameVisualDeltas());
       visualDeltasTimeoutRef.current = null;
-    }, 900);
+    }, visualHoldMs);
   }, [game, playerIndex, isSpectator, cardFlights, lastAction]);
 
   const displayedResources = useMemo(() => {

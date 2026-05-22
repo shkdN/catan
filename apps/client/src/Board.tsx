@@ -11,6 +11,7 @@ import type { MapTheme } from "./ui/mapThemeToggle.types";
 import { emptyGameVisualDeltas, type GameVisualDeltas } from "./hooks/gameVisualDeltas/types";
 import { BoardRoadClipped } from "./board/BoardRoadClipped";
 import { BoardRoadSegment } from "./board/BoardRoadSegment";
+import { FogHexArt } from "./board/FogHexArt";
 import { layoutBoardRoads } from "./board/roadLayout";
 
 type CoastalDock = {
@@ -296,16 +297,18 @@ const ChitPiece = memo(function ChitPiece({
   y,
   pip,
   chitR,
+  revealing,
 }: {
   x: number;
   y: number;
   pip: number;
   chitR: number;
+  revealing?: boolean;
 }) {
   const isHot = pip === 6 || pip === 8;
   const fontSize = isHot ? Math.round(HEX_SIZE * 0.36) : Math.round(HEX_SIZE * 0.31);
   return (
-    <g pointerEvents="none">
+    <g pointerEvents="none" className={revealing ? "board-hex-chit--reveal-in" : undefined}>
       {/* Soft baked drop shadow (replaces feDropShadow filter). */}
       <ellipse
         cx={x}
@@ -650,6 +653,25 @@ function Board({
             <stop offset="55%" stopColor="#4b5663" />
             <stop offset="100%" stopColor="#2b333d" />
           </radialGradient>
+          <radialGradient id="fogHazeRadial" cx="0.5" cy="0.45" r="0.55">
+            <stop offset="0%" stopColor="#f4f8fc" stopOpacity="0.9" />
+            <stop offset="55%" stopColor="#d8e4ee" stopOpacity="0.35" />
+            <stop offset="100%" stopColor="#a8b8c8" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="fogHazeRadialDark" cx="0.5" cy="0.45" r="0.55">
+            <stop offset="0%" stopColor="#b8c4d0" stopOpacity="0.55" />
+            <stop offset="55%" stopColor="#7a8898" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#4a5664" stopOpacity="0" />
+          </radialGradient>
+          <filter id="fogVeilBlur" x="-60%" y="-60%" width="220%" height="220%">
+            <feGaussianBlur stdDeviation="8" />
+          </filter>
+          <filter id="fogWispBlur" x="-70%" y="-70%" width="240%" height="240%">
+            <feGaussianBlur stdDeviation="6" />
+          </filter>
+          <filter id="fogWispBlurFine" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="3.2" />
+          </filter>
 
           {hexPolygons.skin.map((pts, h) => (
             <clipPath key={`hex-clip-${h}`} id={`boardHexClip${h}`}>
@@ -869,6 +891,9 @@ function Board({
           const hi = highlightHexes.has(h);
           const prodFlash = visualDeltas.productionHexes.has(h);
           const fogged = fogSet.has(h);
+          const fogRevealing = visualDeltas.revealingFogHexes.has(h);
+          const showTerrain = !fogged || fogRevealing;
+          const showFogShroud = fogged || fogRevealing;
           const t = terrain[h] ?? "desert";
           const skinR = HEX_SIZE - 4;
           const img = hexTileImageRect(c.x, c.y, skinR);
@@ -876,17 +901,13 @@ function Board({
           return (
             <g key={`h${h}`}>
               <g clipPath={`url(#boardHexClip${h})`}>
-                {fogged ? (
-                  <polygon
-                    className="board-svg-hex-skin"
-                    points={skinPts}
-                    fill="url(#fogTile)"
-                    stroke="none"
-                    pointerEvents="none"
-                  />
-                ) : (
+                {showTerrain ? (
                   <image
-                    className="board-svg-hex-skin"
+                    className={
+                      fogRevealing
+                        ? "board-svg-hex-skin board-svg-hex-skin--fog-reveal"
+                        : "board-svg-hex-skin"
+                    }
                     href={spriteHref(t)}
                     x={img.x}
                     y={img.y}
@@ -895,7 +916,29 @@ function Board({
                     preserveAspectRatio="xMidYMid slice"
                     pointerEvents="none"
                   />
-                )}
+                ) : null}
+                {showFogShroud ? (
+                  <>
+                    <polygon
+                      className={
+                        fogRevealing
+                          ? "board-hex-fog-shroud board-hex-fog-shroud--revealing"
+                          : "board-hex-fog-shroud"
+                      }
+                      points={skinPts}
+                      fill="url(#fogTile)"
+                      stroke="none"
+                      pointerEvents="none"
+                    />
+                    <FogHexArt
+                      cx={c.x}
+                      cy={c.y}
+                      hexSize={HEX_SIZE}
+                      revealing={fogRevealing}
+                      isDark={isDark}
+                    />
+                  </>
+                ) : null}
                 {/* Soft dirt-colored fringe stamped along the tile's inner
                     perimeter, so the tile edge blends into the dirt ring
                     underneath instead of ending on a hard polygon line. */}
@@ -918,22 +961,6 @@ function Board({
                 pointerEvents="none"
                 opacity={isDark ? 0.12 : 0.2}
               />
-              {fogged ? (
-                <text
-                  className="board-hex-fog-mark"
-                  x={c.x}
-                  y={c.y + HEX_SIZE * 0.12}
-                  textAnchor="middle"
-                  fontSize={HEX_SIZE * 0.62}
-                  fontWeight="700"
-                  fontFamily='Cinzel, "DM Sans", system-ui, serif'
-                  fill="#c7d2de"
-                  opacity={0.85}
-                  pointerEvents="none"
-                >
-                  ?
-                </text>
-              ) : null}
               {hi ? (
                 <>
                   <polygon
@@ -1141,8 +1168,15 @@ function Board({
         </g>
 
         {centers.map((c, h) =>
-          pip[h] != null && !fogSet.has(h) ? (
-            <ChitPiece key={`chit${h}`} x={c.x} y={c.y} pip={pip[h]!} chitR={chitR} />
+          pip[h] != null && (!fogSet.has(h) || visualDeltas.revealingFogHexes.has(h)) ? (
+            <ChitPiece
+              key={`chit${h}`}
+              x={c.x}
+              y={c.y}
+              pip={pip[h]!}
+              chitR={chitR}
+              revealing={visualDeltas.revealingFogHexes.has(h)}
+            />
           ) : null,
         )}
 

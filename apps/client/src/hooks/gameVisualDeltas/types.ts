@@ -30,6 +30,7 @@ export type GameVisualDeltas = {
   newCityAtVertices: Set<number>;
   cityUpgradedAtVertex: number | null;
   productionHexes: Set<number>;
+  revealingFogHexes: Set<number>;
   bankDelta: Partial<Record<Resource, number>>;
   devDeckDelta: number;
   activePlayerChanged: boolean;
@@ -46,6 +47,7 @@ export function emptyGameVisualDeltas(): GameVisualDeltas {
     newCityAtVertices: new Set(),
     cityUpgradedAtVertex: null,
     productionHexes: new Set(),
+    revealingFogHexes: new Set(),
     bankDelta: {},
     devDeckDelta: 0,
     activePlayerChanged: false,
