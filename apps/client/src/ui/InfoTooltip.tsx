@@ -1,9 +1,10 @@
-import { useId } from "react";
+import { Fragment, useId } from "react";
 import { Info } from "lucide-react";
+import type { HelpLine } from "./gameModeHelp";
 
 type InfoTooltipProps = {
-  /** Explanatory text shown in the tooltip bubble on hover or focus. */
-  text: string;
+  /** Help lines shown in the tooltip bubble; each renders on its own row. */
+  lines: HelpLine[];
   /** Accessible label for the trigger button. */
   label?: string;
 };
@@ -13,7 +14,7 @@ type InfoTooltipProps = {
  * `preventDefault` on the click keeps it inert when placed inside a `<label>`,
  * so it never toggles the control it sits beside.
  */
-export function InfoTooltip({ text, label = "More information" }: InfoTooltipProps) {
+export function InfoTooltip({ lines, label = "More information" }: InfoTooltipProps) {
   const bubbleId = useId();
   return (
     <span className="info-tip">
@@ -27,7 +28,17 @@ export function InfoTooltip({ text, label = "More information" }: InfoTooltipPro
         <Info size={13} aria-hidden />
       </button>
       <span id={bubbleId} className="info-tip-bubble" role="tooltip">
-        {text}
+        {lines.map((line, i) => (
+          <span key={i} className="info-tip-line">
+            {line.label ? (
+              <Fragment>
+                <strong className="info-tip-line-label">{line.label}</strong>
+                {" — "}
+              </Fragment>
+            ) : null}
+            {line.text}
+          </span>
+        ))}
       </span>
     </span>
   );

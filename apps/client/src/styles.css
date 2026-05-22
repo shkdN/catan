@@ -8501,7 +8501,7 @@ code {
   transform: translateX(-50%);
   z-index: 50;
   width: max-content;
-  max-width: 232px;
+  max-width: 248px;
   padding: 8px 10px;
   background: var(--panel-elevated);
   border: 1px solid var(--panel-border);
@@ -8526,6 +8526,20 @@ code {
 .info-tip:focus-within .info-tip-bubble {
   opacity: 1;
   visibility: visible;
+}
+
+/* Each help line is its own row; consecutive lines get a little breathing room. */
+.info-tip-line {
+  display: block;
+}
+
+.info-tip-line + .info-tip-line {
+  margin-top: 5px;
+}
+
+.info-tip-line-label {
+  color: var(--ink);
+  font-weight: 700;
 }
 
 .lobby-host-grid .field {

@@ -59,7 +59,7 @@ export function LobbyGameSettingsPreview({
           <span className="lobby-settings-preview-label">Game mode</span>
           <span className="lobby-settings-preview-value">
             {GAME_MODE_LABELS[gameMode]}
-            {isFogMode(gameMode) ? <InfoTooltip text={FOG_MODE_HELP} /> : null}
+            {isFogMode(gameMode) ? <InfoTooltip lines={FOG_MODE_HELP} /> : null}
           </span>
         </div>
         {isFogMode(gameMode) ? (
@@ -68,14 +68,14 @@ export function LobbyGameSettingsPreview({
               <span className="lobby-settings-preview-label">Full-map fog</span>
               <span className="lobby-settings-preview-value">
                 {fogCoverage === "full" ? "On" : "Off"}
-                <InfoTooltip text={FOG_COVERAGE_HELP} />
+                <InfoTooltip lines={FOG_COVERAGE_HELP} />
               </span>
             </div>
             <div className="lobby-settings-preview-row">
               <span className="lobby-settings-preview-label">Personal fog</span>
               <span className="lobby-settings-preview-value">
                 {fogVisibility === "personal" ? "On" : "Off"}
-                <InfoTooltip text={FOG_VISIBILITY_HELP} />
+                <InfoTooltip lines={FOG_VISIBILITY_HELP} />
               </span>
             </div>
           </>

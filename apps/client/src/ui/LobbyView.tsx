@@ -111,7 +111,7 @@ function HostLobbyControls({
           <label className="field">
             <span>
               Game mode
-              {isFogMode(gameMode) ? <InfoTooltip text={FOG_MODE_HELP} /> : null}
+              {isFogMode(gameMode) ? <InfoTooltip lines={FOG_MODE_HELP} /> : null}
             </span>
             <Select
               value={gameMode}
@@ -134,7 +134,7 @@ function HostLobbyControls({
                 />
                 <label htmlFor={`${idPrefix}-fog-full`} className="switch-field-label">
                   Full-map fog
-                  <InfoTooltip text={FOG_COVERAGE_HELP} />
+                  <InfoTooltip lines={FOG_COVERAGE_HELP} />
                 </label>
               </div>
               <div className="switch-field lobby-switch-row">
@@ -145,7 +145,7 @@ function HostLobbyControls({
                 />
                 <label htmlFor={`${idPrefix}-fog-personal`} className="switch-field-label">
                   Personal fog
-                  <InfoTooltip text={FOG_VISIBILITY_HELP} />
+                  <InfoTooltip lines={FOG_VISIBILITY_HELP} />
                 </label>
               </div>
             </>
