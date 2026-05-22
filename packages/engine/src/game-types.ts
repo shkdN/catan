@@ -5,6 +5,7 @@ import type {
   FogVisibility,
   GameMode,
   MapVariant,
+  PlayerCount,
   Resource,
 } from "@catan/shared";
 
@@ -48,7 +49,7 @@ export type GamePhase =
 export type GameState = {
   version: number;
   graph: BoardGraph;
-  playerCount: 2 | 3 | 4;
+  playerCount: PlayerCount;
   /** Victory points required to end the game. */
   victoryPointsToWin: number;
   /** Selected game mode / board variant. */

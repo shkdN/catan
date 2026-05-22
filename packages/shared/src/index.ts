@@ -89,6 +89,19 @@ export const MAP_VARIANT_LABELS: Record<MapVariant, string> = {
   israel: "Israel",
 };
 
+/** Players a game can seat. 5–6 are only offered on larger maps — see MAP_MAX_PLAYERS. */
+export type PlayerCount = 2 | 3 | 4 | 5 | 6;
+
+/**
+ * The largest player count each board map supports. The standard 19-hex
+ * island stays 2–4; the larger Israel board seats up to 6. The minimum is
+ * always 2.
+ */
+export const MAP_MAX_PLAYERS: Record<MapVariant, PlayerCount> = {
+  standard: 4,
+  israel: 6,
+};
+
 /**
  * How the Israel map's terrain and number tokens are laid out. `"random"`
  * shuffles a tile multiset across the whole board; `"themed"` biases each
@@ -110,7 +123,7 @@ export const TERRAIN_MODE_LABELS: Record<TerrainMode, string> = {
 export type GameCommand =
   | {
       type: "START_GAME";
-      playerCount: 2 | 3 | 4;
+      playerCount: PlayerCount;
       boardSeed?: number;
       beginnerMap?: boolean;
       /** Host lobby setting; defaults to 10 when omitted. */
@@ -280,7 +293,7 @@ export type WireServerMessage =
       playerNames?: string[];
       roomPublic?: boolean;
       /** Lobby only: host’s “Players” setting for START_GAME (2–4). */
-      roomExpectedPlayers?: 2 | 3 | 4;
+      roomExpectedPlayers?: PlayerCount;
       /** Lobby only: host’s “Victory points to win” setting for START_GAME. */
       roomVictoryPointsToWin?: number;
       /** Lobby only: host’s selected game mode for START_GAME. */
@@ -363,7 +376,7 @@ export type WireClientMessage =
   | { type: "CHECK_ROOM"; roomCode: string }
   | { type: "LIST_PUBLIC_ROOMS" }
   | { type: "SET_ROOM_PUBLIC"; isPublic: boolean }
-  | { type: "SET_ROOM_EXPECTED_PLAYERS"; expectedPlayerCount: 2 | 3 | 4 }
+  | { type: "SET_ROOM_EXPECTED_PLAYERS"; expectedPlayerCount: PlayerCount }
   | { type: "SET_ROOM_VICTORY_POINTS_TO_WIN"; victoryPointsToWin: number }
   | { type: "SET_ROOM_GAME_MODE"; gameMode: GameMode }
   | { type: "SET_ROOM_FOG_COVERAGE"; fogCoverage: FogCoverage }

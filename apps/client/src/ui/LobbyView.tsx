@@ -22,12 +22,14 @@ import {
   GAME_MODES,
   GAME_MODE_LABELS,
   isFogMode,
+  MAP_MAX_PLAYERS,
   MAP_VARIANTS,
   MAP_VARIANT_LABELS,
   TERRAIN_MODES,
   TERRAIN_MODE_LABELS,
   type GameMode,
   type MapVariant,
+  type PlayerCount,
   type TerrainMode,
 } from "@catan/shared";
 
@@ -122,11 +124,16 @@ function HostLobbyControls({
             <span>Players</span>
             <Select
               value={startCount}
-              onChange={(e) => setStartCount(Number(e.target.value) as 2 | 3 | 4)}
+              onChange={(e) => setStartCount(Number(e.target.value) as PlayerCount)}
             >
-              <option value={2}>2 players</option>
-              <option value={3}>3 players</option>
-              <option value={4}>4 players</option>
+              {Array.from(
+                { length: MAP_MAX_PLAYERS[mapVariant] - 1 },
+                (_, i) => i + 2,
+              ).map((n) => (
+                <option key={n} value={n}>
+                  {n} players
+                </option>
+              ))}
             </Select>
           </label>
           <label className="field">

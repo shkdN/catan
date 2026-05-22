@@ -22,6 +22,7 @@ import {
   FOG_VISIBILITIES,
   GAME_MODES,
   isFogMode,
+  MAP_MAX_PLAYERS,
   MAP_VARIANTS,
   PLAYER_COLOR_SLOTS,
   RESOURCES,
@@ -36,6 +37,7 @@ import {
   type GameMode,
   type MapVariant,
   type PlayerColorIndex,
+  type PlayerCount,
   type PublicRoomSummary,
   type TerrainMode,
   type WireClientMessage,
@@ -77,7 +79,7 @@ type Room = {
   version: number;
   isPublic: boolean;
   /** Host lobby setting; caps joins and must match START_GAME playerCount. */
-  expectedPlayerCount: 2 | 3 | 4;
+  expectedPlayerCount: PlayerCount;
   /** Host lobby setting; must match START_GAME victoryPointsToWin (sanitized). */
   victoryPointsToWin: number;
   /** Host lobby setting; must match START_GAME gameMode. */
@@ -1176,7 +1178,7 @@ io.on("connection", (socket) => {
         return;
       }
       const n = raw.expectedPlayerCount;
-      if (n !== 2 && n !== 3 && n !== 4) return;
+      if (!Number.isInteger(n) || n < 2 || n > MAP_MAX_PLAYERS[room.mapVariant]) return;
       if (n < room.players.length) {
         socket.emit("msg", {
           type: "ERROR",
@@ -1332,7 +1334,18 @@ io.on("connection", (socket) => {
         return;
       }
       if (!MAP_VARIANTS.includes(raw.mapVariant)) return;
+      const maxForMap = MAP_MAX_PLAYERS[raw.mapVariant];
+      if (room.players.length > maxForMap) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "INVALID_COMMAND",
+          message: `That map seats at most ${maxForMap} players — remove some first.`,
+        } satisfies WireServerMessage);
+        return;
+      }
       room.mapVariant = raw.mapVariant;
+      // A smaller map may not seat the currently-selected player count.
+      if (room.expectedPlayerCount > maxForMap) room.expectedPlayerCount = maxForMap;
       broadcastRoom(room, io);
       return;
     }

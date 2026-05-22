@@ -5,6 +5,7 @@ import type {
   FogVisibility,
   GameMode,
   MapVariant,
+  PlayerCount,
   Resource,
   Terrain,
   TerrainMode,
@@ -19,12 +20,18 @@ function emptyDevPlayedRow(): DevPlayedByKind {
   return { knight: 0, vp: 0, monopoly: 0, year_of_plenty: 0, road_building: 0 };
 }
 
-function buildDevDeck(rng: () => number): DevCardKind[] {
+/**
+ * Development-card deck. The 25-card base deck (≤4 players) scales to a
+ * 34-card deck for 5–6-player games so it does not run dry, mirroring
+ * Catan's 5–6 player extension.
+ */
+function buildDevDeck(rng: () => number, playerCount: PlayerCount): DevCardKind[] {
+  const big = playerCount >= 5;
   const deck: DevCardKind[] = [
-    ...Array(14).fill("knight"),
-    ...Array(5).fill("vp"),
-    ...Array(2).fill("monopoly"),
-    ...Array(2).fill("year_of_plenty"),
+    ...Array(big ? 20 : 14).fill("knight"),
+    ...Array(big ? 6 : 5).fill("vp"),
+    ...Array(big ? 3 : 2).fill("monopoly"),
+    ...Array(big ? 3 : 2).fill("year_of_plenty"),
     ...Array(2).fill("road_building"),
   ] as DevCardKind[];
   shuffleInPlace(deck, rng);
@@ -60,7 +67,7 @@ function initialRevealedHexes(
 }
 
 export function createGameState(
-  playerCount: 2 | 3 | 4,
+  playerCount: PlayerCount,
   seed: number,
   beginnerMap: boolean,
   victoryPointsToWin: number = 10,
@@ -81,12 +88,14 @@ export function createGameState(
     isFogMode(gameMode) && fogVisibility === "personal"
       ? Array.from({ length: playerCount }, () => [...revealedHexes])
       : undefined;
+  // 19 cards per resource for ≤4 players; 24 for 5–6 (Catan 5–6 extension).
+  const perResource = playerCount >= 5 ? 24 : 19;
   const bank: Record<Resource, number> = {
-    wood: 19,
-    brick: 19,
-    sheep: 19,
-    wheat: 19,
-    ore: 19,
+    wood: perResource,
+    brick: perResource,
+    sheep: perResource,
+    wheat: perResource,
+    ore: perResource,
   };
   const resources = Array.from({ length: playerCount }, () => ({
     wood: 0,
@@ -95,7 +104,7 @@ export function createGameState(
     wheat: 0,
     ore: 0,
   }));
-  const devDeck = buildDevDeck(rng);
+  const devDeck = buildDevDeck(rng, playerCount);
   const firstPlayerRng = createRng((seed ^ 0x9e37dead) >>> 0);
   const firstPlayer = Math.floor(firstPlayerRng() * playerCount);
   return {

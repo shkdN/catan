@@ -235,4 +235,13 @@ describe("bot full-game simulation", () => {
     expect(g.winner).not.toBeNull();
     expect(g.revealedHexes.length).toBeGreaterThan(startRevealed + 5);
   }, 150_000);
+
+  it("completes a 6-bot game on the Israel map", () => {
+    const g0 = createGameState(6, 23, false, 10, "base", "shared", "rim", "israel", "themed");
+    expect(g0.playerCount).toBe(6);
+    expect(g0.resources.length).toBe(6);
+    const g = runBotGame(g0, 40000, false);
+    expect(g.phase).toBe("ENDED");
+    expect(g.winner).not.toBeNull();
+  }, 180_000);
 });

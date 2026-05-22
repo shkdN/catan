@@ -5,6 +5,7 @@ import type {
   GameMode,
   MapVariant,
   PlayerColorIndex,
+  PlayerCount,
   PublicRoomSummary,
   TerrainMode,
 } from "@catan/shared";
@@ -14,8 +15,8 @@ export type HostControlsProps = {
   idPrefix: string;
   roomPublic: boolean;
   onSetRoomPublic: (isPublic: boolean) => void;
-  startCount: 2 | 3 | 4;
-  setStartCount: (v: 2 | 3 | 4) => void;
+  startCount: PlayerCount;
+  setStartCount: (v: PlayerCount) => void;
   victoryPointsToWin: number;
   setVictoryPointsToWin: (v: number) => void;
   beginnerMap: boolean;
@@ -57,8 +58,8 @@ export type LobbyViewProps = {
   onCreateRoom: () => void;
   onKickPlayer: (playerIndex: number) => void;
   onLeave: () => void;
-  startCount: 2 | 3 | 4;
-  setStartCount: (v: 2 | 3 | 4) => void;
+  startCount: PlayerCount;
+  setStartCount: (v: PlayerCount) => void;
   victoryPointsToWin: number;
   setVictoryPointsToWin: (v: number) => void;
   beginnerMap: boolean;

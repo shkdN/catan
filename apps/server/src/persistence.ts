@@ -9,6 +9,7 @@ import type {
   GameMode,
   MapVariant,
   PlayerColorIndex,
+  PlayerCount,
   TerrainMode,
 } from "@catan/shared";
 
@@ -27,7 +28,7 @@ export type PersistedRoom = {
   game: SerializedGameState | null;
   version: number;
   isPublic: boolean;
-  expectedPlayerCount: 2 | 3 | 4;
+  expectedPlayerCount: PlayerCount;
   victoryPointsToWin: number;
   /** Optional for back-compat with snapshots written before fog-of-war. */
   gameMode?: GameMode;
