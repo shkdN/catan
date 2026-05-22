@@ -7410,6 +7410,160 @@ code {
   }
 }
 
+/* --- "Crazy numbers" chit reshuffle animations (one-shot, mount-driven) --- */
+.board-chit-anim {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* flip — wind-up squash, flip through edge-on, overshoot, springy settle. */
+.board-chit-anim--flip {
+  animation: board-chit-flip 0.7s ease-in-out both;
+}
+@keyframes board-chit-flip {
+  0% {
+    transform: scaleX(1) scaleY(1);
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+  16% {
+    transform: scaleX(1.16) scaleY(0.84);
+  }
+  50% {
+    transform: scaleX(0.04) scaleY(1.08);
+  }
+  66% {
+    filter: drop-shadow(0 0 7px rgba(255, 205, 110, 0.95));
+  }
+  82% {
+    transform: scaleX(1.18) scaleY(0.94);
+  }
+  100% {
+    transform: scaleX(1) scaleY(1);
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+}
+
+/* spin — two full turns in from tiny, rotation + scale overshoot, settle. */
+.board-chit-anim--spin {
+  animation: board-chit-spin 0.85s ease-in-out both;
+}
+@keyframes board-chit-spin {
+  0% {
+    transform: rotate(-720deg) scale(0.12);
+    opacity: 0;
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+  45% {
+    opacity: 1;
+  }
+  72% {
+    transform: rotate(28deg) scale(1.22);
+    filter: drop-shadow(0 0 8px rgba(255, 205, 110, 0.95));
+  }
+  86% {
+    transform: rotate(-9deg) scale(0.95);
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+    opacity: 1;
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+}
+
+/* scatter — fly in from a random offset while spinning, double-bounce land. */
+.board-chit-anim--scatter {
+  animation: board-chit-scatter 0.95s ease-in-out both;
+}
+@keyframes board-chit-scatter {
+  0% {
+    transform: translate(var(--sx, 0), var(--sy, 0)) rotate(var(--sr, 0deg)) scale(0.3);
+    opacity: 0;
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+  45% {
+    opacity: 1;
+  }
+  70% {
+    transform: translate(0, 0) rotate(0deg) scale(1.26);
+    filter: drop-shadow(0 0 9px rgba(255, 205, 110, 0.95));
+  }
+  84% {
+    transform: translate(0, 0) rotate(0deg) scale(0.92);
+  }
+  93% {
+    transform: translate(0, 0) rotate(0deg) scale(1.06);
+  }
+  100% {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+    opacity: 1;
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+}
+
+/* pop — burst from zero with a rotation kick, big overshoot + bright glow. */
+.board-chit-anim--pop {
+  animation: board-chit-pop 0.55s ease-in-out both;
+}
+@keyframes board-chit-pop {
+  0% {
+    transform: scale(0) rotate(-45deg);
+    opacity: 0;
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+  58% {
+    transform: scale(1.38) rotate(10deg);
+    filter: drop-shadow(0 0 11px rgba(255, 205, 110, 1));
+  }
+  78% {
+    transform: scale(0.9) rotate(-4deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+}
+
+/* gather — converge on the board centre, glow-pulse, then burst back out. */
+.board-chit-anim--gather {
+  animation: board-chit-gather 1.3s ease-in-out both;
+}
+@keyframes board-chit-gather {
+  0% {
+    transform: translate(0, 0) scale(1) rotate(0deg);
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+  30% {
+    transform: translate(var(--gx, 0), var(--gy, 0)) scale(0.4) rotate(var(--gr, 0deg));
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+  44% {
+    transform: translate(var(--gx, 0), var(--gy, 0)) scale(0.54) rotate(var(--gr, 0deg));
+    filter: drop-shadow(0 0 12px rgba(255, 205, 110, 0.95));
+  }
+  52% {
+    transform: translate(var(--gx, 0), var(--gy, 0)) scale(0.4) rotate(var(--gr, 0deg));
+  }
+  82% {
+    transform: translate(0, 0) scale(1.2) rotate(0deg);
+    filter: drop-shadow(0 0 6px rgba(255, 205, 110, 0.5));
+  }
+  100% {
+    transform: translate(0, 0) scale(1) rotate(0deg);
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-chit-anim--flip,
+  .board-chit-anim--spin,
+  .board-chit-anim--scatter,
+  .board-chit-anim--pop,
+  .board-chit-anim--gather {
+    animation: none;
+  }
+}
+
 .board-hit-pulse {
   animation: board-legal-pulse 1.25s ease-in-out infinite;
 }

@@ -1,5 +1,5 @@
 import { createElement, memo, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { RefObject } from "react";
+import type { CSSProperties, RefObject } from "react";
 import { motion } from "framer-motion";
 import type { PlayerColorIndex, Resource } from "@catan/shared";
 import { colorSlotForPlayer, PLAYER_ROOF, PLAYER_STROKE } from "./playerColorTheme";
@@ -12,6 +12,7 @@ import { emptyGameVisualDeltas, type GameVisualDeltas } from "./hooks/gameVisual
 import { BoardRoadClipped } from "./board/BoardRoadClipped";
 import { BoardRoadSegment } from "./board/BoardRoadSegment";
 import { layoutBoardRoads } from "./board/roadLayout";
+import { chitAnimStyle, type ChitAnimKind } from "./board/chitAnim";
 
 type CoastalDock = {
   eid: number;
@@ -292,16 +293,28 @@ const ChitPiece = memo(function ChitPiece({
   y,
   pip,
   chitR,
+  shuffleAnim,
+  animDelayMs,
+  animVars,
 }: {
   x: number;
   y: number;
   pip: number;
   chitR: number;
+  shuffleAnim?: ChitAnimKind | null;
+  animDelayMs?: number;
+  animVars?: Record<string, string>;
 }) {
   const isHot = pip === 6 || pip === 8;
   const fontSize = isHot ? Math.round(HEX_SIZE * 0.36) : Math.round(HEX_SIZE * 0.31);
+  // On a reshuffle the chit remounts (its key changes); this one-shot CSS class
+  // then plays once. `animationDelay` and scatter's --sx/--sy/--sr ride inline.
+  const animClass = shuffleAnim ? `board-chit-anim board-chit-anim--${shuffleAnim}` : undefined;
+  const animStyle: CSSProperties | undefined = shuffleAnim
+    ? ({ animationDelay: `${animDelayMs ?? 0}ms`, ...animVars } as CSSProperties)
+    : undefined;
   return (
-    <g pointerEvents="none">
+    <g pointerEvents="none" className={animClass} style={animStyle}>
       {/* Soft baked drop shadow (replaces feDropShadow filter). */}
       <ellipse
         cx={x}
@@ -368,6 +381,8 @@ type Props = {
   onPickHex: (h: number) => void;
   playerColorIndices?: PlayerColorIndex[];
   visualDeltas?: GameVisualDeltas;
+  /** Set when the board's numbers were just re-shuffled; drives the chit animation. */
+  reshuffleAnim?: { seq: number; kind: ChitAnimKind } | null;
   svgRef?: RefObject<SVGSVGElement>;
 };
 
@@ -382,6 +397,7 @@ function Board({
   onPickHex,
   playerColorIndices,
   visualDeltas: visualDeltasProp,
+  reshuffleAnim,
   svgRef,
 }: Props) {
   const visualDeltas = visualDeltasProp ?? emptyGameVisualDeltas();
@@ -392,6 +408,33 @@ function Board({
       Array.from({ length: graph.hexCount }, (_, h) => hexCenterPixel(graph, h, HEX_SIZE)),
     [graph],
   );
+
+  // Board centroid + furthest chit distance — drives the flip ripple.
+  const chitCentroid = useMemo(() => {
+    if (centers.length === 0) return { cx: 0, cy: 0, maxDist: 1 };
+    let sx = 0;
+    let sy = 0;
+    for (const c of centers) {
+      sx += c.x;
+      sy += c.y;
+    }
+    const cx = sx / centers.length;
+    const cy = sy / centers.length;
+    let maxDist = 1;
+    for (const c of centers) maxDist = Math.max(maxDist, Math.hypot(c.x - cx, c.y - cy));
+    return { cx, cy, maxDist };
+  }, [centers]);
+
+  // Per-chit reshuffle animation timing/offsets. Recomputed only when a new
+  // reshuffle arrives, so each entry stays referentially stable between
+  // unrelated board updates and `ChitPiece`'s `memo` keeps skipping.
+  const chitAnims = useMemo(() => {
+    if (!reshuffleAnim) return null;
+    const { seq, kind } = reshuffleAnim;
+    return centers.map((c, h) =>
+      chitAnimStyle(kind, h, seq, c.x, c.y, chitCentroid.cx, chitCentroid.cy, chitCentroid.maxDist),
+    );
+  }, [reshuffleAnim, centers, chitCentroid]);
 
   /** Fog-of-war: hex ids the viewer cannot see (empty outside fog games). */
   const fogSet = useMemo(() => new Set(state.fogHexes ?? []), [state.fogHexes]);
@@ -1136,11 +1179,22 @@ function Board({
             : null}
         </g>
 
-        {centers.map((c, h) =>
-          pip[h] != null && !fogSet.has(h) ? (
-            <ChitPiece key={`chit${h}`} x={c.x} y={c.y} pip={pip[h]!} chitR={chitR} />
-          ) : null,
-        )}
+        {centers.map((c, h) => {
+          if (pip[h] == null || fogSet.has(h)) return null;
+          const anim = chitAnims?.[h];
+          return (
+            <ChitPiece
+              key={`chit${h}:${reshuffleAnim?.seq ?? 0}`}
+              x={c.x}
+              y={c.y}
+              pip={pip[h]!}
+              chitR={chitR}
+              shuffleAnim={reshuffleAnim?.kind ?? null}
+              animDelayMs={anim?.delayMs ?? 0}
+              animVars={anim?.vars}
+            />
+          );
+        })}
 
         {[...highlightEdges].map((e) => {
           const m = edgeMidpoint(graph, e, HEX_SIZE);
