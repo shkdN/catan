@@ -75,7 +75,7 @@ export const FOG_VISIBILITIES: readonly FogVisibility[] = ["shared", "personal"]
 
 /**
  * Selectable board map. `"standard"` is the classic 19-hex Catan island;
- * `"israel"` is a 30-hex board shaped like the country of Israel. Independent
+ * `"israel"` is a 40-hex board shaped like the country of Israel. Independent
  * of `GameMode` — any map can be played with or without fog of war. Extensible
  * — append new maps here.
  */
