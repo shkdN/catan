@@ -1,4 +1,5 @@
 import type {
+  BoardMap,
   BotDifficulty,
   FogCoverage,
   FogVisibility,
@@ -20,6 +21,8 @@ export type HostControlsProps = {
   setBeginnerMap: (v: boolean) => void;
   gameMode: GameMode;
   setGameMode: (v: GameMode) => void;
+  boardMap: BoardMap;
+  setBoardMap: (v: BoardMap) => void;
   fogCoverage: FogCoverage;
   setFogCoverage: (v: FogCoverage) => void;
   fogVisibility: FogVisibility;
@@ -59,6 +62,8 @@ export type LobbyViewProps = {
   setBeginnerMap: (v: boolean) => void;
   gameMode: GameMode;
   setGameMode: (v: GameMode) => void;
+  boardMap: BoardMap;
+  setBoardMap: (v: BoardMap) => void;
   fogCoverage: FogCoverage;
   setFogCoverage: (v: FogCoverage) => void;
   fogVisibility: FogVisibility;

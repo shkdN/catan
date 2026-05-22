@@ -2,14 +2,23 @@ export { applyCommand } from "./apply-command.js";
 export { autoDiscardSelection } from "./auto-discard.js";
 export { pickAutoRobberHex, pickAutoStealVictim } from "./auto-robber.js";
 export {
+  buildBoardGraph,
   buildStandardBoardGraph,
   COLONIST_HARBOR_EDGES_CLOCKWISE,
   COLONIST_HARBOR_SIDE,
   hexesAdjacent,
+  ISRAEL_HEX_AXIAL,
   maxHarborsWithoutSharedVertex,
 } from "./board-graph.js";
 export type { BoardGraph, HarborKind } from "./board-graph.js";
-export { canMaritime, generateBoard, harborRatesForVertex, hexVisitOrder, playerHarborPrivileges } from "./board-gen.js";
+export {
+  boardCenterHex,
+  canMaritime,
+  generateBoard,
+  harborRatesForVertex,
+  hexVisitOrder,
+  playerHarborPrivileges,
+} from "./board-gen.js";
 export type { GeneratedBoard } from "./board-gen.js";
 export { createGameState } from "./create-game.js";
 export type {

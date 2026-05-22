@@ -1,5 +1,6 @@
-import type { Resource, Terrain } from "@catan/shared";
+import type { BoardMap, Resource, Terrain } from "@catan/shared";
 import type { BoardGraph } from "./board-graph.js";
+import { axialToPixel } from "./layout.js";
 import { createRng, shuffleInPlace } from "./rng.js";
 
 /** 4-player base: 4 wood, 4 sheep, 4 wheat, 3 brick, 3 ore, 1 desert */
@@ -16,6 +17,52 @@ export function terrainMultiset(): Terrain[] {
 
 export function numberMultiset(): number[] {
   return [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
+}
+
+/** 26-hex Israel board: 24 producing tiles + 2 desert. */
+export function israelTerrainMultiset(): Terrain[] {
+  return [
+    ...Array(5).fill("wood"),
+    ...Array(5).fill("sheep"),
+    ...Array(5).fill("wheat"),
+    ...Array(5).fill("brick"),
+    ...Array(4).fill("ore"),
+    "desert",
+    "desert",
+  ] as Terrain[];
+}
+
+/** 24 production tokens for the Israel board's 24 producing hexes. */
+export function israelNumberMultiset(): number[] {
+  return [
+    2, 2, 3, 3, 4, 4, 5, 5, 5, 6, 6, 6, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12,
+  ];
+}
+
+/** Hex nearest the pixel centroid of all hex centres — the board's middle. */
+export function boardCenterHex(graph: BoardGraph): number {
+  let cx = 0;
+  let cy = 0;
+  for (const a of graph.hexAxial) {
+    const p = axialToPixel(a.q, a.r, 1);
+    cx += p.x;
+    cy += p.y;
+  }
+  const n = Math.max(1, graph.hexCount);
+  cx /= n;
+  cy /= n;
+  let best = 0;
+  let bestDist = Infinity;
+  for (let h = 0; h < graph.hexCount; h++) {
+    const a = graph.hexAxial[h]!;
+    const p = axialToPixel(a.q, a.r, 1);
+    const d = (p.x - cx) ** 2 + (p.y - cy) ** 2;
+    if (d < bestDist) {
+      bestDist = d;
+      best = h;
+    }
+  }
+  return best;
 }
 
 /** BFS layers from center hex */
@@ -80,12 +127,18 @@ const BEGINNER_RING_TERRAIN: Resource[] = [
 
 const BEGINNER_RING_NUMBERS: number[] = [5, 2, 6, 3, 8, 10, 9, 12, 11, 4, 8, 10, 9, 4, 5, 6, 3, 11];
 
-export function generateBoard(graph: BoardGraph, seed: number, beginnerMap: boolean): GeneratedBoard {
+export function generateBoard(
+  graph: BoardGraph,
+  seed: number,
+  beginnerMap: boolean,
+  boardMap: BoardMap = "standard",
+): GeneratedBoard {
   const rng = createRng(seed);
   const terrain = Array<Terrain>(graph.hexCount).fill("desert");
   const number: (number | null)[] = Array(graph.hexCount).fill(null);
 
-  if (beginnerMap) {
+  // The fixed beginner layout is defined only for the standard 19-hex board.
+  if (beginnerMap && boardMap === "standard") {
     const center = graph.hexAxial.findIndex((a) => a.q === 0 && a.r === 0);
     const visit = hexVisitOrder(graph, center >= 0 ? center : 0);
     terrain[visit[0]] = "desert";
@@ -95,14 +148,14 @@ export function generateBoard(graph: BoardGraph, seed: number, beginnerMap: bool
     return { terrain, number, robberHex: visit[0] };
   }
 
-  const tiles = terrainMultiset();
+  const tiles = boardMap === "israel" ? israelTerrainMultiset() : terrainMultiset();
   shuffleInPlace(tiles, rng);
   for (let i = 0; i < graph.hexCount; i++) terrain[i] = tiles[i]!;
   const robberHex = terrain.findIndex((t) => t === "desert");
   const prodHexes: number[] = [];
   for (let h = 0; h < graph.hexCount; h++) if (terrain[h] !== "desert") prodHexes.push(h);
 
-  const nums = numberMultiset();
+  const nums = boardMap === "israel" ? israelNumberMultiset() : numberMultiset();
   let attempts = 0;
   while (attempts++ < 800) {
     shuffleInPlace(nums, rng);

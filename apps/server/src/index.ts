@@ -17,6 +17,7 @@ import { clearBotDrainSchedule, drainBotTurns } from "./bot-drain.js";
 import { createPersistence, type PersistedRoom } from "./persistence.js";
 import { generateRandomName } from "./random-name.js";
 import {
+  BOARD_MAPS,
   BOT_DIFFICULTIES,
   FOG_COVERAGES,
   FOG_VISIBILITIES,
@@ -26,6 +27,7 @@ import {
   RESOURCES,
   resolveFogMode,
   type ActionHint,
+  type BoardMap,
   type BotDifficulty,
   type DevCardKind,
   type FogCoverage,
@@ -78,6 +80,8 @@ type Room = {
   victoryPointsToWin: number;
   /** Host lobby setting; must match START_GAME gameMode. */
   gameMode: GameMode;
+  /** Host lobby setting; must match START_GAME boardMap. */
+  boardMap: BoardMap;
   /** Host lobby setting; must match START_GAME fogCoverage. */
   fogCoverage: FogCoverage;
   /** Host lobby setting; must match START_GAME fogVisibility. */
@@ -168,6 +172,7 @@ function snapshotRoomForPersistence(room: Room): Parameters<typeof persistence.s
     expectedPlayerCount: room.expectedPlayerCount,
     victoryPointsToWin: room.victoryPointsToWin,
     gameMode: room.gameMode,
+    boardMap: room.boardMap,
     fogCoverage: room.fogCoverage,
     fogVisibility: room.fogVisibility,
     rollPhaseSecondsPerTurn: room.rollPhaseSecondsPerTurn,
@@ -211,6 +216,7 @@ function restoreRoomFromPersistence(p: PersistedRoom): Room {
     expectedPlayerCount: p.expectedPlayerCount,
     victoryPointsToWin: p.victoryPointsToWin,
     gameMode: fog.gameMode,
+    boardMap: p.boardMap ?? "standard",
     fogCoverage: fog.fogCoverage,
     fogVisibility: p.fogVisibility ?? "shared",
     rollPhaseSecondsPerTurn: p.rollPhaseSecondsPerTurn,
@@ -370,6 +376,7 @@ function emitRoomState(room: Room, io: Server): void {
     roomExpectedPlayers: room.game ? undefined : room.expectedPlayerCount,
     roomVictoryPointsToWin: room.game ? undefined : room.victoryPointsToWin,
     roomGameMode: room.game ? undefined : room.gameMode,
+    roomBoardMap: room.game ? undefined : room.boardMap,
     roomFogCoverage: room.game ? undefined : room.fogCoverage,
     roomFogVisibility: room.game ? undefined : room.fogVisibility,
     roomRollPhaseSecondsPerTurn: room.rollPhaseSecondsPerTurn,
@@ -866,6 +873,7 @@ io.on("connection", (socket) => {
         expectedPlayerCount: 4,
         victoryPointsToWin: 10,
         gameMode: "base",
+        boardMap: "standard",
         fogCoverage: "rim",
         fogVisibility: "shared",
         rollPhaseSecondsPerTurn: null,
@@ -1230,6 +1238,35 @@ io.on("connection", (socket) => {
       }
       if (!GAME_MODES.includes(raw.gameMode)) return;
       room.gameMode = raw.gameMode;
+      broadcastRoom(room, io);
+      return;
+    }
+
+    if (raw.type === "SET_ROOM_BOARD_MAP") {
+      const sp = socketPlayer.get(socket.id);
+      if (!sp) {
+        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        return;
+      }
+      const room = rooms.get(sp.roomCode);
+      if (!room) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "That room no longer exists.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      if (sp.secret !== room.hostSecret) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        return;
+      }
+      if (room.game) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        return;
+      }
+      if (!BOARD_MAPS.includes(raw.boardMap)) return;
+      room.boardMap = raw.boardMap;
       broadcastRoom(room, io);
       return;
     }
@@ -1855,6 +1892,15 @@ io.on("connection", (socket) => {
           } satisfies WireServerMessage);
           return;
         }
+        const reqBoardMap = c.boardMap ?? room.boardMap;
+        if (reqBoardMap !== room.boardMap) {
+          socket.emit("msg", {
+            type: "ERROR",
+            code: "INVALID_COMMAND",
+            message: "Board map does not match the host lobby (refresh or rejoin).",
+          } satisfies WireServerMessage);
+          return;
+        }
         const reqFog = c.fogVisibility ?? room.fogVisibility;
         if (reqFog !== room.fogVisibility) {
           socket.emit("msg", {
@@ -1884,6 +1930,7 @@ io.on("connection", (socket) => {
           room.gameMode,
           room.fogVisibility,
           room.fogCoverage,
+          room.boardMap,
         );
         room.version = 1;
         room.lastAction = null;

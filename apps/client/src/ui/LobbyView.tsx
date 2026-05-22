@@ -10,9 +10,22 @@ import { LobbyPlayerRoster } from "./LobbyPlayerRoster";
 import { LobbyRoomChat } from "./LobbyRoomChat";
 import { LobbyGameSettingsPreview } from "./LobbyGameSettingsPreview";
 import { InfoTooltip } from "./InfoTooltip";
-import { FOG_COVERAGE_HELP, FOG_MODE_HELP, FOG_VISIBILITY_HELP } from "./gameModeHelp";
+import {
+  BOARD_MAP_HELP,
+  FOG_COVERAGE_HELP,
+  FOG_MODE_HELP,
+  FOG_VISIBILITY_HELP,
+} from "./gameModeHelp";
 import type { HostControlsProps, LobbyViewProps } from "./lobbyView.types";
-import { GAME_MODES, GAME_MODE_LABELS, isFogMode, type GameMode } from "@catan/shared";
+import {
+  BOARD_MAPS,
+  BOARD_MAP_LABELS,
+  GAME_MODES,
+  GAME_MODE_LABELS,
+  isFogMode,
+  type BoardMap,
+  type GameMode,
+} from "@catan/shared";
 
 const VP_MIN = 3;
 const VP_MAX = 50;
@@ -46,6 +59,8 @@ function HostLobbyControls({
   setBeginnerMap,
   gameMode,
   setGameMode,
+  boardMap,
+  setBoardMap,
   fogCoverage,
   setFogCoverage,
   fogVisibility,
@@ -106,6 +121,22 @@ function HostLobbyControls({
               <option value={2}>2 players</option>
               <option value={3}>3 players</option>
               <option value={4}>4 players</option>
+            </Select>
+          </label>
+          <label className="field">
+            <span>
+              Map
+              {boardMap === "israel" ? <InfoTooltip lines={BOARD_MAP_HELP} /> : null}
+            </span>
+            <Select
+              value={boardMap}
+              onChange={(e) => setBoardMap(e.target.value as BoardMap)}
+            >
+              {BOARD_MAPS.map((m) => (
+                <option key={m} value={m}>
+                  {BOARD_MAP_LABELS[m]}
+                </option>
+              ))}
             </Select>
           </label>
           <label className="field">
@@ -253,16 +284,18 @@ function HostLobbyControls({
               ))}
             </Select>
           </label>
-          <div className="switch-field lobby-switch-row">
-            <ToggleSwitch
-              id={`${idPrefix}-beginner`}
-              checked={beginnerMap}
-              onCheckedChange={setBeginnerMap}
-            />
-            <label htmlFor={`${idPrefix}-beginner`} className="switch-field-label">
-              Beginner map
-            </label>
-          </div>
+          {boardMap === "standard" ? (
+            <div className="switch-field lobby-switch-row">
+              <ToggleSwitch
+                id={`${idPrefix}-beginner`}
+                checked={beginnerMap}
+                onCheckedChange={setBeginnerMap}
+              />
+              <label htmlFor={`${idPrefix}-beginner`} className="switch-field-label">
+                Beginner map
+              </label>
+            </div>
+          ) : null}
           <div className="switch-field lobby-switch-row">
             <ToggleSwitch
               id={`${idPrefix}-public-visibility`}
@@ -301,6 +334,8 @@ function InRoomLobbyCard({
   setBeginnerMap,
   gameMode,
   setGameMode,
+  boardMap,
+  setBoardMap,
   fogCoverage,
   setFogCoverage,
   fogVisibility,
@@ -341,6 +376,8 @@ function InRoomLobbyCard({
   | "setBeginnerMap"
   | "gameMode"
   | "setGameMode"
+  | "boardMap"
+  | "setBoardMap"
   | "fogCoverage"
   | "setFogCoverage"
   | "fogVisibility"
@@ -409,6 +446,7 @@ function InRoomLobbyCard({
                 startCount={startCount}
                 victoryPointsToWin={victoryPointsToWin}
                 beginnerMap={beginnerMap}
+                boardMap={boardMap}
                 gameMode={gameMode}
                 fogCoverage={fogCoverage}
                 fogVisibility={fogVisibility}
@@ -446,6 +484,8 @@ function InRoomLobbyCard({
                 setBeginnerMap={setBeginnerMap}
                 gameMode={gameMode}
                 setGameMode={setGameMode}
+                boardMap={boardMap}
+                setBoardMap={setBoardMap}
                 fogCoverage={fogCoverage}
                 setFogCoverage={setFogCoverage}
                 fogVisibility={fogVisibility}
@@ -492,6 +532,8 @@ function LobbyHomePanel({
   setBeginnerMap,
   gameMode,
   setGameMode,
+  boardMap,
+  setBoardMap,
   fogCoverage,
   setFogCoverage,
   fogVisibility,
@@ -539,6 +581,8 @@ function LobbyHomePanel({
         setBeginnerMap={setBeginnerMap}
         gameMode={gameMode}
         setGameMode={setGameMode}
+        boardMap={boardMap}
+        setBoardMap={setBoardMap}
         fogCoverage={fogCoverage}
         setFogCoverage={setFogCoverage}
         fogVisibility={fogVisibility}
@@ -627,6 +671,8 @@ export function LobbyView({ roomCardOnly = false, ...rest }: LobbyViewProps) {
         setBeginnerMap={rest.setBeginnerMap}
         gameMode={rest.gameMode}
         setGameMode={rest.setGameMode}
+        boardMap={rest.boardMap}
+        setBoardMap={rest.setBoardMap}
         fogCoverage={rest.fogCoverage}
         setFogCoverage={rest.setFogCoverage}
         fogVisibility={rest.fogVisibility}

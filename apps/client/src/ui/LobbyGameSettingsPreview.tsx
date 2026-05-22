@@ -1,4 +1,4 @@
-import { GAME_MODE_LABELS, isFogMode } from "@catan/shared";
+import { BOARD_MAP_LABELS, GAME_MODE_LABELS, isFogMode } from "@catan/shared";
 import { InfoTooltip } from "./InfoTooltip";
 import { FOG_COVERAGE_HELP, FOG_MODE_HELP, FOG_VISIBILITY_HELP } from "./gameModeHelp";
 import type { LobbyGameSettingsPreviewProps } from "./lobbyGameSettingsPreview.types";
@@ -11,6 +11,7 @@ export function LobbyGameSettingsPreview({
   startCount,
   victoryPointsToWin,
   beginnerMap,
+  boardMap,
   gameMode,
   fogCoverage,
   fogVisibility,
@@ -52,7 +53,8 @@ export function LobbyGameSettingsPreview({
         <div className="lobby-settings-preview-row">
           <span className="lobby-settings-preview-label">Map</span>
           <span className="lobby-settings-preview-value">
-            {beginnerMap ? "Beginner" : "Standard"}
+            {BOARD_MAP_LABELS[boardMap]}
+            {boardMap === "standard" && beginnerMap ? " (Beginner)" : ""}
           </span>
         </div>
         <div className="lobby-settings-preview-row">

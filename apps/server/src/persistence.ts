@@ -3,6 +3,7 @@ import path from "node:path";
 import { gameStateFromJson, gameStateToJson } from "@catan/engine";
 import type { GameState, SerializedGameState } from "@catan/engine";
 import type {
+  BoardMap,
   BotDifficulty,
   FogCoverage,
   FogVisibility,
@@ -29,6 +30,8 @@ export type PersistedRoom = {
   victoryPointsToWin: number;
   /** Optional for back-compat with snapshots written before fog-of-war. */
   gameMode?: GameMode;
+  /** Optional for back-compat with snapshots written before alternate board maps. */
+  boardMap?: BoardMap;
   /** Optional for back-compat with snapshots written before the fog-coverage split. */
   fogCoverage?: FogCoverage;
   /** Optional for back-compat with snapshots written before personal fog. */

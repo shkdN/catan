@@ -1,4 +1,4 @@
-import type { Resource } from '@catan/shared'
+import type { BoardMap, Resource } from '@catan/shared'
 import { RESOURCES } from '@catan/shared'
 import { createRng, shuffleInPlace } from './rng.js'
 
@@ -26,6 +26,42 @@ export const STANDARD_HEX_AXIAL: readonly Axial[] = [
   { q: -2, r: 2 },
   { q: -1, r: 2 },
   { q: 0, r: 2 },
+] as const
+
+/**
+ * Israel-shaped board geometry (26 hexes). A tall, narrow silhouette: a 2-wide
+ * top (Galilee panhandle), a 3-wide body (Galilee → coastal plain → Jerusalem
+ * latitude), narrowing through the Negev and tapering to a single hex (Eilat).
+ * Row-major; every row shares a full edge with the next, so the board is one
+ * connected, simply connected region with a single-cycle coastline.
+ */
+export const ISRAEL_HEX_AXIAL: readonly Axial[] = [
+  { q: 0, r: 0 },
+  { q: 1, r: 0 },
+  { q: -1, r: 1 },
+  { q: 0, r: 1 },
+  { q: 1, r: 1 },
+  { q: -1, r: 2 },
+  { q: 0, r: 2 },
+  { q: 1, r: 2 },
+  { q: -2, r: 3 },
+  { q: -1, r: 3 },
+  { q: 0, r: 3 },
+  { q: -2, r: 4 },
+  { q: -1, r: 4 },
+  { q: 0, r: 4 },
+  { q: -3, r: 5 },
+  { q: -2, r: 5 },
+  { q: -1, r: 5 },
+  { q: -3, r: 6 },
+  { q: -2, r: 6 },
+  { q: -4, r: 7 },
+  { q: -3, r: 7 },
+  { q: -4, r: 8 },
+  { q: -3, r: 8 },
+  { q: -5, r: 9 },
+  { q: -5, r: 10 },
+  { q: -6, r: 11 },
 ] as const
 
 const AXIAL_DIRS: readonly Axial[] = [
@@ -124,18 +160,22 @@ export const COLONIST_HARBOR_SIDE: Readonly<Record<number, 'top' | 'bottom' | 'l
   35: 'left',
 } as const
 
-export type BuildStandardBoardGraphOptions = {
+export type BuildBoardGraphOptions = {
   /**
-   * Shuffles which clockwise slots are 3:1 vs 2:1, and which resource each 2:1 shows.
+   * Shuffles which slots are 3:1 vs 2:1, and which resource each 2:1 shows.
    * Omitted → `createRng(0)` (deterministic for tests).
    */
   harborResourceRng?: () => number
 }
 
-export function buildStandardBoardGraph(
-  options?: BuildStandardBoardGraphOptions,
-): BoardGraph {
-  const hexAxial = STANDARD_HEX_AXIAL as unknown as Axial[]
+/** A fully built board graph minus its harbors. */
+type BoardGraphCore = Omit<BoardGraph, 'edgeHarbor'>
+
+/**
+ * Build the geometry — vertices, edges, hex/edge/vertex adjacency — for any hex
+ * layout. Harbor placement is layered on separately by `buildBoardGraph`.
+ */
+function buildBoardGraphCore(hexAxial: readonly Axial[]): BoardGraphCore {
   const axialToHexId = new Map<string, number>()
   hexAxial.forEach((a, id) => axialToHexId.set(axialKey(a), id))
 
@@ -215,21 +255,6 @@ export function buildStandardBoardGraph(
     }
   }
 
-  const harborOnEdge: (HarborKind | null)[] = edgeVertices.map(() => null)
-  const hrng = options?.harborResourceRng ?? createRng(0)
-  const deck = [...RESOURCES] as Resource[]
-  shuffleInPlace(deck, hrng)
-  const slotOrder = [0, 1, 2, 3, 4, 5, 6, 7, 8]
-  shuffleInPlace(slotOrder, hrng)
-  const genericAtSlot = new Set(slotOrder.slice(0, 4))
-  let ri = 0
-  for (let s = 0; s < COLONIST_HARBOR_EDGES_CLOCKWISE.length; s++) {
-    const eid = COLONIST_HARBOR_EDGES_CLOCKWISE[s]!
-    harborOnEdge[eid] = genericAtSlot.has(s)
-      ? { type: 'generic' }
-      : { type: 'specific', resource: deck[ri++]! }
-  }
-
   return {
     hexCount: hexAxial.length,
     hexAxial,
@@ -247,11 +272,139 @@ export function buildStandardBoardGraph(
     edgeHexes: edgeHexes.map((row) =>
       Object.freeze([...row]),
     ) as readonly (readonly [number, number])[],
-    edgeHarbor: harborOnEdge,
     neighbors: neighbors.map((n) =>
       Object.freeze([...n]),
     ) as readonly (readonly number[])[],
   }
+}
+
+/**
+ * Build the board graph for a given map. Geometry comes from the map's hex
+ * layout; harbors are placed afterwards — a fixed Colonist-style ring for the
+ * standard board, or an evenly-spaced perimeter walk for other maps.
+ */
+export function buildBoardGraph(
+  boardMap: BoardMap,
+  options?: BuildBoardGraphOptions,
+): BoardGraph {
+  const hexAxial = boardMap === 'israel' ? ISRAEL_HEX_AXIAL : STANDARD_HEX_AXIAL
+  const core = buildBoardGraphCore(hexAxial)
+  const hrng = options?.harborResourceRng ?? createRng(0)
+  const edgeHarbor =
+    boardMap === 'israel'
+      ? placePerimeterHarbors(core, hrng)
+      : placeStandardHarbors(core, hrng)
+  return { ...core, edgeHarbor }
+}
+
+/** Standard 19-hex board graph. Thin wrapper kept for existing call sites. */
+export function buildStandardBoardGraph(
+  options?: BuildBoardGraphOptions,
+): BoardGraph {
+  return buildBoardGraph('standard', options)
+}
+
+/**
+ * Fixed Colonist-style harbor ring for the standard 19-hex board: nine harbors
+ * on the hard-coded perimeter edges — four 3:1 generic and five 2:1 specific
+ * (one per resource), with the split and resources shuffled.
+ */
+function placeStandardHarbors(
+  core: BoardGraphCore,
+  hrng: () => number,
+): (HarborKind | null)[] {
+  const harborOnEdge: (HarborKind | null)[] = core.edgeVertices.map(() => null)
+  const deck = [...RESOURCES] as Resource[]
+  shuffleInPlace(deck, hrng)
+  const slotOrder = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+  shuffleInPlace(slotOrder, hrng)
+  const genericAtSlot = new Set(slotOrder.slice(0, 4))
+  let ri = 0
+  for (let s = 0; s < COLONIST_HARBOR_EDGES_CLOCKWISE.length; s++) {
+    const eid = COLONIST_HARBOR_EDGES_CLOCKWISE[s]!
+    harborOnEdge[eid] = genericAtSlot.has(s)
+      ? { type: 'generic' }
+      : { type: 'specific', resource: deck[ri++]! }
+  }
+  return harborOnEdge
+}
+
+/** Coastal edges — exactly one of the two bordering hexes is off-island. */
+function coastalEdgeIds(core: BoardGraphCore): number[] {
+  const out: number[] = []
+  for (let e = 0; e < core.edgeCount; e++) {
+    const [ha, hb] = core.edgeHexes[e]
+    if ((ha >= 0 ? 1 : 0) + (hb >= 0 ? 1 : 0) === 1) out.push(e)
+  }
+  return out
+}
+
+/**
+ * Order the coastal edges into the perimeter cycle by walking from each edge to
+ * the next coastal edge sharing its forward vertex. On a simply connected board
+ * every coastal vertex meets exactly two coastal edges, so this yields a single
+ * closed loop; a pinch vertex (>2) is resolved deterministically by edge id.
+ */
+function perimeterCycle(core: BoardGraphCore, coastal: readonly number[]): number[] {
+  const vToCoastal = new Map<number, number[]>()
+  for (const e of coastal) {
+    for (const v of core.edgeVertices[e]) {
+      const arr = vToCoastal.get(v)
+      if (arr) arr.push(e)
+      else vToCoastal.set(v, [e])
+    }
+  }
+  const start = coastal[0]!
+  const order: number[] = [start]
+  const used = new Set<number>([start])
+  let current = start
+  let prevVertex = core.edgeVertices[start][0]
+  while (order.length < coastal.length) {
+    const [a, b] = core.edgeVertices[current]
+    const nextVertex = a === prevVertex ? b : a
+    const candidates = (vToCoastal.get(nextVertex) ?? [])
+      .filter((e) => e !== current && !used.has(e))
+      .sort((x, y) => x - y)
+    const next = candidates[0]
+    if (next === undefined) break
+    order.push(next)
+    used.add(next)
+    prevVertex = nextVertex
+    current = next
+  }
+  return order
+}
+
+/**
+ * Place nine harbors evenly around a map's coastline. Walking the perimeter
+ * cycle and picking every `floor(len / 9)`-th edge (a step of ≥2) guarantees no
+ * two harbors share a vertex. Generic/specific split matches the standard
+ * board: four 3:1 generic, five 2:1 specific (one per resource).
+ */
+function placePerimeterHarbors(
+  core: BoardGraphCore,
+  rng: () => number,
+): (HarborKind | null)[] {
+  const harborOnEdge: (HarborKind | null)[] = core.edgeVertices.map(() => null)
+  const HARBOR_COUNT = 9
+  const cycle = perimeterCycle(core, coastalEdgeIds(core))
+  if (cycle.length < HARBOR_COUNT * 2) return harborOnEdge
+  const step = Math.floor(cycle.length / HARBOR_COUNT)
+  const slots: number[] = []
+  for (let i = 0; i < HARBOR_COUNT; i++) slots.push(cycle[i * step]!)
+
+  const deck = [...RESOURCES] as Resource[]
+  shuffleInPlace(deck, rng)
+  const slotOrder = Array.from({ length: HARBOR_COUNT }, (_, i) => i)
+  shuffleInPlace(slotOrder, rng)
+  const genericAtSlot = new Set(slotOrder.slice(0, HARBOR_COUNT - RESOURCES.length))
+  let ri = 0
+  for (let s = 0; s < slots.length; s++) {
+    harborOnEdge[slots[s]!] = genericAtSlot.has(s)
+      ? { type: 'generic' }
+      : { type: 'specific', resource: deck[ri++]! }
+  }
+  return harborOnEdge
 }
 
 /**

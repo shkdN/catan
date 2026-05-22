@@ -1,5 +1,6 @@
 import { isFogMode } from "@catan/shared";
 import type {
+  BoardMap,
   DevCardKind,
   FogCoverage,
   FogVisibility,
@@ -8,8 +9,8 @@ import type {
   Terrain,
 } from "@catan/shared";
 import type { DevPlayedByKind } from "./game-types.js";
-import { buildStandardBoardGraph, type BoardGraph } from "./board-graph.js";
-import { generateBoard } from "./board-gen.js";
+import { buildBoardGraph, type BoardGraph } from "./board-graph.js";
+import { boardCenterHex, generateBoard } from "./board-gen.js";
 import { createRng, shuffleInPlace } from "./rng.js";
 import type { GameState } from "./game-types.js";
 
@@ -47,7 +48,7 @@ function initialRevealedHexes(
   }
   const revealed = new Set<number>();
   if (fogCoverage === "rim") {
-    const center = graph.axialToHexId.get("0,0") ?? 9;
+    const center = boardCenterHex(graph);
     revealed.add(center);
     for (const n of graph.neighbors[center]!) revealed.add(n);
   }
@@ -65,11 +66,12 @@ export function createGameState(
   gameMode: GameMode = "base",
   fogVisibility: FogVisibility = "shared",
   fogCoverage: FogCoverage = "rim",
+  boardMap: BoardMap = "standard",
 ): GameState {
   const rng = createRng(seed);
   const harborResourceRng = createRng((seed ^ 0x85ebca6b) >>> 0);
-  const graph = buildStandardBoardGraph({ harborResourceRng });
-  const board = generateBoard(graph, seed, beginnerMap);
+  const graph = buildBoardGraph(boardMap, { harborResourceRng });
+  const board = generateBoard(graph, seed, beginnerMap, boardMap);
   const revealedHexes = initialRevealedHexes(graph, gameMode, fogCoverage, board.terrain);
   // Personal fog: each seat starts with its own copy of the initial reveal and
   // diverges as players build. Undefined for shared-fog and base games.

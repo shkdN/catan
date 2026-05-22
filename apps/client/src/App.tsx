@@ -6,6 +6,7 @@ import { io, Socket } from "socket.io-client";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import type {
   ActionHint,
+  BoardMap,
   BotDifficulty,
   FogCoverage,
   FogVisibility,
@@ -16,7 +17,7 @@ import type {
   Resource,
   WireServerMessage,
 } from "@catan/shared";
-import { FOG_COVERAGES, FOG_VISIBILITIES, GAME_MODES, RESOURCES } from "@catan/shared";
+import { BOARD_MAPS, FOG_COVERAGES, FOG_VISIBILITIES, GAME_MODES, RESOURCES } from "@catan/shared";
 import type { GameState, SerializedGameState } from "@catan/engine";
 import {
   canPay,
@@ -143,6 +144,7 @@ export default function PlayApp() {
   const [victoryPointsToWin, setVictoryPointsToWin] = useState<number>(10);
   const [beginnerMap, setBeginnerMap] = useState(false);
   const [gameMode, setGameMode] = useState<GameMode>("base");
+  const [boardMap, setBoardMap] = useState<BoardMap>("standard");
   const [fogVisibility, setFogVisibility] = useState<FogVisibility>("shared");
   const [fogCoverage, setFogCoverage] = useState<FogCoverage>("rim");
   const [roomRollPhaseSecondsPerTurn, setRoomRollPhaseSecondsPerTurn] = useState<number | null>(
@@ -512,6 +514,16 @@ export default function PlayApp() {
     [socket, roomCode, playerIndex, game],
   );
 
+  const handleBoardMapChange = useCallback(
+    (v: BoardMap) => {
+      setBoardMap(v);
+      if (socket && roomCode && playerIndex === 0 && !game) {
+        socket.emit("msg", { type: "SET_ROOM_BOARD_MAP", boardMap: v });
+      }
+    },
+    [socket, roomCode, playerIndex, game],
+  );
+
   const handleFogVisibilityChange = useCallback(
     (v: FogVisibility) => {
       setFogVisibility(v);
@@ -583,6 +595,7 @@ export default function PlayApp() {
       playerCount: startCount,
       beginnerMap,
       gameMode,
+      boardMap,
       fogVisibility,
       fogCoverage,
       boardSeed: Date.now(),
@@ -598,6 +611,7 @@ export default function PlayApp() {
     send,
     beginnerMap,
     gameMode,
+    boardMap,
     fogVisibility,
     fogCoverage,
     victoryPointsToWin,
@@ -919,6 +933,9 @@ export default function PlayApp() {
         }
         if (m.roomGameMode && GAME_MODES.includes(m.roomGameMode)) {
           setGameMode(m.roomGameMode);
+        }
+        if (m.roomBoardMap && BOARD_MAPS.includes(m.roomBoardMap)) {
+          setBoardMap(m.roomBoardMap);
         }
         if (m.roomFogVisibility && FOG_VISIBILITIES.includes(m.roomFogVisibility)) {
           setFogVisibility(m.roomFogVisibility);
@@ -1590,6 +1607,8 @@ export default function PlayApp() {
                 setBeginnerMap={setBeginnerMap}
                 gameMode={gameMode}
                 setGameMode={handleGameModeChange}
+                boardMap={boardMap}
+                setBoardMap={handleBoardMapChange}
                 fogVisibility={fogVisibility}
                 setFogVisibility={handleFogVisibilityChange}
                 fogCoverage={fogCoverage}
@@ -1655,6 +1674,8 @@ export default function PlayApp() {
                 setBeginnerMap={setBeginnerMap}
                 gameMode={gameMode}
                 setGameMode={handleGameModeChange}
+                boardMap={boardMap}
+                setBoardMap={handleBoardMapChange}
                 fogVisibility={fogVisibility}
                 setFogVisibility={handleFogVisibilityChange}
                 fogCoverage={fogCoverage}

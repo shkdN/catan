@@ -37,6 +37,22 @@ export function isFogMode(mode: GameMode): boolean {
 }
 
 /**
+ * Selectable board geometry. `"standard"` is the classic 19-hex hexagon;
+ * `"israel"` is a larger board shaped like the map of Israel. Independent of
+ * `GameMode` — any map can be played with or without Fog of War. Extensible —
+ * append new maps here.
+ */
+export type BoardMap = "standard" | "israel";
+
+export const BOARD_MAPS: readonly BoardMap[] = ["standard", "israel"];
+
+/** Human-readable lobby label for each board map. */
+export const BOARD_MAP_LABELS: Record<BoardMap, string> = {
+  standard: "Standard",
+  israel: "Israel",
+};
+
+/**
  * How much of a fog-of-war board starts shrouded. `"rim"` reveals the centre
  * hex and its ring; `"full"` reveals nothing but the desert, so even the
  * opening placements are blind. Ignored for `"base"` games.
@@ -93,6 +109,8 @@ export type GameCommand =
       fogCoverage?: FogCoverage;
       /** Host lobby setting; defaults to "shared" when omitted. Only meaningful for fog modes. */
       fogVisibility?: FogVisibility;
+      /** Host lobby setting; defaults to "standard" when omitted. */
+      boardMap?: BoardMap;
     }
   | { type: "PLACE_SETUP_SETTLEMENT"; vertexId: number }
   | { type: "PLACE_SETUP_ROAD"; edgeId: number }
@@ -247,6 +265,8 @@ export type WireServerMessage =
       roomVictoryPointsToWin?: number;
       /** Lobby only: host’s selected game mode for START_GAME. */
       roomGameMode?: GameMode;
+      /** Lobby only: host’s selected board map for START_GAME. */
+      roomBoardMap?: BoardMap;
       /** Lobby only: host’s selected fog coverage for START_GAME. */
       roomFogCoverage?: FogCoverage;
       /** Lobby only: host’s selected fog reveal scope for START_GAME. */
@@ -324,6 +344,7 @@ export type WireClientMessage =
   | { type: "SET_ROOM_EXPECTED_PLAYERS"; expectedPlayerCount: 2 | 3 | 4 }
   | { type: "SET_ROOM_VICTORY_POINTS_TO_WIN"; victoryPointsToWin: number }
   | { type: "SET_ROOM_GAME_MODE"; gameMode: GameMode }
+  | { type: "SET_ROOM_BOARD_MAP"; boardMap: BoardMap }
   | { type: "SET_ROOM_FOG_COVERAGE"; fogCoverage: FogCoverage }
   | { type: "SET_ROOM_FOG_VISIBILITY"; fogVisibility: FogVisibility }
   | {

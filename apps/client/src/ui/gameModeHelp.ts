@@ -33,3 +33,10 @@ export const FOG_VISIBILITY_HELP: HelpLine[] = [
     text: "discoveries are shared; a hex anyone uncovers becomes visible to everyone.",
   },
 ];
+
+/** Lobby help-tooltip copy for the Israel board map. */
+export const BOARD_MAP_HELP: HelpLine[] = [
+  {
+    text: "A larger board shaped like the map of Israel — 26 hexes, from the Galilee panhandle down to Eilat.",
+  },
+];
