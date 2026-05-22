@@ -23,6 +23,8 @@ export type BotConfig = {
   coastPenalty: number;
   /** Bonus for a 6/8 (red) hex in the vertex's hexes. */
   redNumberBonus: number;
+  /** Reward for settling or building toward shrouded fog-of-war hexes (exploration). */
+  explorationWeight: number;
 
   /** Smart robber: target leader / largest hand / deny longest road. */
   useSmartRobber: boolean;
@@ -89,6 +91,7 @@ const HARD_CONFIG: BotConfig = {
   threatWeight: 1.05,
   coastPenalty: 0.75,
   redNumberBonus: 0.75,
+  explorationWeight: 1.1,
 
   useSmartRobber: true,
   blockLeaderWeight: 1.75,
@@ -131,6 +134,7 @@ export const BOT_CONFIG: Record<BotDifficulty, BotConfig> = {
     threatWeight: 0.6,
     coastPenalty: 0.3,
     redNumberBonus: 0.4,
+    explorationWeight: 0.55,
 
     useSmartRobber: false,
     blockLeaderWeight: 0.4,

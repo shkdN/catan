@@ -98,6 +98,7 @@ Strategy hints:
 - When discarding for the robber, dump surplus first; protect ore+wheat if you can build a city.
 - When moving the robber, prefer to block the opponent with the most VP.
 - Be willing to trade, but don't fund the leader's winning move.
+- In Fog of War games, "fog" hexes are unknown but usually worthwhile. Build roads and settlements toward them to uncover the board — first to reveal a producing hex earns a pioneer bonus.
 - End the turn when nothing useful is left.`;
 
 function readEnv(): AiEnv | null {
