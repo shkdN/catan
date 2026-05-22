@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
-import type { GameCommand, Resource } from "@catan/shared";
+import type { GameCommand, PlayerColorIndex, Resource } from "@catan/shared";
 import type { GameState } from "@catan/engine";
 
 export type GameDockSharedProps = {
@@ -25,6 +25,7 @@ export type GameDockSharedProps = {
   /** Number of cards the player must discard, or undefined if not in DISCARD phase. */
   discardNeed: number | undefined;
   playerNames: string[];
+  playerColorIndices?: PlayerColorIndex[];
   roomRollPhaseSecondsPerTurn: number | null;
   roomMainPhaseSecondsPerTurn: number | null;
   rollTimerDeadlineMs: number | null;
