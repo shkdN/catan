@@ -40,7 +40,7 @@ import { GameEventLog } from "./ui/GameEventLog";
 import { AppToast } from "./ui/AppToast";
 import { MapGameToast, type MapToast } from "./ui/MapGameToast";
 import { CardFlyOverlay } from "./ui/CardFlyOverlay";
-import { resolveFlightPoints } from "./ui/cardFlight/resolveFlightPoints";
+import { resolveEndpoint, resolveFlightPoints } from "./ui/cardFlight/resolveFlightPoints";
 import { useCardFlightManager } from "./ui/cardFlight/useCardFlightManager";
 import { MapDiscardOverlay } from "./ui/MapDiscardOverlay";
 import { MapStealChoiceOverlay } from "./ui/MapStealChoiceOverlay";
@@ -56,6 +56,7 @@ import { useMatchDuration } from "./hooks/useMatchDuration";
 import { computeGameVisualDeltas } from "./hooks/gameVisualDeltas/computeGameVisualDeltas";
 import {
   emptyGameVisualDeltas,
+  type CardFlyEvent,
   type GameVisualDeltas,
 } from "./hooks/gameVisualDeltas/types";
 import type { ChatEntry } from "./chat/types";
@@ -1236,9 +1237,44 @@ export default function PlayApp() {
     if (deltas.cardFlyEvents.length > 0) {
       const svg = boardSvgRef.current;
       const graph = game.graph;
-      cardFlights.enqueue(deltas.cardFlyEvents, (ev) =>
-        resolveFlightPoints(ev, { graph, svg, viewerIndex: viewerSeat }),
-      );
+      // Redirect pass: when a card is spent (an outgoing player→bank flight)
+      // and a matching card is still flying INTO that player's hand, curve the
+      // incoming card to the bank instead of landing it then re-launching it.
+      const toEnqueue: CardFlyEvent[] = [];
+      const usedIncoming = new Set<string>();
+      for (const ev of deltas.cardFlyEvents) {
+        if (svg && ev.from.kind === "player" && ev.to.kind === "bank") {
+          const spender = ev.from.player;
+          const incoming = cardFlights.flights.find(
+            (f) =>
+              f.status === "inflight" &&
+              !usedIncoming.has(f.id) &&
+              f.to.kind === "player" &&
+              f.to.player === spender &&
+              f.resource === ev.resource,
+          );
+          if (incoming) {
+            const bankPoint = resolveEndpoint(
+              { kind: "bank" },
+              ev.resource,
+              viewerSeat,
+              svg,
+              graph,
+            );
+            if (bankPoint) {
+              usedIncoming.add(incoming.id);
+              cardFlights.redirectToBank(incoming.id, bankPoint);
+              continue;
+            }
+          }
+        }
+        toEnqueue.push(ev);
+      }
+      if (toEnqueue.length > 0) {
+        cardFlights.enqueue(toEnqueue, (ev) =>
+          resolveFlightPoints(ev, { graph, svg, viewerIndex: viewerSeat }),
+        );
+      }
     }
     if (visualDeltasTimeoutRef.current != null) {
       window.clearTimeout(visualDeltasTimeoutRef.current);
@@ -1290,9 +1326,10 @@ export default function PlayApp() {
   );
 
   const dockProps = useMemo(() => {
-    if (!displayedGame || playerIndex === null) return null;
+    if (!game || !displayedGame || playerIndex === null) return null;
     return {
       game: displayedGame,
+      liveResources: game.resources[playerIndex]!,
       playerIndex,
       active: Boolean(active),
       send,
@@ -1320,6 +1357,7 @@ export default function PlayApp() {
       mainTimerPausedLeftMs,
     };
   }, [
+    game,
     displayedGame,
     playerIndex,
     active,
@@ -1691,6 +1729,7 @@ export default function PlayApp() {
                   viewerIndex={playerIndex ?? -1}
                   onCardTakeoff={cardFlights.markTakeoff}
                   onCardLanded={cardFlights.markLanded}
+                  onCardPosition={cardFlights.reportPosition}
                 />
                 <AnimatePresence>
                   {!isSpectator && game.tradeOffer ? (

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CardFlyEvent } from "../../hooks/gameVisualDeltas/types";
-import type { ResolvedFlight } from "./resolveFlightPoints";
+import type { Point, ResolvedFlight } from "./resolveFlightPoints";
 
 export type FlightStatus = "inflight" | "landed";
 
@@ -17,6 +17,13 @@ export type CardFlightManager = {
   ) => void;
   markTakeoff: (id: string) => void;
   markLanded: (id: string) => void;
+  /** Record a flight's latest on-screen position (fed every animation frame). */
+  reportPosition: (id: string, point: Point) => void;
+  /**
+   * Redirect a still-inflight incoming flight to the bank: replace it with a
+   * fresh flight continuing from the card's current on-screen position.
+   */
+  redirectToBank: (id: string, bankPoint: Point) => void;
 };
 
 export function useCardFlightManager(): CardFlightManager {
@@ -25,6 +32,8 @@ export function useCardFlightManager(): CardFlightManager {
   const lingerTimersRef = useRef<Map<string, number>>(new Map());
   const flightsRef = useRef<ManagedFlight[]>(flights);
   flightsRef.current = flights;
+  /** Latest on-screen position per flight id — fed by `reportPosition`. */
+  const positionsRef = useRef<Map<string, Point>>(new Map());
 
   useEffect(
     () => () => {
@@ -44,6 +53,7 @@ export function useCardFlightManager(): CardFlightManager {
         const resolved = resolver(ev);
         if (!resolved) continue;
         haveIds.add(ev.id);
+        positionsRef.current.set(ev.id, resolved.fromPoint);
         additions.push({ ...resolved, status: "inflight" });
       }
       if (additions.length === 0) return cur;
@@ -80,9 +90,47 @@ export function useCardFlightManager(): CardFlightManager {
         return next;
       });
       lingerTimersRef.current.delete(id);
+      positionsRef.current.delete(id);
     }, LANDED_LINGER_MS);
     lingerTimersRef.current.set(id, t);
   }, []);
+
+  const reportPosition = useCallback<CardFlightManager["reportPosition"]>(
+    (id, point) => {
+      positionsRef.current.set(id, point);
+    },
+    [],
+  );
+
+  const redirectToBank = useCallback<CardFlightManager["redirectToBank"]>(
+    (id, bankPoint) => {
+      setFlights((cur) => {
+        const f = cur.find((x) => x.id === id);
+        if (!f || f.status !== "inflight") return cur;
+        const livePos = positionsRef.current.get(id) ?? f.fromPoint;
+        const redirected: ManagedFlight = {
+          ...f,
+          id: `${f.id}:r`,
+          fromPoint: livePos,
+          to: { kind: "bank" },
+          toPoint: bankPoint,
+          delayMs: 0,
+          noIntro: true,
+          status: "inflight",
+        };
+        positionsRef.current.set(redirected.id, livePos);
+        positionsRef.current.delete(id);
+        return cur.map((x) => (x.id === id ? redirected : x));
+      });
+      setTakenOffIds((prev) => {
+        if (!prev.has(id)) return prev;
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    },
+    [],
+  );
 
   useEffect(() => {
     const onResize = () => {
@@ -94,5 +142,13 @@ export function useCardFlightManager(): CardFlightManager {
     return () => window.removeEventListener("resize", onResize);
   }, [markLanded]);
 
-  return { flights, takenOffIds, enqueue, markTakeoff, markLanded };
+  return {
+    flights,
+    takenOffIds,
+    enqueue,
+    markTakeoff,
+    markLanded,
+    reportPosition,
+    redirectToBank,
+  };
 }

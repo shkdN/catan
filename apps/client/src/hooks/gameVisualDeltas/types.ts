@@ -17,6 +17,11 @@ export type CardFlyEvent = {
    * but must not be displayed.
    */
   revealed: boolean;
+  /**
+   * When true, the card skips its fly-in pop and starts already airborne — set
+   * for the flight spawned to continue a redirected card toward the bank.
+   */
+  noIntro?: boolean;
 };
 
 export type GameVisualDeltas = {

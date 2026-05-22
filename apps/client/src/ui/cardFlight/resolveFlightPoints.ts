@@ -63,7 +63,7 @@ function resolveHexPoint(graph: BoardGraph, svg: SVGSVGElement, hexId: number): 
   return svgPointToViewport(svg, center.x, center.y);
 }
 
-function resolveEndpoint(
+export function resolveEndpoint(
   endpoint: FlyEndpoint,
   resource: Resource,
   viewerIndex: number,

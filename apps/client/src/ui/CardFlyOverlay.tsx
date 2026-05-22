@@ -11,6 +11,7 @@ type Props = {
   viewerIndex: number;
   onCardTakeoff: (id: string) => void;
   onCardLanded: (id: string) => void;
+  onCardPosition: (id: string, point: Point) => void;
 };
 
 type Point = { x: number; y: number };
@@ -73,6 +74,7 @@ export function CardFlyOverlay({
   viewerIndex,
   onCardTakeoff,
   onCardLanded,
+  onCardPosition,
 }: Props) {
   const [bursts, setBursts] = useState<Burst[]>([]);
 
@@ -129,8 +131,10 @@ export function CardFlyOverlay({
             resource={flight.resource}
             revealed={flight.revealed}
             delayMs={flight.delayMs}
+            noIntro={flight.noIntro}
             onTakeoff={() => onCardTakeoff(flight.id)}
             onDone={(impact) => handleDone(flight, impact)}
+            onPositionSample={(p) => onCardPosition(flight.id, p)}
           />
         ))}
       </AnimatePresence>

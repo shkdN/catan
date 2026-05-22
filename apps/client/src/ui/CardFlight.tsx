@@ -12,8 +12,12 @@ type Props = {
   resource: Resource;
   revealed: boolean;
   delayMs: number;
+  /** Skip the fly-in pop — the card is already airborne (a redirected flight). */
+  noIntro?: boolean;
   onTakeoff: () => void;
   onDone: (impact: { center: Point; resource: Resource } | null) => void;
+  /** Reports the card's live on-screen centre each frame (for mid-flight redirects). */
+  onPositionSample?: (p: Point) => void;
 };
 
 const FLIGHT_DURATION_S = 1.55;
@@ -41,13 +45,17 @@ function CardFlightInner({
   resource,
   revealed,
   delayMs,
+  noIntro,
   onTakeoff,
   onDone,
+  onPositionSample,
 }: Props) {
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
   const onTakeoffRef = useRef(onTakeoff);
   onTakeoffRef.current = onTakeoff;
+  const onPositionSampleRef = useRef(onPositionSample);
+  onPositionSampleRef.current = onPositionSample;
 
   useEffect(() => {
     if (delayMs <= 0) {
@@ -61,7 +69,9 @@ function CardFlightInner({
   const dx = toPoint.x - fromPoint.x;
   const dy = toPoint.y - fromPoint.y;
   const distance = Math.hypot(dx, dy);
-  const lift = clamp(140 + distance * 0.22, 140, 320);
+  const lift = noIntro
+    ? clamp(70 + distance * 0.12, 60, 170)
+    : clamp(140 + distance * 0.22, 140, 320);
   const midX = dx * 0.5;
   const midY = dy * 0.5 - lift;
 
@@ -83,19 +93,42 @@ function CardFlightInner({
 
   const poseEase: Easing[] = ["easeOut", "easeOut", "easeInOut", "easeIn", "easeIn"];
 
-  const poseAnimate = {
-    scale: [0.30, 0.55, 1.15, 1.32, 1.18, 1.05],
-    rotate: [-12, 6, -3, 4, 2, 0],
-    rotateY: [0, -10, -18, -10, -4, 0],
-    opacity: [0, 0.7, 1, 1, 1, 0],
-  };
+  /**
+   * A redirected card (`noIntro`) is already airborne — skip the pop-in and
+   * just drift + fade so it stays visually continuous with the flight it
+   * replaced. A normal flight pops in from its source.
+   */
+  const poseInitial = noIntro
+    ? { scale: 1.06, opacity: 1, rotate: 0, rotateY: 0 }
+    : { scale: 0.30, opacity: 0, rotate: -12, rotateY: 0 };
 
-  const poseTransition = {
-    duration: FLIGHT_DURATION_S,
-    delay: delaySec,
-    times: arcTimes,
-    ease: poseEase,
-  };
+  const poseAnimate = noIntro
+    ? {
+        scale: [1.06, 1.12, 1.04],
+        rotate: [0, 3, 0],
+        rotateY: [0, -6, 0],
+        opacity: [1, 1, 0],
+      }
+    : {
+        scale: [0.30, 0.55, 1.15, 1.32, 1.18, 1.05],
+        rotate: [-12, 6, -3, 4, 2, 0],
+        rotateY: [0, -10, -18, -10, -4, 0],
+        opacity: [0, 0.7, 1, 1, 1, 0],
+      };
+
+  const poseTransition = noIntro
+    ? {
+        duration: FLIGHT_DURATION_S,
+        delay: delaySec,
+        times: [0, 0.55, 1],
+        ease: "easeInOut" as const,
+      }
+    : {
+        duration: FLIGHT_DURATION_S,
+        delay: delaySec,
+        times: arcTimes,
+        ease: poseEase,
+      };
 
   const shineDuration = 0.55;
   const shineDelay = delaySec + FLIGHT_DURATION_S * 0.5 - shineDuration * 0.5;
@@ -113,11 +146,19 @@ function CardFlightInner({
         exit={{ opacity: 0, transition: EXIT_TRANSITION }}
         transformTemplate={centerTransform}
         transition={arcTransition}
+        onUpdate={(latest) => {
+          const lx = typeof latest.x === "number" ? latest.x : 0;
+          const ly = typeof latest.y === "number" ? latest.y : 0;
+          onPositionSampleRef.current?.({
+            x: fromPoint.x + lx,
+            y: fromPoint.y + ly,
+          });
+        }}
         onAnimationComplete={() => onDoneRef.current({ center: toPoint, resource })}
       >
         <motion.div
           className="card-fly-pose"
-          initial={{ scale: 0.30, opacity: 0, rotate: -12, rotateY: 0 }}
+          initial={poseInitial}
           animate={poseAnimate}
           transition={poseTransition}
         >
@@ -158,6 +199,7 @@ export const CardFlight = memo(CardFlightInner, (prev, next) => {
     prev.toPoint.y === next.toPoint.y &&
     prev.resource === next.resource &&
     prev.revealed === next.revealed &&
-    prev.delayMs === next.delayMs
+    prev.delayMs === next.delayMs &&
+    prev.noIntro === next.noIntro
   );
 });
