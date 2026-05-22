@@ -4,9 +4,9 @@
  * Everything is deterministic so every client animates a reshuffle identically.
  */
 
-export type ChitAnimKind = "flip" | "spin" | "scatter" | "pop" | "gather";
+export type ChitAnimKind = "flip" | "spin" | "swap" | "pop" | "gather";
 
-const ORDER: ChitAnimKind[] = ["flip", "spin", "scatter", "pop", "gather"];
+const ORDER: ChitAnimKind[] = ["flip", "spin", "swap", "pop", "gather"];
 
 /** 32-bit integer hash — deterministic, decent spread. */
 function hash(a: number, b: number): number {
@@ -21,27 +21,28 @@ function rnd01(a: number, b: number): number {
 }
 
 /**
- * Pick one of the four animations for a reshuffle, deterministically from the
+ * Pick one of the five animations for a reshuffle, deterministically from the
  * game-state version — so every player and spectator sees the same one.
  */
 export function pickChitAnim(version: number): ChitAnimKind {
   return ORDER[hash(version, 0x5bd1e995) % ORDER.length]!;
 }
 
-/** Per-chit timing (and, for scatter, per-chit offset). */
+/** Per-chit timing (and, for swap/gather, per-chit CSS custom properties). */
 export type ChitAnimStyle = {
   /** CSS animation-delay, in ms. */
   delayMs: number;
-  /** Scatter only: inline CSS custom properties `--sx` / `--sy` / `--sr`. */
+  /** Optional inline CSS custom properties — gather: `--gx`/`--gy`/`--gr`; swap: `--mx`/`--my`. */
   vars?: Record<string, string>;
 };
 
 /**
  * Timing + offsets for one chit's reshuffle animation. `seq` (the game version
- * at the reshuffle) seeds the scatter randomness, so the offsets are stable
- * across re-renders and identical on every client. `cx,cy` is this chit's
- * centre; `centerX,centerY` the board centroid; `maxDist` the largest
- * chit-to-centroid distance (used to normalise the flip ripple).
+ * at the reshuffle) seeds per-chit randomness. `cx,cy` is this chit's centre;
+ * `centerX,centerY` the board centroid; `maxDist` the largest chit-to-centroid
+ * distance (used to normalise the flip ripple). For `swap`, `sourceX,sourceY`
+ * is the pixel centre of the hex this chit's number came from (or this hex's
+ * own centre if the number didn't move).
  */
 export function chitAnimStyle(
   kind: ChitAnimKind,
@@ -52,6 +53,8 @@ export function chitAnimStyle(
   centerX: number,
   centerY: number,
   maxDist: number,
+  sourceX?: number,
+  sourceY?: number,
 ): ChitAnimStyle {
   switch (kind) {
     case "flip": {
@@ -62,16 +65,14 @@ export function chitAnimStyle(
     case "spin":
       // Gentle sweep, hex by hex.
       return { delayMs: Math.min(hexIndex * 20, 380) };
-    case "scatter": {
-      const ang = rnd01(hexIndex, seq) * Math.PI * 2;
-      const mag = 40 + rnd01(hexIndex, seq ^ 0x1111) * 55;
-      const rot = (rnd01(hexIndex, seq ^ 0x2222) - 0.5) * 320;
+    case "swap": {
+      // Each chit slides from its number's previous hex to this hex. All chits
+      // move together — no stagger — so the whole board reshuffles at once.
       return {
-        delayMs: Math.round(rnd01(hexIndex, seq ^ 0x3333) * 120),
+        delayMs: 0,
         vars: {
-          "--sx": `${(Math.cos(ang) * mag).toFixed(2)}px`,
-          "--sy": `${(Math.sin(ang) * mag).toFixed(2)}px`,
-          "--sr": `${rot.toFixed(1)}deg`,
+          "--mx": `${((sourceX ?? cx) - cx).toFixed(2)}px`,
+          "--my": `${((sourceY ?? cy) - cy).toFixed(2)}px`,
         },
       };
     }
@@ -90,4 +91,48 @@ export function chitAnimStyle(
       };
     }
   }
+}
+
+/**
+ * "swap" animation matching — pair each `next[h]` with some `prev[h']` carrying
+ * the same value, returning `sources[h] = h'`. Prefers `h' = h` so chits whose
+ * value didn't change stay put. Nulls (deserts) map to themselves. Order-stable,
+ * so every client computes the same pairing.
+ */
+export function computeSwapSources(
+  prev: readonly (number | null)[],
+  next: readonly (number | null)[],
+): number[] {
+  const N = next.length;
+  const used = new Array<boolean>(N).fill(false);
+  const sources = new Array<number>(N);
+  // First pass — chits that didn't move (same value at same hex) prefer their own hex.
+  for (let h = 0; h < N; h++) {
+    const v = next[h];
+    if (v === null) {
+      sources[h] = h;
+      continue;
+    }
+    if (prev[h] === v && !used[h]) {
+      sources[h] = h;
+      used[h] = true;
+    } else {
+      sources[h] = -1;
+    }
+  }
+  // Second pass — match remaining chits to any unused prev hex with the same value.
+  for (let h = 0; h < N; h++) {
+    if (sources[h] !== -1) continue;
+    const v = next[h];
+    for (let h2 = 0; h2 < N; h2++) {
+      if (used[h2]) continue;
+      if (prev[h2] === v) {
+        sources[h] = h2;
+        used[h2] = true;
+        break;
+      }
+    }
+    if (sources[h] === -1) sources[h] = h; // safety fallback (valid permutation never needs this)
+  }
+  return sources;
 }

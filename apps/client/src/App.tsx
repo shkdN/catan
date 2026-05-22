@@ -65,7 +65,7 @@ import { RoomJoinView } from "./ui/RoomJoinView";
 import { generateRandomName } from "./randomName";
 import { useMatchDuration } from "./hooks/useMatchDuration";
 import { computeGameVisualDeltas } from "./hooks/gameVisualDeltas/computeGameVisualDeltas";
-import { pickChitAnim, type ChitAnimKind } from "./board/chitAnim";
+import { computeSwapSources, pickChitAnim, type ChitAnimKind } from "./board/chitAnim";
 import {
   emptyGameVisualDeltas,
   type CardFlyEvent,
@@ -213,9 +213,12 @@ export default function PlayApp() {
   // "Crazy numbers" reshuffle animation. Persistent (never cleared): `seq` is
   // the game version at the last reshuffle — used as a remount nonce so the
   // chit animation replays once per reshuffle and not on unrelated updates.
-  const [reshuffleAnim, setReshuffleAnim] = useState<{ seq: number; kind: ChitAnimKind } | null>(
-    null,
-  );
+  const [reshuffleAnim, setReshuffleAnim] = useState<{
+    seq: number;
+    kind: ChitAnimKind;
+    /** Set for the "swap" animation — sources[h] = hex this chit's number came from. */
+    sources?: number[];
+  } | null>(null);
   const cardFlights = useCardFlightManager();
   const visualDeltasTimeoutRef = useRef<number | null>(null);
 
@@ -1292,7 +1295,10 @@ export default function PlayApp() {
     const deltas = computeGameVisualDeltas(prev, game, viewerSeat, lastAction);
     setGameVisualDeltas(deltas);
     if (lastAction?.kind === "numbersShuffled") {
-      setReshuffleAnim({ seq: game.version, kind: pickChitAnim(game.version) });
+      const kind = pickChitAnim(game.version);
+      const sources =
+        kind === "swap" ? computeSwapSources(prev.number, game.number) : undefined;
+      setReshuffleAnim({ seq: game.version, kind, sources });
     }
     if (deltas.cardFlyEvents.length > 0) {
       const svg = boardSvgRef.current;

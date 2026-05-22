@@ -7470,32 +7470,22 @@ code {
   }
 }
 
-/* scatter — fly in from a random offset while spinning, double-bounce land. */
-.board-chit-anim--scatter {
-  animation: board-chit-scatter 0.95s ease-in-out both;
+/* swap — every chit slides straight from its number's previous hex to this one,
+   all moving together, then a small overshoot + gold pulse on landing. */
+.board-chit-anim--swap {
+  animation: board-chit-swap 0.8s cubic-bezier(0.32, 0.08, 0.24, 1) both;
 }
-@keyframes board-chit-scatter {
+@keyframes board-chit-swap {
   0% {
-    transform: translate(var(--sx, 0), var(--sy, 0)) rotate(var(--sr, 0deg)) scale(0.3);
-    opacity: 0;
+    transform: translate(var(--mx, 0), var(--my, 0)) scale(0.95);
     filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
   }
-  45% {
-    opacity: 1;
-  }
-  70% {
-    transform: translate(0, 0) rotate(0deg) scale(1.26);
-    filter: drop-shadow(0 0 9px rgba(255, 205, 110, 0.95));
-  }
-  84% {
-    transform: translate(0, 0) rotate(0deg) scale(0.92);
-  }
-  93% {
-    transform: translate(0, 0) rotate(0deg) scale(1.06);
+  82% {
+    transform: translate(0, 0) scale(1.06);
+    filter: drop-shadow(0 0 6px rgba(255, 205, 110, 0.85));
   }
   100% {
-    transform: translate(0, 0) rotate(0deg) scale(1);
-    opacity: 1;
+    transform: translate(0, 0) scale(1);
     filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
   }
 }
@@ -7557,7 +7547,7 @@ code {
 @media (prefers-reduced-motion: reduce) {
   .board-chit-anim--flip,
   .board-chit-anim--spin,
-  .board-chit-anim--scatter,
+  .board-chit-anim--swap,
   .board-chit-anim--pop,
   .board-chit-anim--gather {
     animation: none;

@@ -382,7 +382,12 @@ type Props = {
   playerColorIndices?: PlayerColorIndex[];
   visualDeltas?: GameVisualDeltas;
   /** Set when the board's numbers were just re-shuffled; drives the chit animation. */
-  reshuffleAnim?: { seq: number; kind: ChitAnimKind } | null;
+  reshuffleAnim?: {
+    seq: number;
+    kind: ChitAnimKind;
+    /** "swap" only — sources[h] = hex this chit's number came from. */
+    sources?: number[];
+  } | null;
   svgRef?: RefObject<SVGSVGElement>;
 };
 
@@ -430,10 +435,23 @@ function Board({
   // unrelated board updates and `ChitPiece`'s `memo` keeps skipping.
   const chitAnims = useMemo(() => {
     if (!reshuffleAnim) return null;
-    const { seq, kind } = reshuffleAnim;
-    return centers.map((c, h) =>
-      chitAnimStyle(kind, h, seq, c.x, c.y, chitCentroid.cx, chitCentroid.cy, chitCentroid.maxDist),
-    );
+    const { seq, kind, sources } = reshuffleAnim;
+    return centers.map((c, h) => {
+      // "swap": each chit slides in from the hex its number came from.
+      const src = kind === "swap" && sources ? centers[sources[h]] : undefined;
+      return chitAnimStyle(
+        kind,
+        h,
+        seq,
+        c.x,
+        c.y,
+        chitCentroid.cx,
+        chitCentroid.cy,
+        chitCentroid.maxDist,
+        src?.x,
+        src?.y,
+      );
+    });
   }, [reshuffleAnim, centers, chitCentroid]);
 
   /** Fog-of-war: hex ids the viewer cannot see (empty outside fog games). */
