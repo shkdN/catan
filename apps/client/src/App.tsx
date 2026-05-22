@@ -7,6 +7,8 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import type {
   ActionHint,
   BotDifficulty,
+  FogCoverage,
+  FogVisibility,
   GameCommand,
   GameMode,
   PlayerColorIndex,
@@ -14,7 +16,7 @@ import type {
   Resource,
   WireServerMessage,
 } from "@catan/shared";
-import { GAME_MODES, RESOURCES } from "@catan/shared";
+import { FOG_COVERAGES, FOG_VISIBILITIES, GAME_MODES, RESOURCES } from "@catan/shared";
 import type { GameState, SerializedGameState } from "@catan/engine";
 import {
   canPay,
@@ -140,6 +142,8 @@ export default function PlayApp() {
   const [victoryPointsToWin, setVictoryPointsToWin] = useState<number>(10);
   const [beginnerMap, setBeginnerMap] = useState(false);
   const [gameMode, setGameMode] = useState<GameMode>("base");
+  const [fogVisibility, setFogVisibility] = useState<FogVisibility>("shared");
+  const [fogCoverage, setFogCoverage] = useState<FogCoverage>("rim");
   const [roomRollPhaseSecondsPerTurn, setRoomRollPhaseSecondsPerTurn] = useState<number | null>(
     null,
   );
@@ -507,6 +511,26 @@ export default function PlayApp() {
     [socket, roomCode, playerIndex, game],
   );
 
+  const handleFogVisibilityChange = useCallback(
+    (v: FogVisibility) => {
+      setFogVisibility(v);
+      if (socket && roomCode && playerIndex === 0 && !game) {
+        socket.emit("msg", { type: "SET_ROOM_FOG_VISIBILITY", fogVisibility: v });
+      }
+    },
+    [socket, roomCode, playerIndex, game],
+  );
+
+  const handleFogCoverageChange = useCallback(
+    (v: FogCoverage) => {
+      setFogCoverage(v);
+      if (socket && roomCode && playerIndex === 0 && !game) {
+        socket.emit("msg", { type: "SET_ROOM_FOG_COVERAGE", fogCoverage: v });
+      }
+    },
+    [socket, roomCode, playerIndex, game],
+  );
+
   const emitPhaseTimers = useCallback(
     (roll: number | null, main: number | null, discard: number | null) => {
       if (socket && roomCode && playerIndex === 0 && !game) {
@@ -558,6 +582,8 @@ export default function PlayApp() {
       playerCount: startCount,
       beginnerMap,
       gameMode,
+      fogVisibility,
+      fogCoverage,
       boardSeed: Date.now(),
       victoryPointsToWin,
       rollPhaseSecondsPerTurn: roomRollPhaseSecondsPerTurn,
@@ -571,6 +597,8 @@ export default function PlayApp() {
     send,
     beginnerMap,
     gameMode,
+    fogVisibility,
+    fogCoverage,
     victoryPointsToWin,
     roomRollPhaseSecondsPerTurn,
     roomMainPhaseSecondsPerTurn,
@@ -890,6 +918,12 @@ export default function PlayApp() {
         }
         if (m.roomGameMode && GAME_MODES.includes(m.roomGameMode)) {
           setGameMode(m.roomGameMode);
+        }
+        if (m.roomFogVisibility && FOG_VISIBILITIES.includes(m.roomFogVisibility)) {
+          setFogVisibility(m.roomFogVisibility);
+        }
+        if (m.roomFogCoverage && FOG_COVERAGES.includes(m.roomFogCoverage)) {
+          setFogCoverage(m.roomFogCoverage);
         }
         if (m.roomRollPhaseSecondsPerTurn !== undefined) {
           setRoomRollPhaseSecondsPerTurn(m.roomRollPhaseSecondsPerTurn);
@@ -1518,6 +1552,10 @@ export default function PlayApp() {
                 setBeginnerMap={setBeginnerMap}
                 gameMode={gameMode}
                 setGameMode={handleGameModeChange}
+                fogVisibility={fogVisibility}
+                setFogVisibility={handleFogVisibilityChange}
+                fogCoverage={fogCoverage}
+                setFogCoverage={handleFogCoverageChange}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
                 roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
                 roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
@@ -1579,6 +1617,10 @@ export default function PlayApp() {
                 setBeginnerMap={setBeginnerMap}
                 gameMode={gameMode}
                 setGameMode={handleGameModeChange}
+                fogVisibility={fogVisibility}
+                setFogVisibility={handleFogVisibilityChange}
+                fogCoverage={fogCoverage}
+                setFogCoverage={handleFogCoverageChange}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
                 roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
                 roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}

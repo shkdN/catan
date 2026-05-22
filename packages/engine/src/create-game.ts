@@ -1,5 +1,12 @@
 import { isFogMode } from "@catan/shared";
-import type { DevCardKind, GameMode, Resource, Terrain } from "@catan/shared";
+import type {
+  DevCardKind,
+  FogCoverage,
+  FogVisibility,
+  GameMode,
+  Resource,
+  Terrain,
+} from "@catan/shared";
 import type { DevPlayedByKind } from "./game-types.js";
 import { buildStandardBoardGraph, type BoardGraph } from "./board-graph.js";
 import { generateBoard } from "./board-gen.js";
@@ -23,22 +30,23 @@ function buildDevDeck(rng: () => number): DevCardKind[] {
 }
 
 /**
- * Hexes visible at game start. Base mode reveals the whole board.
- * `"fog-of-war"` reveals the centre hex + its ring; `"fog-of-war-full"`
+ * Hexes visible at game start. Base mode reveals the whole board. A fog game
+ * with `"rim"` coverage reveals the centre hex + its ring; `"full"` coverage
  * reveals nothing but the desert, leaving every other hex shrouded so the
- * opening placements are blind. Both fog modes keep the desert visible — it
- * is a fixed landmark (the robber starts on it).
+ * opening placements are blind. Either way the desert stays visible — it is a
+ * fixed landmark (the robber starts on it).
  */
 function initialRevealedHexes(
   graph: BoardGraph,
   gameMode: GameMode,
+  fogCoverage: FogCoverage,
   terrain: readonly Terrain[],
 ): number[] {
   if (!isFogMode(gameMode)) {
     return Array.from({ length: graph.hexCount }, (_, i) => i);
   }
   const revealed = new Set<number>();
-  if (gameMode === "fog-of-war") {
+  if (fogCoverage === "rim") {
     const center = graph.axialToHexId.get("0,0") ?? 9;
     revealed.add(center);
     for (const n of graph.neighbors[center]!) revealed.add(n);
@@ -55,12 +63,20 @@ export function createGameState(
   beginnerMap: boolean,
   victoryPointsToWin: number = 10,
   gameMode: GameMode = "base",
+  fogVisibility: FogVisibility = "shared",
+  fogCoverage: FogCoverage = "rim",
 ): GameState {
   const rng = createRng(seed);
   const harborResourceRng = createRng((seed ^ 0x85ebca6b) >>> 0);
   const graph = buildStandardBoardGraph({ harborResourceRng });
   const board = generateBoard(graph, seed, beginnerMap);
-  const revealedHexes = initialRevealedHexes(graph, gameMode, board.terrain);
+  const revealedHexes = initialRevealedHexes(graph, gameMode, fogCoverage, board.terrain);
+  // Personal fog: each seat starts with its own copy of the initial reveal and
+  // diverges as players build. Undefined for shared-fog and base games.
+  const playerRevealedHexes =
+    isFogMode(gameMode) && fogVisibility === "personal"
+      ? Array.from({ length: playerCount }, () => [...revealedHexes])
+      : undefined;
   const bank: Record<Resource, number> = {
     wood: 19,
     brick: 19,
@@ -84,6 +100,8 @@ export function createGameState(
     playerCount,
     victoryPointsToWin,
     gameMode,
+    fogCoverage,
+    fogVisibility,
     rngState: (seed ^ 0x9e3779b9) >>> 0,
     turnNumber: 1,
     firstPlayer,
@@ -92,6 +110,7 @@ export function createGameState(
     terrain: [...board.terrain],
     number: [...board.number],
     revealedHexes,
+    playerRevealedHexes,
     robberHex: board.robberHex,
     bank,
     resources,

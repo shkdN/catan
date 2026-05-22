@@ -10,7 +10,18 @@ import { LobbyPlayerRoster } from "./LobbyPlayerRoster";
 import { LobbyRoomChat } from "./LobbyRoomChat";
 import { LobbyGameSettingsPreview } from "./LobbyGameSettingsPreview";
 import type { HostControlsProps, LobbyViewProps } from "./lobbyView.types";
-import { GAME_MODES, GAME_MODE_LABELS, type GameMode } from "@catan/shared";
+import {
+  FOG_COVERAGES,
+  FOG_COVERAGE_LABELS,
+  FOG_VISIBILITIES,
+  FOG_VISIBILITY_LABELS,
+  GAME_MODES,
+  GAME_MODE_LABELS,
+  isFogMode,
+  type FogCoverage,
+  type FogVisibility,
+  type GameMode,
+} from "@catan/shared";
 
 const VP_MIN = 3;
 const VP_MAX = 50;
@@ -44,6 +55,10 @@ function HostLobbyControls({
   setBeginnerMap,
   gameMode,
   setGameMode,
+  fogCoverage,
+  setFogCoverage,
+  fogVisibility,
+  setFogVisibility,
   roomRollPhaseSecondsPerTurn,
   roomMainPhaseSecondsPerTurn,
   roomDiscardPhaseSecondsPerTurn,
@@ -115,6 +130,36 @@ function HostLobbyControls({
               ))}
             </Select>
           </label>
+          {isFogMode(gameMode) ? (
+            <>
+              <label className="field">
+                <span>Fog coverage</span>
+                <Select
+                  value={fogCoverage}
+                  onChange={(e) => setFogCoverage(e.target.value as FogCoverage)}
+                >
+                  {FOG_COVERAGES.map((v) => (
+                    <option key={v} value={v}>
+                      {FOG_COVERAGE_LABELS[v]}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <label className="field">
+                <span>Fog reveal</span>
+                <Select
+                  value={fogVisibility}
+                  onChange={(e) => setFogVisibility(e.target.value as FogVisibility)}
+                >
+                  {FOG_VISIBILITIES.map((v) => (
+                    <option key={v} value={v}>
+                      {FOG_VISIBILITY_LABELS[v]}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            </>
+          ) : null}
           <label className="field">
             <span>Victory points</span>
             <div className="lobby-vp-stepper">
@@ -266,6 +311,10 @@ function InRoomLobbyCard({
   setBeginnerMap,
   gameMode,
   setGameMode,
+  fogCoverage,
+  setFogCoverage,
+  fogVisibility,
+  setFogVisibility,
   onStartGame,
   roomRollPhaseSecondsPerTurn,
   roomMainPhaseSecondsPerTurn,
@@ -302,6 +351,10 @@ function InRoomLobbyCard({
   | "setBeginnerMap"
   | "gameMode"
   | "setGameMode"
+  | "fogCoverage"
+  | "setFogCoverage"
+  | "fogVisibility"
+  | "setFogVisibility"
   | "roomRollPhaseSecondsPerTurn"
   | "roomMainPhaseSecondsPerTurn"
   | "roomDiscardPhaseSecondsPerTurn"
@@ -367,6 +420,8 @@ function InRoomLobbyCard({
                 victoryPointsToWin={victoryPointsToWin}
                 beginnerMap={beginnerMap}
                 gameMode={gameMode}
+                fogCoverage={fogCoverage}
+                fogVisibility={fogVisibility}
                 roomPublic={roomPublic}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
                 roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
@@ -401,6 +456,10 @@ function InRoomLobbyCard({
                 setBeginnerMap={setBeginnerMap}
                 gameMode={gameMode}
                 setGameMode={setGameMode}
+                fogCoverage={fogCoverage}
+                setFogCoverage={setFogCoverage}
+                fogVisibility={fogVisibility}
+                setFogVisibility={setFogVisibility}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
                 roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
                 roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
@@ -443,6 +502,10 @@ function LobbyHomePanel({
   setBeginnerMap,
   gameMode,
   setGameMode,
+  fogCoverage,
+  setFogCoverage,
+  fogVisibility,
+  setFogVisibility,
   onStartGame,
   roomRollPhaseSecondsPerTurn,
   roomMainPhaseSecondsPerTurn,
@@ -486,6 +549,10 @@ function LobbyHomePanel({
         setBeginnerMap={setBeginnerMap}
         gameMode={gameMode}
         setGameMode={setGameMode}
+        fogCoverage={fogCoverage}
+        setFogCoverage={setFogCoverage}
+        fogVisibility={fogVisibility}
+        setFogVisibility={setFogVisibility}
         roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
         roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
         roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
@@ -570,6 +637,10 @@ export function LobbyView({ roomCardOnly = false, ...rest }: LobbyViewProps) {
         setBeginnerMap={rest.setBeginnerMap}
         gameMode={rest.gameMode}
         setGameMode={rest.setGameMode}
+        fogCoverage={rest.fogCoverage}
+        setFogCoverage={rest.setFogCoverage}
+        fogVisibility={rest.fogVisibility}
+        setFogVisibility={rest.setFogVisibility}
         roomRollPhaseSecondsPerTurn={rest.roomRollPhaseSecondsPerTurn}
         roomMainPhaseSecondsPerTurn={rest.roomMainPhaseSecondsPerTurn}
         roomDiscardPhaseSecondsPerTurn={rest.roomDiscardPhaseSecondsPerTurn}

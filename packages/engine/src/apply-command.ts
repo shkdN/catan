@@ -148,11 +148,14 @@ function grantSecondSettlementResources(s: GameState, vertex: number, player: nu
 }
 
 /**
- * Fog-of-war: reveal the hexes a freshly placed piece touches. Each hex
- * uncovered for the first time outside the setup phases pays its builder the
- * pioneer bonus — +1 resource of that hex's terrain (a revealed desert pays
- * nothing). Returns the discoveries for the action hint; always empty for
- * base-mode games and for setup-phase placements.
+ * Fog-of-war: reveal the hexes a freshly placed piece touches. In personal-fog
+ * games the touched hexes also join the builder's private `playerRevealedHexes`
+ * row. Each hex uncovered globally for the first time outside the setup phases
+ * pays its builder the pioneer bonus — +1 resource of that hex's terrain (a
+ * revealed desert pays nothing). The pioneer race is global in every fog mode:
+ * only the first reveal by any player pays, tracked via `revealedHexes`.
+ * Returns the discoveries for the action hint; always empty for base-mode
+ * games and for setup-phase placements.
  */
 function revealOnBuild(
   s: GameState,
@@ -162,8 +165,15 @@ function revealOnBuild(
 ): { hexId: number; resource: Resource | null }[] {
   if (!isFogMode(s.gameMode)) return [];
   const discoveries: { hexId: number; resource: Resource | null }[] = [];
+  const ownRevealed = s.playerRevealedHexes?.[player];
   for (const h of touchedHexes) {
-    if (h < 0 || s.revealedHexes.includes(h)) continue;
+    if (h < 0) continue;
+    // Personal fog: the builder always uncovers what their own piece touches,
+    // even a hex another player revealed earlier.
+    if (ownRevealed && !ownRevealed.includes(h)) ownRevealed.push(h);
+    // Global pioneer race: a hex pays its reward only on its first reveal by
+    // anyone, so the bonus keys off the shared `revealedHexes` set.
+    if (s.revealedHexes.includes(h)) continue;
     s.revealedHexes.push(h);
     if (isSetup) continue;
     const t = s.terrain[h];

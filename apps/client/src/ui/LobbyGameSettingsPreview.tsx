@@ -1,4 +1,9 @@
-import { GAME_MODE_LABELS } from "@catan/shared";
+import {
+  FOG_COVERAGE_LABELS,
+  FOG_VISIBILITY_LABELS,
+  GAME_MODE_LABELS,
+  isFogMode,
+} from "@catan/shared";
 import type { LobbyGameSettingsPreviewProps } from "./lobbyGameSettingsPreview.types";
 
 function timerLabel(seconds: number | null): string {
@@ -10,6 +15,8 @@ export function LobbyGameSettingsPreview({
   victoryPointsToWin,
   beginnerMap,
   gameMode,
+  fogCoverage,
+  fogVisibility,
   roomPublic,
   roomRollPhaseSecondsPerTurn,
   roomMainPhaseSecondsPerTurn,
@@ -55,6 +62,22 @@ export function LobbyGameSettingsPreview({
           <span className="lobby-settings-preview-label">Game mode</span>
           <span className="lobby-settings-preview-value">{GAME_MODE_LABELS[gameMode]}</span>
         </div>
+        {isFogMode(gameMode) ? (
+          <>
+            <div className="lobby-settings-preview-row">
+              <span className="lobby-settings-preview-label">Fog coverage</span>
+              <span className="lobby-settings-preview-value">
+                {FOG_COVERAGE_LABELS[fogCoverage]}
+              </span>
+            </div>
+            <div className="lobby-settings-preview-row">
+              <span className="lobby-settings-preview-label">Fog reveal</span>
+              <span className="lobby-settings-preview-value">
+                {FOG_VISIBILITY_LABELS[fogVisibility]}
+              </span>
+            </div>
+          </>
+        ) : null}
         <div className="lobby-settings-preview-row">
           <span className="lobby-settings-preview-label">Visibility</span>
           <span className="lobby-settings-preview-value">{roomPublic ? "Public" : "Private"}</span>

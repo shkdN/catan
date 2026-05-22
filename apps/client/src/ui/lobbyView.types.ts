@@ -1,4 +1,11 @@
-import type { BotDifficulty, GameMode, PlayerColorIndex, PublicRoomSummary } from "@catan/shared";
+import type {
+  BotDifficulty,
+  FogCoverage,
+  FogVisibility,
+  GameMode,
+  PlayerColorIndex,
+  PublicRoomSummary,
+} from "@catan/shared";
 import type { ChatEntry } from "../chat/types";
 
 export type HostControlsProps = {
@@ -13,6 +20,10 @@ export type HostControlsProps = {
   setBeginnerMap: (v: boolean) => void;
   gameMode: GameMode;
   setGameMode: (v: GameMode) => void;
+  fogCoverage: FogCoverage;
+  setFogCoverage: (v: FogCoverage) => void;
+  fogVisibility: FogVisibility;
+  setFogVisibility: (v: FogVisibility) => void;
   roomRollPhaseSecondsPerTurn: number | null;
   roomMainPhaseSecondsPerTurn: number | null;
   roomDiscardPhaseSecondsPerTurn: number | null;
@@ -48,6 +59,10 @@ export type LobbyViewProps = {
   setBeginnerMap: (v: boolean) => void;
   gameMode: GameMode;
   setGameMode: (v: GameMode) => void;
+  fogCoverage: FogCoverage;
+  setFogCoverage: (v: FogCoverage) => void;
+  fogVisibility: FogVisibility;
+  setFogVisibility: (v: FogVisibility) => void;
   roomRollPhaseSecondsPerTurn: number | null;
   roomMainPhaseSecondsPerTurn: number | null;
   roomDiscardPhaseSecondsPerTurn: number | null;

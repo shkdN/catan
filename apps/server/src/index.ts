@@ -18,12 +18,18 @@ import { createPersistence, type PersistedRoom } from "./persistence.js";
 import { generateRandomName } from "./random-name.js";
 import {
   BOT_DIFFICULTIES,
+  FOG_COVERAGES,
+  FOG_VISIBILITIES,
   GAME_MODES,
+  isFogMode,
   PLAYER_COLOR_SLOTS,
   RESOURCES,
+  resolveFogMode,
   type ActionHint,
   type BotDifficulty,
   type DevCardKind,
+  type FogCoverage,
+  type FogVisibility,
   type GameCommand,
   type GameMode,
   type PlayerColorIndex,
@@ -72,6 +78,10 @@ type Room = {
   victoryPointsToWin: number;
   /** Host lobby setting; must match START_GAME gameMode. */
   gameMode: GameMode;
+  /** Host lobby setting; must match START_GAME fogCoverage. */
+  fogCoverage: FogCoverage;
+  /** Host lobby setting; must match START_GAME fogVisibility. */
+  fogVisibility: FogVisibility;
   rollPhaseSecondsPerTurn: number | null;
   mainPhaseSecondsPerTurn: number | null;
   rollTimerDeadlineMs: number | null;
@@ -158,6 +168,8 @@ function snapshotRoomForPersistence(room: Room): Parameters<typeof persistence.s
     expectedPlayerCount: room.expectedPlayerCount,
     victoryPointsToWin: room.victoryPointsToWin,
     gameMode: room.gameMode,
+    fogCoverage: room.fogCoverage,
+    fogVisibility: room.fogVisibility,
     rollPhaseSecondsPerTurn: room.rollPhaseSecondsPerTurn,
     mainPhaseSecondsPerTurn: room.mainPhaseSecondsPerTurn,
     discardPhaseSecondsPerTurn: room.discardPhaseSecondsPerTurn,
@@ -181,6 +193,7 @@ function snapshotRoomForPersistence(room: Room): Parameters<typeof persistence.s
  * cleared so reconnecting players get a fresh phase window after a restart instead of an
  * immediately-expired timer. */
 function restoreRoomFromPersistence(p: PersistedRoom): Room {
+  const fog = resolveFogMode(p.gameMode, p.fogCoverage);
   return {
     code: p.code,
     hostSecret: p.hostSecret,
@@ -197,7 +210,9 @@ function restoreRoomFromPersistence(p: PersistedRoom): Room {
     isPublic: p.isPublic,
     expectedPlayerCount: p.expectedPlayerCount,
     victoryPointsToWin: p.victoryPointsToWin,
-    gameMode: p.gameMode ?? "base",
+    gameMode: fog.gameMode,
+    fogCoverage: fog.fogCoverage,
+    fogVisibility: p.fogVisibility ?? "shared",
     rollPhaseSecondsPerTurn: p.rollPhaseSecondsPerTurn,
     mainPhaseSecondsPerTurn: p.mainPhaseSecondsPerTurn,
     discardPhaseSecondsPerTurn: p.discardPhaseSecondsPerTurn,
@@ -291,6 +306,7 @@ function randomSecret(): string {
 function redactActionHintForViewer(
   hint: ActionHint,
   viewerSeat: number,
+  game: GameState | null,
 ): ActionHint {
   switch (hint.kind) {
     case "steal":
@@ -302,6 +318,18 @@ function redactActionHintForViewer(
     case "devBuy":
       if (viewerSeat === hint.player) return hint;
       return { ...hint, devKind: null };
+    case "discovery":
+      // Personal fog: only the builder learns which hexes were uncovered.
+      // Others get an empty hex list, so their client logs nothing.
+      if (
+        game &&
+        isFogMode(game.gameMode) &&
+        game.fogVisibility === "personal" &&
+        viewerSeat !== hint.player
+      ) {
+        return { ...hint, hexes: [] };
+      }
+      return hint;
     default:
       return hint;
   }
@@ -342,6 +370,8 @@ function emitRoomState(room: Room, io: Server): void {
     roomExpectedPlayers: room.game ? undefined : room.expectedPlayerCount,
     roomVictoryPointsToWin: room.game ? undefined : room.victoryPointsToWin,
     roomGameMode: room.game ? undefined : room.gameMode,
+    roomFogCoverage: room.game ? undefined : room.fogCoverage,
+    roomFogVisibility: room.game ? undefined : room.fogVisibility,
     roomRollPhaseSecondsPerTurn: room.rollPhaseSecondsPerTurn,
     roomMainPhaseSecondsPerTurn: room.mainPhaseSecondsPerTurn,
     roomDiscardPhaseSecondsPerTurn: room.discardPhaseSecondsPerTurn,
@@ -371,7 +401,7 @@ function emitRoomState(room: Room, io: Server): void {
       }
     }
     const lastAction = room.lastAction
-      ? redactActionHintForViewer(room.lastAction, seat)
+      ? redactActionHintForViewer(room.lastAction, seat, room.game)
       : null;
     const msg: WireServerMessage = {
       ...baseMsg,
@@ -836,6 +866,8 @@ io.on("connection", (socket) => {
         expectedPlayerCount: 4,
         victoryPointsToWin: 10,
         gameMode: "base",
+        fogCoverage: "rim",
+        fogVisibility: "shared",
         rollPhaseSecondsPerTurn: null,
         mainPhaseSecondsPerTurn: null,
         rollTimerDeadlineMs: null,
@@ -1198,6 +1230,64 @@ io.on("connection", (socket) => {
       }
       if (!GAME_MODES.includes(raw.gameMode)) return;
       room.gameMode = raw.gameMode;
+      broadcastRoom(room, io);
+      return;
+    }
+
+    if (raw.type === "SET_ROOM_FOG_COVERAGE") {
+      const sp = socketPlayer.get(socket.id);
+      if (!sp) {
+        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        return;
+      }
+      const room = rooms.get(sp.roomCode);
+      if (!room) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "That room no longer exists.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      if (sp.secret !== room.hostSecret) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        return;
+      }
+      if (room.game) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        return;
+      }
+      if (!FOG_COVERAGES.includes(raw.fogCoverage)) return;
+      room.fogCoverage = raw.fogCoverage;
+      broadcastRoom(room, io);
+      return;
+    }
+
+    if (raw.type === "SET_ROOM_FOG_VISIBILITY") {
+      const sp = socketPlayer.get(socket.id);
+      if (!sp) {
+        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        return;
+      }
+      const room = rooms.get(sp.roomCode);
+      if (!room) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "That room no longer exists.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      if (sp.secret !== room.hostSecret) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        return;
+      }
+      if (room.game) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        return;
+      }
+      if (!FOG_VISIBILITIES.includes(raw.fogVisibility)) return;
+      room.fogVisibility = raw.fogVisibility;
       broadcastRoom(room, io);
       return;
     }
@@ -1765,6 +1855,24 @@ io.on("connection", (socket) => {
           } satisfies WireServerMessage);
           return;
         }
+        const reqFog = c.fogVisibility ?? room.fogVisibility;
+        if (reqFog !== room.fogVisibility) {
+          socket.emit("msg", {
+            type: "ERROR",
+            code: "INVALID_COMMAND",
+            message: "Fog setting does not match the host lobby (refresh or rejoin).",
+          } satisfies WireServerMessage);
+          return;
+        }
+        const reqCoverage = c.fogCoverage ?? room.fogCoverage;
+        if (reqCoverage !== room.fogCoverage) {
+          socket.emit("msg", {
+            type: "ERROR",
+            code: "INVALID_COMMAND",
+            message: "Fog coverage does not match the host lobby (refresh or rejoin).",
+          } satisfies WireServerMessage);
+          return;
+        }
         clearPhaseTimersState(room);
         room.botTradeDeadlineMs = null;
         room.botLastOfferTurnKey = null;
@@ -1774,6 +1882,8 @@ io.on("connection", (socket) => {
           c.beginnerMap ?? false,
           room.victoryPointsToWin,
           room.gameMode,
+          room.fogVisibility,
+          room.fogCoverage,
         );
         room.version = 1;
         room.lastAction = null;

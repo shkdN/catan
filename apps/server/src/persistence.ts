@@ -2,7 +2,13 @@ import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, wr
 import path from "node:path";
 import { gameStateFromJson, gameStateToJson } from "@catan/engine";
 import type { GameState, SerializedGameState } from "@catan/engine";
-import type { BotDifficulty, GameMode, PlayerColorIndex } from "@catan/shared";
+import type {
+  BotDifficulty,
+  FogCoverage,
+  FogVisibility,
+  GameMode,
+  PlayerColorIndex,
+} from "@catan/shared";
 
 export type PersistedPlayer = {
   secret: string;
@@ -23,6 +29,10 @@ export type PersistedRoom = {
   victoryPointsToWin: number;
   /** Optional for back-compat with snapshots written before fog-of-war. */
   gameMode?: GameMode;
+  /** Optional for back-compat with snapshots written before the fog-coverage split. */
+  fogCoverage?: FogCoverage;
+  /** Optional for back-compat with snapshots written before personal fog. */
+  fogVisibility?: FogVisibility;
   rollPhaseSecondsPerTurn: number | null;
   mainPhaseSecondsPerTurn: number | null;
   discardPhaseSecondsPerTurn: number | null;

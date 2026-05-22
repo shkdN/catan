@@ -1,5 +1,5 @@
 import type { DevCardKind, Resource, Terrain } from "@catan/shared";
-import { RESOURCES, isFogMode } from "@catan/shared";
+import { RESOURCES, isFogMode, resolveFogMode } from "@catan/shared";
 import type { DevHandCard, DevPlayedByKind, GameState } from "./game-types.js";
 
 function emptyDevPlayedRow(): DevPlayedByKind {
@@ -33,16 +33,25 @@ function hiddenDevDeck(real: DevCardKind[]): DevCardKind[] {
 
 /**
  * Fog-of-war board mask. For a fog-of-war game in progress, hides the terrain
- * and production number of every hex not in `revealedHexes`: terrain is
+ * and production number of every hex not visible to the viewer: terrain is
  * replaced with a `"desert"` sentinel (clients and bots key off `fogHexes`,
  * never this value) and number with `null`. The hidden hex ids are listed in
  * `fogHexes`. A no-op for base-mode games and for ended games — the board
- * fully un-shrouds at game end. Fog is global, so the result does not depend
- * on the viewer.
+ * fully un-shrouds at game end.
+ *
+ * Visibility depends on `fogVisibility`: `"shared"` games mask off the global
+ * `revealedHexes` (viewer-independent); `"personal"` games mask off the
+ * viewer's own `playerRevealedHexes` row. When `viewerIndex` is omitted (e.g.
+ * a spectator) the global union is used, so the result never leaks more than
+ * a `"shared"` game would.
  */
-export function applyFogMask(state: GameState): GameState {
+export function applyFogMask(state: GameState, viewerIndex?: number): GameState {
   if (!isFogMode(state.gameMode) || state.phase === "ENDED") return state;
-  const revealed = new Set(state.revealedHexes);
+  const personalRow =
+    state.fogVisibility === "personal" && viewerIndex !== undefined
+      ? state.playerRevealedHexes?.[viewerIndex]
+      : undefined;
+  const revealed = new Set(personalRow ?? state.revealedHexes);
   const fogHexes: number[] = [];
   const terrain: Terrain[] = state.terrain.map((t, h) => {
     // The desert is never shrouded — it is a fixed landmark (robber start).
@@ -77,13 +86,16 @@ export function maskGameStateForViewer(state: GameState, viewerIndex: number): G
   const devHands = state.devHands.map((hand, p) =>
     p === viewerIndex ? hand : hiddenDevHand(hand, p),
   );
-  return applyFogMask({
-    ...state,
-    resources,
-    devHands,
-    devDeck: hiddenDevDeck(state.devDeck),
-    // `devDiscard` is public (every played card is revealed when played).
-  });
+  return applyFogMask(
+    {
+      ...state,
+      resources,
+      devHands,
+      devDeck: hiddenDevDeck(state.devDeck),
+      // `devDiscard` is public (every played card is revealed when played).
+    },
+    viewerIndex,
+  );
 }
 
 export function computePlayerHandSizes(state: GameState): number[] {
@@ -130,10 +142,13 @@ export function gameStateFromJson(raw: SerializedGameState): GameState {
     raw.devPlayedByKind && raw.devPlayedByKind.length === n
       ? raw.devPlayedByKind.map((row) => ({ ...emptyDevPlayedRow(), ...row }))
       : Array.from({ length: n }, () => emptyDevPlayedRow());
+  const fog = resolveFogMode(raw.gameMode, raw.fogCoverage);
   return {
     ...raw,
     firstPlayer: raw.firstPlayer ?? 0,
-    gameMode: raw.gameMode ?? "base",
+    gameMode: fog.gameMode,
+    fogCoverage: fog.fogCoverage,
+    fogVisibility: raw.fogVisibility ?? "shared",
     revealedHexes:
       raw.revealedHexes ?? Array.from({ length: raw.graph.hexCount }, (_, i) => i),
     diceSumCounts,

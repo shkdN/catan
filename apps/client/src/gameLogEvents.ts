@@ -438,8 +438,9 @@ export function deriveGameLogEvents(
     )
   }
 
-  /* --- Fog-of-war discovery (driven by lastAction; reveals are public). --- */
-  if (lastAction && lastAction.kind === 'discovery') {
+  /* --- Fog-of-war discovery (driven by lastAction). In personal-fog games the
+     server empties the hex list for non-builders, so those viewers log nothing. --- */
+  if (lastAction && lastAction.kind === 'discovery' && lastAction.hexes.length > 0) {
     const rewards = lastAction.hexes.filter((h) => h.resource != null)
     if (rewards.length > 0) {
       const parts: LogPart[] = [
