@@ -10,9 +10,26 @@ import { LobbyPlayerRoster } from "./LobbyPlayerRoster";
 import { LobbyRoomChat } from "./LobbyRoomChat";
 import { LobbyGameSettingsPreview } from "./LobbyGameSettingsPreview";
 import { InfoTooltip } from "./InfoTooltip";
-import { FOG_COVERAGE_HELP, FOG_MODE_HELP, FOG_VISIBILITY_HELP } from "./gameModeHelp";
+import {
+  FOG_COVERAGE_HELP,
+  FOG_MODE_HELP,
+  FOG_VISIBILITY_HELP,
+  MAP_VARIANT_HELP,
+  TERRAIN_MODE_HELP,
+} from "./gameModeHelp";
 import type { HostControlsProps, LobbyViewProps } from "./lobbyView.types";
-import { GAME_MODES, GAME_MODE_LABELS, isFogMode, type GameMode } from "@catan/shared";
+import {
+  GAME_MODES,
+  GAME_MODE_LABELS,
+  isFogMode,
+  MAP_VARIANTS,
+  MAP_VARIANT_LABELS,
+  TERRAIN_MODES,
+  TERRAIN_MODE_LABELS,
+  type GameMode,
+  type MapVariant,
+  type TerrainMode,
+} from "@catan/shared";
 
 const VP_MIN = 3;
 const VP_MAX = 50;
@@ -50,6 +67,10 @@ function HostLobbyControls({
   setFogCoverage,
   fogVisibility,
   setFogVisibility,
+  mapVariant,
+  setMapVariant,
+  terrainMode,
+  setTerrainMode,
   roomRollPhaseSecondsPerTurn,
   roomMainPhaseSecondsPerTurn,
   roomDiscardPhaseSecondsPerTurn,
@@ -149,6 +170,40 @@ function HostLobbyControls({
                 </label>
               </div>
             </>
+          ) : null}
+          <label className="field">
+            <span>
+              Map
+              {mapVariant === "israel" ? <InfoTooltip lines={MAP_VARIANT_HELP} /> : null}
+            </span>
+            <Select
+              value={mapVariant}
+              onChange={(e) => setMapVariant(e.target.value as MapVariant)}
+            >
+              {MAP_VARIANTS.map((m) => (
+                <option key={m} value={m}>
+                  {MAP_VARIANT_LABELS[m]}
+                </option>
+              ))}
+            </Select>
+          </label>
+          {mapVariant === "israel" ? (
+            <label className="field">
+              <span>
+                Terrain
+                <InfoTooltip lines={TERRAIN_MODE_HELP} />
+              </span>
+              <Select
+                value={terrainMode}
+                onChange={(e) => setTerrainMode(e.target.value as TerrainMode)}
+              >
+                {TERRAIN_MODES.map((t) => (
+                  <option key={t} value={t}>
+                    {TERRAIN_MODE_LABELS[t]}
+                  </option>
+                ))}
+              </Select>
+            </label>
           ) : null}
           <label className="field">
             <span>Victory points</span>
@@ -253,16 +308,18 @@ function HostLobbyControls({
               ))}
             </Select>
           </label>
-          <div className="switch-field lobby-switch-row">
-            <ToggleSwitch
-              id={`${idPrefix}-beginner`}
-              checked={beginnerMap}
-              onCheckedChange={setBeginnerMap}
-            />
-            <label htmlFor={`${idPrefix}-beginner`} className="switch-field-label">
-              Beginner map
-            </label>
-          </div>
+          {mapVariant === "standard" ? (
+            <div className="switch-field lobby-switch-row">
+              <ToggleSwitch
+                id={`${idPrefix}-beginner`}
+                checked={beginnerMap}
+                onCheckedChange={setBeginnerMap}
+              />
+              <label htmlFor={`${idPrefix}-beginner`} className="switch-field-label">
+                Beginner map
+              </label>
+            </div>
+          ) : null}
           <div className="switch-field lobby-switch-row">
             <ToggleSwitch
               id={`${idPrefix}-public-visibility`}
@@ -305,6 +362,10 @@ function InRoomLobbyCard({
   setFogCoverage,
   fogVisibility,
   setFogVisibility,
+  mapVariant,
+  setMapVariant,
+  terrainMode,
+  setTerrainMode,
   onStartGame,
   roomRollPhaseSecondsPerTurn,
   roomMainPhaseSecondsPerTurn,
@@ -345,6 +406,10 @@ function InRoomLobbyCard({
   | "setFogCoverage"
   | "fogVisibility"
   | "setFogVisibility"
+  | "mapVariant"
+  | "setMapVariant"
+  | "terrainMode"
+  | "setTerrainMode"
   | "roomRollPhaseSecondsPerTurn"
   | "roomMainPhaseSecondsPerTurn"
   | "roomDiscardPhaseSecondsPerTurn"
@@ -412,6 +477,8 @@ function InRoomLobbyCard({
                 gameMode={gameMode}
                 fogCoverage={fogCoverage}
                 fogVisibility={fogVisibility}
+                mapVariant={mapVariant}
+                terrainMode={terrainMode}
                 roomPublic={roomPublic}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
                 roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
@@ -450,6 +517,10 @@ function InRoomLobbyCard({
                 setFogCoverage={setFogCoverage}
                 fogVisibility={fogVisibility}
                 setFogVisibility={setFogVisibility}
+                mapVariant={mapVariant}
+                setMapVariant={setMapVariant}
+                terrainMode={terrainMode}
+                setTerrainMode={setTerrainMode}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
                 roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
                 roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
@@ -496,6 +567,10 @@ function LobbyHomePanel({
   setFogCoverage,
   fogVisibility,
   setFogVisibility,
+  mapVariant,
+  setMapVariant,
+  terrainMode,
+  setTerrainMode,
   onStartGame,
   roomRollPhaseSecondsPerTurn,
   roomMainPhaseSecondsPerTurn,
@@ -543,6 +618,10 @@ function LobbyHomePanel({
         setFogCoverage={setFogCoverage}
         fogVisibility={fogVisibility}
         setFogVisibility={setFogVisibility}
+        mapVariant={mapVariant}
+        setMapVariant={setMapVariant}
+        terrainMode={terrainMode}
+        setTerrainMode={setTerrainMode}
         roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
         roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
         roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
@@ -631,6 +710,10 @@ export function LobbyView({ roomCardOnly = false, ...rest }: LobbyViewProps) {
         setFogCoverage={rest.setFogCoverage}
         fogVisibility={rest.fogVisibility}
         setFogVisibility={rest.setFogVisibility}
+        mapVariant={rest.mapVariant}
+        setMapVariant={rest.setMapVariant}
+        terrainMode={rest.terrainMode}
+        setTerrainMode={rest.setTerrainMode}
         roomRollPhaseSecondsPerTurn={rest.roomRollPhaseSecondsPerTurn}
         roomMainPhaseSecondsPerTurn={rest.roomMainPhaseSecondsPerTurn}
         roomDiscardPhaseSecondsPerTurn={rest.roomDiscardPhaseSecondsPerTurn}

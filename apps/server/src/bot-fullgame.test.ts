@@ -42,6 +42,42 @@ function nextActor(game: GameState): number | null {
   return game.activePlayer;
 }
 
+/** Drive a bot-vs-bot game to its end (or a stall) and return the final state. */
+function runBotGame(initial: GameState, maxSteps: number, fog: boolean): GameState {
+  let g = initial;
+  let lastTurnKey = "";
+  let alreadyOffered = false;
+  let stallStreak = 0;
+  for (let step = 0; step < maxSteps; step++) {
+    if (g.phase === "ENDED") break;
+    const actor = nextActor(g);
+    if (actor == null) break;
+    const turnKey = `${g.turnNumber}:${g.activePlayer}`;
+    if (turnKey !== lastTurnKey) {
+      lastTurnKey = turnKey;
+      alreadyOffered = false;
+    }
+    const cmd = pickCommand(fog ? applyFogMask(g, actor) : g, actor, alreadyOffered);
+    if (!cmd) {
+      stallStreak++;
+      if (stallStreak > 4) break;
+      continue;
+    }
+    if (cmd.type === "OFFER_TRADE" || cmd.type === "OFFER_BROADCAST_TRADE") {
+      alreadyOffered = true;
+    }
+    const r = applyCommand(g, actor, cmd);
+    if (!r.ok) {
+      throw new Error(
+        `Bot returned illegal command at step ${step}: ${r.error} (cmd=${JSON.stringify(cmd)}, phase=${g.phase})`,
+      );
+    }
+    g = r.value.state;
+    stallStreak = 0;
+  }
+  return g;
+}
+
 describe("bot full-game simulation", () => {
   it.each([1, 2, 3, 7, 11, 19, 42])(
     "completes a 2-bot game with a winner (seed=%d)",
@@ -178,4 +214,25 @@ describe("bot full-game simulation", () => {
     /** And the bots must have pushed into the fog, not huddled where they started. */
     expect(g.revealedHexes.length).toBeGreaterThan(startRevealed + 5);
   }, 90_000);
+
+  it.each(["random", "themed", "fixed"] as const)(
+    "completes a 4-bot game on the Israel map (terrain=%s)",
+    (mode) => {
+      const g0 = createGameState(4, 17, false, 10, "base", "shared", "rim", "israel", mode);
+      expect(g0.graph.hexCount).toBe(40);
+      const g = runBotGame(g0, 20000, false);
+      expect(g.phase).toBe("ENDED");
+      expect(g.winner).not.toBeNull();
+    },
+    120_000,
+  );
+
+  it("completes a Fog of War game on the Israel map and uncovers the board", () => {
+    const g0 = createGameState(4, 8, false, 10, "fog-of-war", "shared", "rim", "israel", "themed");
+    const startRevealed = g0.revealedHexes.length;
+    const g = runBotGame(g0, 22000, true);
+    expect(g.phase).toBe("ENDED");
+    expect(g.winner).not.toBeNull();
+    expect(g.revealedHexes.length).toBeGreaterThan(startRevealed + 5);
+  }, 150_000);
 });

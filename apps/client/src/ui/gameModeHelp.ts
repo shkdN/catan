@@ -33,3 +33,29 @@ export const FOG_VISIBILITY_HELP: HelpLine[] = [
     text: "discoveries are shared; a hex anyone uncovers becomes visible to everyone.",
   },
 ];
+
+/** Lobby help-tooltip copy for the board map selector and the Israel terrain modes. */
+
+export const MAP_VARIANT_HELP: HelpLine[] = [
+  {
+    text: "Israel — a 30-hex board shaped like the country, from the Galilee in the north down to Eilat.",
+  },
+  {
+    text: "Harbors line the Mediterranean coast and the Red Sea at Eilat.",
+  },
+];
+
+export const TERRAIN_MODE_HELP: HelpLine[] = [
+  {
+    label: "Random",
+    text: "resources and numbers are shuffled freely each game.",
+  },
+  {
+    label: "Themed regions",
+    text: "a desert-and-ore Negev, a green Galilee, a grain-belt coast — reshuffled each game.",
+  },
+  {
+    label: "Fixed thematic",
+    text: "one hand-designed layout, identical every game.",
+  },
+];

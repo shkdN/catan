@@ -4,6 +4,7 @@ import type {
   FogCoverage,
   FogVisibility,
   GameMode,
+  MapVariant,
   Resource,
 } from "@catan/shared";
 
@@ -52,6 +53,8 @@ export type GameState = {
   victoryPointsToWin: number;
   /** Selected game mode / board variant. */
   gameMode: GameMode;
+  /** Which board map this game is played on (board shape, harbors, terrain). */
+  mapVariant: MapVariant;
   /**
    * How much of a fog-of-war board starts shrouded — `"rim"` (centre revealed)
    * or `"full"` (blind opening). `"rim"` for base games.

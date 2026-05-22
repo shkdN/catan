@@ -7,7 +7,9 @@ import type {
   FogCoverage,
   FogVisibility,
   GameMode,
+  MapVariant,
   PlayerColorIndex,
+  TerrainMode,
 } from "@catan/shared";
 
 export type PersistedPlayer = {
@@ -33,6 +35,10 @@ export type PersistedRoom = {
   fogCoverage?: FogCoverage;
   /** Optional for back-compat with snapshots written before personal fog. */
   fogVisibility?: FogVisibility;
+  /** Optional for back-compat with snapshots written before selectable maps. */
+  mapVariant?: MapVariant;
+  /** Optional for back-compat with snapshots written before selectable maps. */
+  terrainMode?: TerrainMode;
   rollPhaseSecondsPerTurn: number | null;
   mainPhaseSecondsPerTurn: number | null;
   discardPhaseSecondsPerTurn: number | null;

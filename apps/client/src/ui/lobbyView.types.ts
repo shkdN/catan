@@ -3,8 +3,10 @@ import type {
   FogCoverage,
   FogVisibility,
   GameMode,
+  MapVariant,
   PlayerColorIndex,
   PublicRoomSummary,
+  TerrainMode,
 } from "@catan/shared";
 import type { ChatEntry } from "../chat/types";
 
@@ -24,6 +26,10 @@ export type HostControlsProps = {
   setFogCoverage: (v: FogCoverage) => void;
   fogVisibility: FogVisibility;
   setFogVisibility: (v: FogVisibility) => void;
+  mapVariant: MapVariant;
+  setMapVariant: (v: MapVariant) => void;
+  terrainMode: TerrainMode;
+  setTerrainMode: (v: TerrainMode) => void;
   roomRollPhaseSecondsPerTurn: number | null;
   roomMainPhaseSecondsPerTurn: number | null;
   roomDiscardPhaseSecondsPerTurn: number | null;
@@ -63,6 +69,10 @@ export type LobbyViewProps = {
   setFogCoverage: (v: FogCoverage) => void;
   fogVisibility: FogVisibility;
   setFogVisibility: (v: FogVisibility) => void;
+  mapVariant: MapVariant;
+  setMapVariant: (v: MapVariant) => void;
+  terrainMode: TerrainMode;
+  setTerrainMode: (v: TerrainMode) => void;
   roomRollPhaseSecondsPerTurn: number | null;
   roomMainPhaseSecondsPerTurn: number | null;
   roomDiscardPhaseSecondsPerTurn: number | null;

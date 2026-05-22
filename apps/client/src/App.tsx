@@ -11,12 +11,21 @@ import type {
   FogVisibility,
   GameCommand,
   GameMode,
+  MapVariant,
   PlayerColorIndex,
   PublicRoomSummary,
   Resource,
+  TerrainMode,
   WireServerMessage,
 } from "@catan/shared";
-import { FOG_COVERAGES, FOG_VISIBILITIES, GAME_MODES, RESOURCES } from "@catan/shared";
+import {
+  FOG_COVERAGES,
+  FOG_VISIBILITIES,
+  GAME_MODES,
+  MAP_VARIANTS,
+  RESOURCES,
+  TERRAIN_MODES,
+} from "@catan/shared";
 import type { GameState, SerializedGameState } from "@catan/engine";
 import {
   canPay,
@@ -145,6 +154,8 @@ export default function PlayApp() {
   const [gameMode, setGameMode] = useState<GameMode>("base");
   const [fogVisibility, setFogVisibility] = useState<FogVisibility>("shared");
   const [fogCoverage, setFogCoverage] = useState<FogCoverage>("rim");
+  const [mapVariant, setMapVariant] = useState<MapVariant>("standard");
+  const [terrainMode, setTerrainMode] = useState<TerrainMode>("random");
   const [roomRollPhaseSecondsPerTurn, setRoomRollPhaseSecondsPerTurn] = useState<number | null>(
     null,
   );
@@ -532,6 +543,26 @@ export default function PlayApp() {
     [socket, roomCode, playerIndex, game],
   );
 
+  const handleMapVariantChange = useCallback(
+    (v: MapVariant) => {
+      setMapVariant(v);
+      if (socket && roomCode && playerIndex === 0 && !game) {
+        socket.emit("msg", { type: "SET_ROOM_MAP_VARIANT", mapVariant: v });
+      }
+    },
+    [socket, roomCode, playerIndex, game],
+  );
+
+  const handleTerrainModeChange = useCallback(
+    (v: TerrainMode) => {
+      setTerrainMode(v);
+      if (socket && roomCode && playerIndex === 0 && !game) {
+        socket.emit("msg", { type: "SET_ROOM_TERRAIN_MODE", terrainMode: v });
+      }
+    },
+    [socket, roomCode, playerIndex, game],
+  );
+
   const emitPhaseTimers = useCallback(
     (roll: number | null, main: number | null, discard: number | null) => {
       if (socket && roomCode && playerIndex === 0 && !game) {
@@ -585,6 +616,8 @@ export default function PlayApp() {
       gameMode,
       fogVisibility,
       fogCoverage,
+      mapVariant,
+      terrainMode,
       boardSeed: Date.now(),
       victoryPointsToWin,
       rollPhaseSecondsPerTurn: roomRollPhaseSecondsPerTurn,
@@ -600,6 +633,8 @@ export default function PlayApp() {
     gameMode,
     fogVisibility,
     fogCoverage,
+    mapVariant,
+    terrainMode,
     victoryPointsToWin,
     roomRollPhaseSecondsPerTurn,
     roomMainPhaseSecondsPerTurn,
@@ -925,6 +960,12 @@ export default function PlayApp() {
         }
         if (m.roomFogCoverage && FOG_COVERAGES.includes(m.roomFogCoverage)) {
           setFogCoverage(m.roomFogCoverage);
+        }
+        if (m.roomMapVariant && MAP_VARIANTS.includes(m.roomMapVariant)) {
+          setMapVariant(m.roomMapVariant);
+        }
+        if (m.roomTerrainMode && TERRAIN_MODES.includes(m.roomTerrainMode)) {
+          setTerrainMode(m.roomTerrainMode);
         }
         if (m.roomRollPhaseSecondsPerTurn !== undefined) {
           setRoomRollPhaseSecondsPerTurn(m.roomRollPhaseSecondsPerTurn);
@@ -1594,6 +1635,10 @@ export default function PlayApp() {
                 setFogVisibility={handleFogVisibilityChange}
                 fogCoverage={fogCoverage}
                 setFogCoverage={handleFogCoverageChange}
+                mapVariant={mapVariant}
+                setMapVariant={handleMapVariantChange}
+                terrainMode={terrainMode}
+                setTerrainMode={handleTerrainModeChange}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
                 roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
                 roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
@@ -1659,6 +1704,10 @@ export default function PlayApp() {
                 setFogVisibility={handleFogVisibilityChange}
                 fogCoverage={fogCoverage}
                 setFogCoverage={handleFogCoverageChange}
+                mapVariant={mapVariant}
+                setMapVariant={handleMapVariantChange}
+                terrainMode={terrainMode}
+                setTerrainMode={handleTerrainModeChange}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
                 roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
                 roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}

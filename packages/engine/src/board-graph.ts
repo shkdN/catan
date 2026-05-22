@@ -1,4 +1,4 @@
-import type { Resource } from '@catan/shared'
+import type { MapVariant, Resource } from '@catan/shared'
 import { RESOURCES } from '@catan/shared'
 import { createRng, shuffleInPlace } from './rng.js'
 
@@ -26,6 +26,32 @@ export const STANDARD_HEX_AXIAL: readonly Axial[] = [
   { q: -2, r: 2 },
   { q: -1, r: 2 },
   { q: 0, r: 2 },
+] as const
+
+/**
+ * Israel map geometry (40 hexes, 16 rows) — a stylised silhouette of the
+ * country, laid out north (r = 0, the Galilee panhandle tip) to south
+ * (r = 15, the single-hex Eilat point). hexId is row-major. A single
+ * connected landmass: a panhandle finger, the Galilee, a 2-hex waist at
+ * r = 6-7, the central / Negev bulge, then a triangle tapering to Eilat.
+ */
+export const ISRAEL_HEX_AXIAL: readonly Axial[] = [
+  { q: 0, r: 0 }, //                                                      0     panhandle tip (Metula)
+  { q: -1, r: 1 }, //                                                     1     panhandle
+  { q: -2, r: 2 }, { q: -1, r: 2 }, //                                    2,3   upper Galilee
+  { q: -3, r: 3 }, { q: -2, r: 3 }, { q: -1, r: 3 }, //                   4-6   Galilee
+  { q: -4, r: 4 }, { q: -3, r: 4 }, { q: -2, r: 4 }, { q: -1, r: 4 }, //  7-10  Galilee (widest north)
+  { q: -5, r: 5 }, { q: -4, r: 5 }, { q: -3, r: 5 }, //                   11-13 Lower Galilee / Jezreel
+  { q: -5, r: 6 }, { q: -4, r: 6 }, //                                    14,15 Sharon (narrowing)
+  { q: -6, r: 7 }, { q: -5, r: 7 }, //                                    16,17 the waist
+  { q: -7, r: 8 }, { q: -6, r: 8 }, { q: -5, r: 8 }, //                   18-20 Gush Dan / Tel Aviv
+  { q: -8, r: 9 }, { q: -7, r: 9 }, { q: -6, r: 9 }, { q: -5, r: 9 }, //  21-24 central / Jerusalem
+  { q: -9, r: 10 }, { q: -8, r: 10 }, { q: -7, r: 10 }, { q: -6, r: 10 }, // 25-28 northern Negev
+  { q: -10, r: 11 }, { q: -9, r: 11 }, { q: -8, r: 11 }, { q: -7, r: 11 }, // 29-32 Negev
+  { q: -10, r: 12 }, { q: -9, r: 12 }, { q: -8, r: 12 }, //               33-35 Negev triangle
+  { q: -10, r: 13 }, { q: -9, r: 13 }, //                                 36,37 Negev / Arava
+  { q: -10, r: 14 }, //                                                   38    Arava
+  { q: -10, r: 15 }, //                                                   39    Eilat (the point)
 ] as const
 
 const AXIAL_DIRS: readonly Axial[] = [
@@ -68,12 +94,26 @@ export type HarborKind =
   | { type: 'generic' }
   | { type: 'specific'; resource: Resource }
 
+/**
+ * A harbor placement expressed map-relative: a coastal hex plus the axial
+ * direction that faces open sea. `buildBoardGraph` resolves each spec to the
+ * edge id of that hex side. Used by maps whose harbor positions are designed
+ * geometrically rather than pinned to fixed edge ids.
+ */
+export type HarborSpec = {
+  q: number
+  r: number
+  seaDir: 'E' | 'NE' | 'NW' | 'W' | 'SW' | 'SE'
+}
+
 export type BoardGraph = {
   hexCount: number
   /** hexId -> axial */
   hexAxial: readonly Axial[]
   /** axial string -> hexId or -1 */
   axialToHexId: ReadonlyMap<string, number>
+  /** Geographic centre hex — fog "rim" reveal origin and beginner-layout BFS root. */
+  centerHex: number
   vertexCount: number
   edgeCount: number
   /** vertex endpoints for each edge */
@@ -124,7 +164,70 @@ export const COLONIST_HARBOR_SIDE: Readonly<Record<number, 'top' | 'bottom' | 'l
   35: 'left',
 } as const
 
-export type BuildStandardBoardGraphOptions = {
+/**
+ * Israel harbor placements — the Mediterranean (west) coast plus a single
+ * harbor at Eilat on the Red Sea. The eastern side (the Jordan Rift) has no
+ * ports. Resolved to edge ids by `buildBoardGraph`; verified that no two land
+ * on edges sharing a settlement vertex.
+ */
+export const ISRAEL_HARBOR_SPECS: readonly HarborSpec[] = [
+  { q: 0, r: 0, seaDir: 'NW' }, //    hex 0  panhandle tip
+  { q: -2, r: 2, seaDir: 'W' }, //    hex 2  Galilee coast
+  { q: -4, r: 4, seaDir: 'W' }, //    hex 7  Haifa bay
+  { q: -5, r: 6, seaDir: 'W' }, //    hex 14 Carmel / Netanya
+  { q: -7, r: 8, seaDir: 'W' }, //    hex 18 Tel Aviv / Jaffa
+  { q: -9, r: 10, seaDir: 'W' }, //   hex 25 Ashkelon coast
+  { q: -10, r: 15, seaDir: 'SW' }, // hex 39 Eilat (Red Sea)
+]
+
+/** How a map places its harbors. */
+export type MapHarborConfig =
+  | { mode: 'fixedEdges'; edges: readonly number[] }
+  | { mode: 'specs'; specs: readonly HarborSpec[] }
+
+/**
+ * A board map: the hex geometry, the geographic centre hex, and harbor
+ * placement. Terrain and number-token generation for each map lives in
+ * `board-gen.ts` (keyed by `id`) — a `MapDefinition` is geometry only.
+ */
+export type MapDefinition = {
+  id: MapVariant
+  hexAxial: readonly Axial[]
+  centerAxial: Axial
+  harbor: MapHarborConfig
+}
+
+export const STANDARD_MAP_DEFINITION: MapDefinition = {
+  id: 'standard',
+  hexAxial: STANDARD_HEX_AXIAL,
+  centerAxial: { q: 0, r: 0 },
+  harbor: { mode: 'fixedEdges', edges: COLONIST_HARBOR_EDGES_CLOCKWISE },
+}
+
+export const ISRAEL_MAP_DEFINITION: MapDefinition = {
+  id: 'israel',
+  hexAxial: ISRAEL_HEX_AXIAL,
+  // Hex 19, the Gush Dan latitude — the board's centre of mass.
+  centerAxial: { q: -6, r: 8 },
+  harbor: { mode: 'specs', specs: ISRAEL_HARBOR_SPECS },
+}
+
+export const MAP_DEFINITIONS: Record<MapVariant, MapDefinition> = {
+  standard: STANDARD_MAP_DEFINITION,
+  israel: ISRAEL_MAP_DEFINITION,
+}
+
+/** seaDir name -> index into AXIAL_DIRS. */
+const SEA_DIR_INDEX: Record<HarborSpec['seaDir'], number> = {
+  E: 0,
+  NE: 1,
+  NW: 2,
+  W: 3,
+  SW: 4,
+  SE: 5,
+}
+
+export type BuildBoardGraphOptions = {
   /**
    * Shuffles which clockwise slots are 3:1 vs 2:1, and which resource each 2:1 shows.
    * Omitted → `createRng(0)` (deterministic for tests).
@@ -132,10 +235,51 @@ export type BuildStandardBoardGraphOptions = {
   harborResourceRng?: () => number
 }
 
-export function buildStandardBoardGraph(
-  options?: BuildStandardBoardGraphOptions,
+/**
+ * Validate a map's resolved harbor edges. Two Catan invariants, both
+ * programming errors if violated — throw loudly so tests catch a bad map at
+ * build time rather than producing an unfair or nonsensical board:
+ *  1. every harbor sits on a coastal edge (open sea on one side);
+ *  2. no two harbors share a settlement vertex.
+ */
+function validateHarbors(
+  edgeIds: readonly number[],
+  edgeVertices: ReadonlyArray<readonly [number, number]>,
+  edgeHexes: ReadonlyArray<readonly [number, number]>,
+  mapId: string,
+): void {
+  for (const eid of edgeIds) {
+    const hexes = edgeHexes[eid]
+    if (!edgeVertices[eid] || !hexes) {
+      throw new Error(`[${mapId}] harbor edge id ${eid} out of range`)
+    }
+    if (hexes[0] >= 0 && hexes[1] >= 0) {
+      throw new Error(`[${mapId}] harbor on edge ${eid} is not a coastal edge`)
+    }
+  }
+  for (let i = 0; i < edgeIds.length; i++) {
+    for (let j = i + 1; j < edgeIds.length; j++) {
+      const a = edgeVertices[edgeIds[i]!]!
+      const b = edgeVertices[edgeIds[j]!]!
+      if (a[0] === b[0] || a[0] === b[1] || a[1] === b[0] || a[1] === b[1]) {
+        throw new Error(
+          `[${mapId}] harbors on edges ${edgeIds[i]} and ${edgeIds[j]} share a vertex`,
+        )
+      }
+    }
+  }
+}
+
+/**
+ * Build the full board graph (vertices, edges, neighbours, harbors) for a map.
+ * Vertices and edges are derived geometrically from the hex axial layout, so
+ * any connected hex shape works — only the harbor placement is map-specific.
+ */
+export function buildBoardGraph(
+  mapDef: MapDefinition,
+  options?: BuildBoardGraphOptions,
 ): BoardGraph {
-  const hexAxial = STANDARD_HEX_AXIAL as unknown as Axial[]
+  const hexAxial = mapDef.hexAxial
   const axialToHexId = new Map<string, number>()
   hexAxial.forEach((a, id) => axialToHexId.set(axialKey(a), id))
 
@@ -144,7 +288,7 @@ export function buildStandardBoardGraph(
   const hexCorners: number[][] = hexAxial.map(() => [])
 
   for (let h = 0; h < hexAxial.length; h++) {
-    const center = axialToPixel(hexAxial[h], size)
+    const center = axialToPixel(hexAxial[h]!, size)
     for (let c = 0; c < 6; c++) {
       const p = hexCorner(center, c, size)
       const k = cornerKey(p)
@@ -153,7 +297,7 @@ export function buildStandardBoardGraph(
         vid = cornerToVertex.size
         cornerToVertex.set(k, vid)
       }
-      hexCorners[h].push(vid)
+      hexCorners[h]!.push(vid)
     }
   }
 
@@ -162,8 +306,8 @@ export function buildStandardBoardGraph(
 
   for (let h = 0; h < hexAxial.length; h++) {
     for (let c = 0; c < 6; c++) {
-      const v = hexCorners[h][c]
-      vertexHexes[v].push(h)
+      const v = hexCorners[h]![c]!
+      vertexHexes[v]!.push(h)
     }
   }
   for (const arr of vertexHexes) arr.sort((a, b) => a - b)
@@ -184,7 +328,7 @@ export function buildStandardBoardGraph(
       edgeVertices.push([v0, v1])
       edgeHexes.push([hexA, hexB])
     } else {
-      const cur = edgeHexes[eid]
+      const cur = edgeHexes[eid]!
       if (hexB >= 0 && cur[1] < 0) edgeHexes[eid] = [cur[0], hexB]
       else if (hexA >= 0 && cur[0] < 0) edgeHexes[eid] = [hexA, cur[1]]
     }
@@ -193,38 +337,68 @@ export function buildStandardBoardGraph(
 
   for (let h = 0; h < hexAxial.length; h++) {
     for (let c = 0; c < 6; c++) {
-      const v0 = hexCorners[h][c]
-      const v1 = hexCorners[h][(c + 1) % 6]
+      const v0 = hexCorners[h]![c]!
+      const v1 = hexCorners[h]![(c + 1) % 6]!
       // Side `c` runs between corner c and corner c+1; geometrically it faces
       // axial direction (6 - c) % 6 — NOT AXIAL_DIRS[c]. Using AXIAL_DIRS[c]
       // here paired each edge with the wrong neighbouring hex in `edgeHexes`.
-      const dir = AXIAL_DIRS[(6 - c) % 6]
-      const na = axialAdd(hexAxial[h], dir)
+      const dir = AXIAL_DIRS[(6 - c) % 6]!
+      const na = axialAdd(hexAxial[h]!, dir)
       const nh = axialToHexId.get(axialKey(na)) ?? -1
       const eid = addEdge(v0, v1, h, nh)
-      hexEdges[h][c] = eid
+      hexEdges[h]![c] = eid
     }
   }
 
   const neighbors: number[][] = hexAxial.map(() => [])
   for (let h = 0; h < hexAxial.length; h++) {
     for (const dir of AXIAL_DIRS) {
-      const na = axialAdd(hexAxial[h], dir)
+      const na = axialAdd(hexAxial[h]!, dir)
       const nh = axialToHexId.get(axialKey(na))
-      if (nh !== undefined) neighbors[h].push(nh)
+      if (nh !== undefined) neighbors[h]!.push(nh)
     }
   }
 
+  const centerHex = axialToHexId.get(axialKey(mapDef.centerAxial))
+  if (centerHex === undefined) {
+    throw new Error(
+      `[${mapDef.id}] centerAxial ${axialKey(mapDef.centerAxial)} is not a hex on this map`,
+    )
+  }
+
+  // Resolve the map's harbor edge ids — fixed for the standard board, derived
+  // from {hex, seaDir} specs for designed maps like Israel.
+  let harborEdges: number[]
+  if (mapDef.harbor.mode === 'fixedEdges') {
+    harborEdges = [...mapDef.harbor.edges]
+  } else {
+    harborEdges = mapDef.harbor.specs.map((spec) => {
+      const hid = axialToHexId.get(axialKey({ q: spec.q, r: spec.r }))
+      if (hid === undefined) {
+        throw new Error(
+          `[${mapDef.id}] harbor spec hex ${spec.q},${spec.r} is not on this map`,
+        )
+      }
+      const side = (6 - SEA_DIR_INDEX[spec.seaDir]) % 6
+      return hexEdges[hid]![side]!
+    })
+  }
+  validateHarbors(harborEdges, edgeVertices, edgeHexes, mapDef.id)
+
+  // Assign harbor kinds: up to one 2:1 per resource, the rest 3:1 generic;
+  // which slot is which is randomised. (Standard: 5 specific + 4 generic.)
   const harborOnEdge: (HarborKind | null)[] = edgeVertices.map(() => null)
   const hrng = options?.harborResourceRng ?? createRng(0)
   const deck = [...RESOURCES] as Resource[]
   shuffleInPlace(deck, hrng)
-  const slotOrder = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+  const slotOrder = harborEdges.map((_, i) => i)
   shuffleInPlace(slotOrder, hrng)
-  const genericAtSlot = new Set(slotOrder.slice(0, 4))
+  const specificCount = Math.min(RESOURCES.length, harborEdges.length)
+  const genericCount = harborEdges.length - specificCount
+  const genericAtSlot = new Set(slotOrder.slice(0, genericCount))
   let ri = 0
-  for (let s = 0; s < COLONIST_HARBOR_EDGES_CLOCKWISE.length; s++) {
-    const eid = COLONIST_HARBOR_EDGES_CLOCKWISE[s]!
+  for (let s = 0; s < harborEdges.length; s++) {
+    const eid = harborEdges[s]!
     harborOnEdge[eid] = genericAtSlot.has(s)
       ? { type: 'generic' }
       : { type: 'specific', resource: deck[ri++]! }
@@ -234,6 +408,7 @@ export function buildStandardBoardGraph(
     hexCount: hexAxial.length,
     hexAxial,
     axialToHexId,
+    centerHex,
     vertexCount,
     edgeCount: edgeVertices.length,
     edgeVertices,
@@ -252,6 +427,13 @@ export function buildStandardBoardGraph(
       Object.freeze([...n]),
     ) as readonly (readonly number[])[],
   }
+}
+
+/** Build the standard 19-hex Catan island. Thin wrapper over `buildBoardGraph`. */
+export function buildStandardBoardGraph(
+  options?: BuildBoardGraphOptions,
+): BoardGraph {
+  return buildBoardGraph(STANDARD_MAP_DEFINITION, options)
 }
 
 /**
@@ -295,5 +477,5 @@ export function hexesAdjacent(
   a: number,
   b: number,
 ): boolean {
-  return graph.neighbors[a].includes(b)
+  return graph.neighbors[a]!.includes(b)
 }

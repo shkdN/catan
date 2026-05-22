@@ -147,6 +147,7 @@ export function gameStateFromJson(raw: SerializedGameState): GameState {
     ...raw,
     firstPlayer: raw.firstPlayer ?? 0,
     gameMode: fog.gameMode,
+    mapVariant: raw.mapVariant ?? "standard",
     fogCoverage: fog.fogCoverage,
     fogVisibility: raw.fogVisibility ?? "shared",
     revealedHexes:

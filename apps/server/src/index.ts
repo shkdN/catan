@@ -22,9 +22,11 @@ import {
   FOG_VISIBILITIES,
   GAME_MODES,
   isFogMode,
+  MAP_VARIANTS,
   PLAYER_COLOR_SLOTS,
   RESOURCES,
   resolveFogMode,
+  TERRAIN_MODES,
   type ActionHint,
   type BotDifficulty,
   type DevCardKind,
@@ -32,8 +34,10 @@ import {
   type FogVisibility,
   type GameCommand,
   type GameMode,
+  type MapVariant,
   type PlayerColorIndex,
   type PublicRoomSummary,
+  type TerrainMode,
   type WireClientMessage,
   type WireServerMessage,
 } from "@catan/shared";
@@ -78,6 +82,10 @@ type Room = {
   victoryPointsToWin: number;
   /** Host lobby setting; must match START_GAME gameMode. */
   gameMode: GameMode;
+  /** Host lobby setting; must match START_GAME mapVariant. */
+  mapVariant: MapVariant;
+  /** Host lobby setting; must match START_GAME terrainMode (Israel map only). */
+  terrainMode: TerrainMode;
   /** Host lobby setting; must match START_GAME fogCoverage. */
   fogCoverage: FogCoverage;
   /** Host lobby setting; must match START_GAME fogVisibility. */
@@ -168,6 +176,8 @@ function snapshotRoomForPersistence(room: Room): Parameters<typeof persistence.s
     expectedPlayerCount: room.expectedPlayerCount,
     victoryPointsToWin: room.victoryPointsToWin,
     gameMode: room.gameMode,
+    mapVariant: room.mapVariant,
+    terrainMode: room.terrainMode,
     fogCoverage: room.fogCoverage,
     fogVisibility: room.fogVisibility,
     rollPhaseSecondsPerTurn: room.rollPhaseSecondsPerTurn,
@@ -211,6 +221,8 @@ function restoreRoomFromPersistence(p: PersistedRoom): Room {
     expectedPlayerCount: p.expectedPlayerCount,
     victoryPointsToWin: p.victoryPointsToWin,
     gameMode: fog.gameMode,
+    mapVariant: p.mapVariant ?? "standard",
+    terrainMode: p.terrainMode ?? "random",
     fogCoverage: fog.fogCoverage,
     fogVisibility: p.fogVisibility ?? "shared",
     rollPhaseSecondsPerTurn: p.rollPhaseSecondsPerTurn,
@@ -370,6 +382,8 @@ function emitRoomState(room: Room, io: Server): void {
     roomExpectedPlayers: room.game ? undefined : room.expectedPlayerCount,
     roomVictoryPointsToWin: room.game ? undefined : room.victoryPointsToWin,
     roomGameMode: room.game ? undefined : room.gameMode,
+    roomMapVariant: room.game ? undefined : room.mapVariant,
+    roomTerrainMode: room.game ? undefined : room.terrainMode,
     roomFogCoverage: room.game ? undefined : room.fogCoverage,
     roomFogVisibility: room.game ? undefined : room.fogVisibility,
     roomRollPhaseSecondsPerTurn: room.rollPhaseSecondsPerTurn,
@@ -866,6 +880,8 @@ io.on("connection", (socket) => {
         expectedPlayerCount: 4,
         victoryPointsToWin: 10,
         gameMode: "base",
+        mapVariant: "standard",
+        terrainMode: "random",
         fogCoverage: "rim",
         fogVisibility: "shared",
         rollPhaseSecondsPerTurn: null,
@@ -1288,6 +1304,64 @@ io.on("connection", (socket) => {
       }
       if (!FOG_VISIBILITIES.includes(raw.fogVisibility)) return;
       room.fogVisibility = raw.fogVisibility;
+      broadcastRoom(room, io);
+      return;
+    }
+
+    if (raw.type === "SET_ROOM_MAP_VARIANT") {
+      const sp = socketPlayer.get(socket.id);
+      if (!sp) {
+        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        return;
+      }
+      const room = rooms.get(sp.roomCode);
+      if (!room) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "That room no longer exists.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      if (sp.secret !== room.hostSecret) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        return;
+      }
+      if (room.game) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        return;
+      }
+      if (!MAP_VARIANTS.includes(raw.mapVariant)) return;
+      room.mapVariant = raw.mapVariant;
+      broadcastRoom(room, io);
+      return;
+    }
+
+    if (raw.type === "SET_ROOM_TERRAIN_MODE") {
+      const sp = socketPlayer.get(socket.id);
+      if (!sp) {
+        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        return;
+      }
+      const room = rooms.get(sp.roomCode);
+      if (!room) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "That room no longer exists.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      if (sp.secret !== room.hostSecret) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        return;
+      }
+      if (room.game) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        return;
+      }
+      if (!TERRAIN_MODES.includes(raw.terrainMode)) return;
+      room.terrainMode = raw.terrainMode;
       broadcastRoom(room, io);
       return;
     }
@@ -1873,6 +1947,24 @@ io.on("connection", (socket) => {
           } satisfies WireServerMessage);
           return;
         }
+        const reqMap = c.mapVariant ?? room.mapVariant;
+        if (reqMap !== room.mapVariant) {
+          socket.emit("msg", {
+            type: "ERROR",
+            code: "INVALID_COMMAND",
+            message: "Map does not match the host lobby (refresh or rejoin).",
+          } satisfies WireServerMessage);
+          return;
+        }
+        const reqTerrain = c.terrainMode ?? room.terrainMode;
+        if (reqTerrain !== room.terrainMode) {
+          socket.emit("msg", {
+            type: "ERROR",
+            code: "INVALID_COMMAND",
+            message: "Terrain layout does not match the host lobby (refresh or rejoin).",
+          } satisfies WireServerMessage);
+          return;
+        }
         clearPhaseTimersState(room);
         room.botTradeDeadlineMs = null;
         room.botLastOfferTurnKey = null;
@@ -1884,6 +1976,8 @@ io.on("connection", (socket) => {
           room.gameMode,
           room.fogVisibility,
           room.fogCoverage,
+          room.mapVariant,
+          room.terrainMode,
         );
         room.version = 1;
         room.lastAction = null;

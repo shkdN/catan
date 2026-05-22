@@ -73,6 +73,40 @@ export type FogVisibility = "shared" | "personal";
 
 export const FOG_VISIBILITIES: readonly FogVisibility[] = ["shared", "personal"];
 
+/**
+ * Selectable board map. `"standard"` is the classic 19-hex Catan island;
+ * `"israel"` is a 30-hex board shaped like the country of Israel. Independent
+ * of `GameMode` — any map can be played with or without fog of war. Extensible
+ * — append new maps here.
+ */
+export type MapVariant = "standard" | "israel";
+
+export const MAP_VARIANTS: readonly MapVariant[] = ["standard", "israel"];
+
+/** Human-readable lobby label for each board map. */
+export const MAP_VARIANT_LABELS: Record<MapVariant, string> = {
+  standard: "Standard",
+  israel: "Israel",
+};
+
+/**
+ * How the Israel map's terrain and number tokens are laid out. `"random"`
+ * shuffles a tile multiset across the whole board; `"themed"` biases each
+ * geographic region (a desert/ore-heavy Negev, a green Galilee, a grain-belt
+ * coast); `"fixed"` is one hand-authored deterministic layout. Only meaningful
+ * for the Israel map — the standard map uses its own `beginnerMap` toggle.
+ */
+export type TerrainMode = "random" | "themed" | "fixed";
+
+export const TERRAIN_MODES: readonly TerrainMode[] = ["random", "themed", "fixed"];
+
+/** Human-readable lobby label for each Israel terrain layout. */
+export const TERRAIN_MODE_LABELS: Record<TerrainMode, string> = {
+  random: "Random",
+  themed: "Themed regions",
+  fixed: "Fixed thematic",
+};
+
 export type GameCommand =
   | {
       type: "START_GAME";
@@ -93,6 +127,10 @@ export type GameCommand =
       fogCoverage?: FogCoverage;
       /** Host lobby setting; defaults to "shared" when omitted. Only meaningful for fog modes. */
       fogVisibility?: FogVisibility;
+      /** Host lobby setting; defaults to "standard" when omitted. Selects the board map. */
+      mapVariant?: MapVariant;
+      /** Host lobby setting; defaults to "random" when omitted. Only meaningful for the Israel map. */
+      terrainMode?: TerrainMode;
     }
   | { type: "PLACE_SETUP_SETTLEMENT"; vertexId: number }
   | { type: "PLACE_SETUP_ROAD"; edgeId: number }
@@ -251,6 +289,10 @@ export type WireServerMessage =
       roomFogCoverage?: FogCoverage;
       /** Lobby only: host’s selected fog reveal scope for START_GAME. */
       roomFogVisibility?: FogVisibility;
+      /** Lobby only: host’s selected board map for START_GAME. */
+      roomMapVariant?: MapVariant;
+      /** Lobby only: host’s selected Israel terrain layout for START_GAME. */
+      roomTerrainMode?: TerrainMode;
       /** Lobby and in-game: time limit for rolling (PRE_ROLL), or null for none. */
       roomRollPhaseSecondsPerTurn?: number | null;
       /** Lobby and in-game: time limit for the main phase (MAIN), or null for none. */
@@ -326,6 +368,8 @@ export type WireClientMessage =
   | { type: "SET_ROOM_GAME_MODE"; gameMode: GameMode }
   | { type: "SET_ROOM_FOG_COVERAGE"; fogCoverage: FogCoverage }
   | { type: "SET_ROOM_FOG_VISIBILITY"; fogVisibility: FogVisibility }
+  | { type: "SET_ROOM_MAP_VARIANT"; mapVariant: MapVariant }
+  | { type: "SET_ROOM_TERRAIN_MODE"; terrainMode: TerrainMode }
   | {
       type: "SET_ROOM_PHASE_TIMERS";
       rollPhaseSecondsPerTurn: number | null;
