@@ -442,6 +442,10 @@ export function computeGameVisualDeltas(
         // Production visuals already handled by the diff above. Hint exists
         // for symmetry / logs; no additional visual emission here.
         break;
+      case "discovery":
+        // Fog-of-war reveal. The pioneer reward surfaces via the resource
+        // diff and the game log; no dedicated card-fly animation.
+        break;
     }
   }
 

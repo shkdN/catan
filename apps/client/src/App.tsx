@@ -7,13 +7,16 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import type {
   ActionHint,
   BotDifficulty,
+  FogCoverage,
+  FogVisibility,
   GameCommand,
+  GameMode,
   PlayerColorIndex,
   PublicRoomSummary,
   Resource,
   WireServerMessage,
 } from "@catan/shared";
-import { RESOURCES } from "@catan/shared";
+import { FOG_COVERAGES, FOG_VISIBILITIES, GAME_MODES, RESOURCES } from "@catan/shared";
 import type { GameState, SerializedGameState } from "@catan/engine";
 import {
   canPay,
@@ -37,7 +40,7 @@ import { GameEventLog } from "./ui/GameEventLog";
 import { AppToast } from "./ui/AppToast";
 import { MapGameToast, type MapToast } from "./ui/MapGameToast";
 import { CardFlyOverlay } from "./ui/CardFlyOverlay";
-import { resolveFlightPoints } from "./ui/cardFlight/resolveFlightPoints";
+import { resolveEndpoint, resolveFlightPoints } from "./ui/cardFlight/resolveFlightPoints";
 import { useCardFlightManager } from "./ui/cardFlight/useCardFlightManager";
 import { MapDiscardOverlay } from "./ui/MapDiscardOverlay";
 import { MapStealChoiceOverlay } from "./ui/MapStealChoiceOverlay";
@@ -53,6 +56,7 @@ import { useMatchDuration } from "./hooks/useMatchDuration";
 import { computeGameVisualDeltas } from "./hooks/gameVisualDeltas/computeGameVisualDeltas";
 import {
   emptyGameVisualDeltas,
+  type CardFlyEvent,
   type GameVisualDeltas,
 } from "./hooks/gameVisualDeltas/types";
 import type { ChatEntry } from "./chat/types";
@@ -138,6 +142,9 @@ export default function PlayApp() {
   const [startCount, setStartCount] = useState<2 | 3 | 4>(4);
   const [victoryPointsToWin, setVictoryPointsToWin] = useState<number>(10);
   const [beginnerMap, setBeginnerMap] = useState(false);
+  const [gameMode, setGameMode] = useState<GameMode>("base");
+  const [fogVisibility, setFogVisibility] = useState<FogVisibility>("shared");
+  const [fogCoverage, setFogCoverage] = useState<FogCoverage>("rim");
   const [roomRollPhaseSecondsPerTurn, setRoomRollPhaseSecondsPerTurn] = useState<number | null>(
     null,
   );
@@ -495,6 +502,36 @@ export default function PlayApp() {
     [socket, roomCode, playerIndex, game],
   );
 
+  const handleGameModeChange = useCallback(
+    (v: GameMode) => {
+      setGameMode(v);
+      if (socket && roomCode && playerIndex === 0 && !game) {
+        socket.emit("msg", { type: "SET_ROOM_GAME_MODE", gameMode: v });
+      }
+    },
+    [socket, roomCode, playerIndex, game],
+  );
+
+  const handleFogVisibilityChange = useCallback(
+    (v: FogVisibility) => {
+      setFogVisibility(v);
+      if (socket && roomCode && playerIndex === 0 && !game) {
+        socket.emit("msg", { type: "SET_ROOM_FOG_VISIBILITY", fogVisibility: v });
+      }
+    },
+    [socket, roomCode, playerIndex, game],
+  );
+
+  const handleFogCoverageChange = useCallback(
+    (v: FogCoverage) => {
+      setFogCoverage(v);
+      if (socket && roomCode && playerIndex === 0 && !game) {
+        socket.emit("msg", { type: "SET_ROOM_FOG_COVERAGE", fogCoverage: v });
+      }
+    },
+    [socket, roomCode, playerIndex, game],
+  );
+
   const emitPhaseTimers = useCallback(
     (roll: number | null, main: number | null, discard: number | null) => {
       if (socket && roomCode && playerIndex === 0 && !game) {
@@ -545,6 +582,9 @@ export default function PlayApp() {
       type: "START_GAME",
       playerCount: startCount,
       beginnerMap,
+      gameMode,
+      fogVisibility,
+      fogCoverage,
       boardSeed: Date.now(),
       victoryPointsToWin,
       rollPhaseSecondsPerTurn: roomRollPhaseSecondsPerTurn,
@@ -557,6 +597,9 @@ export default function PlayApp() {
     showLobbyToast,
     send,
     beginnerMap,
+    gameMode,
+    fogVisibility,
+    fogCoverage,
     victoryPointsToWin,
     roomRollPhaseSecondsPerTurn,
     roomMainPhaseSecondsPerTurn,
@@ -874,6 +917,15 @@ export default function PlayApp() {
         ) {
           setVictoryPointsToWin(m.roomVictoryPointsToWin);
         }
+        if (m.roomGameMode && GAME_MODES.includes(m.roomGameMode)) {
+          setGameMode(m.roomGameMode);
+        }
+        if (m.roomFogVisibility && FOG_VISIBILITIES.includes(m.roomFogVisibility)) {
+          setFogVisibility(m.roomFogVisibility);
+        }
+        if (m.roomFogCoverage && FOG_COVERAGES.includes(m.roomFogCoverage)) {
+          setFogCoverage(m.roomFogCoverage);
+        }
         if (m.roomRollPhaseSecondsPerTurn !== undefined) {
           setRoomRollPhaseSecondsPerTurn(m.roomRollPhaseSecondsPerTurn);
         }
@@ -1185,9 +1237,44 @@ export default function PlayApp() {
     if (deltas.cardFlyEvents.length > 0) {
       const svg = boardSvgRef.current;
       const graph = game.graph;
-      cardFlights.enqueue(deltas.cardFlyEvents, (ev) =>
-        resolveFlightPoints(ev, { graph, svg, viewerIndex: viewerSeat }),
-      );
+      // Redirect pass: when a card is spent (an outgoing player→bank flight)
+      // and a matching card is still flying INTO that player's hand, curve the
+      // incoming card to the bank instead of landing it then re-launching it.
+      const toEnqueue: CardFlyEvent[] = [];
+      const usedIncoming = new Set<string>();
+      for (const ev of deltas.cardFlyEvents) {
+        if (svg && ev.from.kind === "player" && ev.to.kind === "bank") {
+          const spender = ev.from.player;
+          const incoming = cardFlights.flights.find(
+            (f) =>
+              f.status === "inflight" &&
+              !usedIncoming.has(f.id) &&
+              f.to.kind === "player" &&
+              f.to.player === spender &&
+              f.resource === ev.resource,
+          );
+          if (incoming) {
+            const bankPoint = resolveEndpoint(
+              { kind: "bank" },
+              ev.resource,
+              viewerSeat,
+              svg,
+              graph,
+            );
+            if (bankPoint) {
+              usedIncoming.add(incoming.id);
+              cardFlights.redirectToBank(incoming.id, bankPoint);
+              continue;
+            }
+          }
+        }
+        toEnqueue.push(ev);
+      }
+      if (toEnqueue.length > 0) {
+        cardFlights.enqueue(toEnqueue, (ev) =>
+          resolveFlightPoints(ev, { graph, svg, viewerIndex: viewerSeat }),
+        );
+      }
     }
     if (visualDeltasTimeoutRef.current != null) {
       window.clearTimeout(visualDeltasTimeoutRef.current);
@@ -1239,9 +1326,10 @@ export default function PlayApp() {
   );
 
   const dockProps = useMemo(() => {
-    if (!displayedGame || playerIndex === null) return null;
+    if (!game || !displayedGame || playerIndex === null) return null;
     return {
       game: displayedGame,
+      liveResources: game.resources[playerIndex]!,
       playerIndex,
       active: Boolean(active),
       send,
@@ -1269,6 +1357,7 @@ export default function PlayApp() {
       mainTimerPausedLeftMs,
     };
   }, [
+    game,
     displayedGame,
     playerIndex,
     active,
@@ -1499,6 +1588,12 @@ export default function PlayApp() {
                 setVictoryPointsToWin={handleVictoryPointsToWinChange}
                 beginnerMap={beginnerMap}
                 setBeginnerMap={setBeginnerMap}
+                gameMode={gameMode}
+                setGameMode={handleGameModeChange}
+                fogVisibility={fogVisibility}
+                setFogVisibility={handleFogVisibilityChange}
+                fogCoverage={fogCoverage}
+                setFogCoverage={handleFogCoverageChange}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
                 roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
                 roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
@@ -1558,6 +1653,12 @@ export default function PlayApp() {
                 setVictoryPointsToWin={handleVictoryPointsToWinChange}
                 beginnerMap={beginnerMap}
                 setBeginnerMap={setBeginnerMap}
+                gameMode={gameMode}
+                setGameMode={handleGameModeChange}
+                fogVisibility={fogVisibility}
+                setFogVisibility={handleFogVisibilityChange}
+                fogCoverage={fogCoverage}
+                setFogCoverage={handleFogCoverageChange}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
                 roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
                 roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
@@ -1628,6 +1729,7 @@ export default function PlayApp() {
                   viewerIndex={playerIndex ?? -1}
                   onCardTakeoff={cardFlights.markTakeoff}
                   onCardLanded={cardFlights.markLanded}
+                  onCardPosition={cardFlights.reportPosition}
                 />
                 <AnimatePresence>
                   {!isSpectator && game.tradeOffer ? (

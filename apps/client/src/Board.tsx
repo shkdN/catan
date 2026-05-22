@@ -397,6 +397,9 @@ function Board({
     [graph],
   );
 
+  /** Fog-of-war: hex ids the viewer cannot see (empty outside fog games). */
+  const fogSet = useMemo(() => new Set(state.fogHexes ?? []), [state.fogHexes]);
+
   const tradeDocks = useMemo(() => {
     const all = collectCoastalDocks(graph, HEX_SIZE, centers);
     return all.filter((d) => d.harbor);
@@ -641,6 +644,13 @@ function Board({
             />
           </pattern>
 
+          {/* Fog-of-war shroud fill for hexes the viewer has not uncovered. */}
+          <radialGradient id="fogTile" cx="0.5" cy="0.4" r="0.78">
+            <stop offset="0%" stopColor="#6f7e8d" />
+            <stop offset="55%" stopColor="#4b5663" />
+            <stop offset="100%" stopColor="#2b333d" />
+          </radialGradient>
+
           {hexPolygons.skin.map((pts, h) => (
             <clipPath key={`hex-clip-${h}`} id={`boardHexClip${h}`}>
               <polygon points={pts} />
@@ -858,6 +868,7 @@ function Board({
         {centers.map((c, h) => {
           const hi = highlightHexes.has(h);
           const prodFlash = visualDeltas.productionHexes.has(h);
+          const fogged = fogSet.has(h);
           const t = terrain[h] ?? "desert";
           const skinR = HEX_SIZE - 4;
           const img = hexTileImageRect(c.x, c.y, skinR);
@@ -865,16 +876,26 @@ function Board({
           return (
             <g key={`h${h}`}>
               <g clipPath={`url(#boardHexClip${h})`}>
-                <image
-                  className="board-svg-hex-skin"
-                  href={spriteHref(t)}
-                  x={img.x}
-                  y={img.y}
-                  width={img.width}
-                  height={img.height}
-                  preserveAspectRatio="xMidYMid slice"
-                  pointerEvents="none"
-                />
+                {fogged ? (
+                  <polygon
+                    className="board-svg-hex-skin"
+                    points={skinPts}
+                    fill="url(#fogTile)"
+                    stroke="none"
+                    pointerEvents="none"
+                  />
+                ) : (
+                  <image
+                    className="board-svg-hex-skin"
+                    href={spriteHref(t)}
+                    x={img.x}
+                    y={img.y}
+                    width={img.width}
+                    height={img.height}
+                    preserveAspectRatio="xMidYMid slice"
+                    pointerEvents="none"
+                  />
+                )}
                 {/* Soft dirt-colored fringe stamped along the tile's inner
                     perimeter, so the tile edge blends into the dirt ring
                     underneath instead of ending on a hard polygon line. */}
@@ -897,6 +918,22 @@ function Board({
                 pointerEvents="none"
                 opacity={isDark ? 0.12 : 0.2}
               />
+              {fogged ? (
+                <text
+                  className="board-hex-fog-mark"
+                  x={c.x}
+                  y={c.y + HEX_SIZE * 0.12}
+                  textAnchor="middle"
+                  fontSize={HEX_SIZE * 0.62}
+                  fontWeight="700"
+                  fontFamily='Cinzel, "DM Sans", system-ui, serif'
+                  fill="#c7d2de"
+                  opacity={0.85}
+                  pointerEvents="none"
+                >
+                  ?
+                </text>
+              ) : null}
               {hi ? (
                 <>
                   <polygon
@@ -1104,7 +1141,7 @@ function Board({
         </g>
 
         {centers.map((c, h) =>
-          pip[h] != null ? (
+          pip[h] != null && !fogSet.has(h) ? (
             <ChitPiece key={`chit${h}`} x={c.x} y={c.y} pip={pip[h]!} chitR={chitR} />
           ) : null,
         )}

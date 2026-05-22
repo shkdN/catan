@@ -28,7 +28,15 @@ import type { TradePartnerOption } from "./tradePopover/types";
 import { DevPlayPanel } from "./devStrip/DevPlayPanel";
 import { devKindLabel } from "./devStrip/devKindLabel";
 
-type Props = GameDockSharedProps;
+type Props = GameDockSharedProps & {
+  /**
+   * Authoritative local-player resources (engine state) — used for build
+   * affordability so a card is spendable the instant it is received, even
+   * while its fly-in animation is still playing. The animation-delayed
+   * `game.resources` is kept only for the resource-strip display.
+   */
+  liveResources: Record<Resource, number>;
+};
 
 export function GameDockBottomBar({
   game,
@@ -57,16 +65,19 @@ export function GameDockBottomBar({
   discardDraft,
   setDiscardDraft,
   discardNeed,
+  liveResources,
 }: Props) {
   const [openDevKind, setOpenDevKind] = useState<DevCardKind | null>(null);
   const [devListOpen, setDevListOpen] = useState(false);
   const devPopoverRootRef = useRef<HTMLDivElement>(null);
   const [tradeOpen, setTradeOpen] = useState(false);
   const myRes = game.resources[playerIndex]!;
-  const affordRoad = canPay(myRes, COST_ROAD);
-  const affordSettlement = canPay(myRes, COST_SETTLEMENT);
-  const affordCity = canPay(myRes, COST_CITY);
-  const affordDev = canPay(myRes, COST_DEV);
+  // Affordability reads the authoritative hand, not the animation-delayed
+  // `myRes` — a freshly-received card must be usable before its fly-in lands.
+  const affordRoad = canPay(liveResources, COST_ROAD);
+  const affordSettlement = canPay(liveResources, COST_SETTLEMENT);
+  const affordCity = canPay(liveResources, COST_CITY);
+  const affordDev = canPay(liveResources, COST_DEV);
   const hasSettlementToUpgrade = [...game.settlements.entries()].some(
     ([, pl]) => pl === playerIndex,
   );
@@ -124,7 +135,7 @@ export function GameDockBottomBar({
     setupPhase ||
     discardPhase ||
     rob;
-  const buildCostHand = discardPhase ? remainingHand : myRes;
+  const buildCostHand = discardPhase ? remainingHand : liveResources;
   const mustBeActive = !active;
 
   const preRoll = game.phase === "PRE_ROLL";

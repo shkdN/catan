@@ -9,7 +9,10 @@ import { WaxSealChip } from "./menu/WaxSealChip";
 import { LobbyPlayerRoster } from "./LobbyPlayerRoster";
 import { LobbyRoomChat } from "./LobbyRoomChat";
 import { LobbyGameSettingsPreview } from "./LobbyGameSettingsPreview";
+import { InfoTooltip } from "./InfoTooltip";
+import { FOG_COVERAGE_HELP, FOG_MODE_HELP, FOG_VISIBILITY_HELP } from "./gameModeHelp";
 import type { HostControlsProps, LobbyViewProps } from "./lobbyView.types";
+import { GAME_MODES, GAME_MODE_LABELS, isFogMode, type GameMode } from "@catan/shared";
 
 const VP_MIN = 3;
 const VP_MAX = 50;
@@ -41,6 +44,12 @@ function HostLobbyControls({
   setVictoryPointsToWin,
   beginnerMap,
   setBeginnerMap,
+  gameMode,
+  setGameMode,
+  fogCoverage,
+  setFogCoverage,
+  fogVisibility,
+  setFogVisibility,
   roomRollPhaseSecondsPerTurn,
   roomMainPhaseSecondsPerTurn,
   roomDiscardPhaseSecondsPerTurn,
@@ -99,6 +108,48 @@ function HostLobbyControls({
               <option value={4}>4 players</option>
             </Select>
           </label>
+          <label className="field">
+            <span>
+              Game mode
+              {isFogMode(gameMode) ? <InfoTooltip lines={FOG_MODE_HELP} /> : null}
+            </span>
+            <Select
+              value={gameMode}
+              onChange={(e) => setGameMode(e.target.value as GameMode)}
+            >
+              {GAME_MODES.map((m) => (
+                <option key={m} value={m}>
+                  {GAME_MODE_LABELS[m]}
+                </option>
+              ))}
+            </Select>
+          </label>
+          {isFogMode(gameMode) ? (
+            <>
+              <div className="switch-field lobby-switch-row">
+                <ToggleSwitch
+                  id={`${idPrefix}-fog-full`}
+                  checked={fogCoverage === "full"}
+                  onCheckedChange={(on) => setFogCoverage(on ? "full" : "rim")}
+                />
+                <label htmlFor={`${idPrefix}-fog-full`} className="switch-field-label">
+                  Full-map fog
+                  <InfoTooltip lines={FOG_COVERAGE_HELP} />
+                </label>
+              </div>
+              <div className="switch-field lobby-switch-row">
+                <ToggleSwitch
+                  id={`${idPrefix}-fog-personal`}
+                  checked={fogVisibility === "personal"}
+                  onCheckedChange={(on) => setFogVisibility(on ? "personal" : "shared")}
+                />
+                <label htmlFor={`${idPrefix}-fog-personal`} className="switch-field-label">
+                  Personal fog
+                  <InfoTooltip lines={FOG_VISIBILITY_HELP} />
+                </label>
+              </div>
+            </>
+          ) : null}
           <label className="field">
             <span>Victory points</span>
             <div className="lobby-vp-stepper">
@@ -248,6 +299,12 @@ function InRoomLobbyCard({
   setVictoryPointsToWin,
   beginnerMap,
   setBeginnerMap,
+  gameMode,
+  setGameMode,
+  fogCoverage,
+  setFogCoverage,
+  fogVisibility,
+  setFogVisibility,
   onStartGame,
   roomRollPhaseSecondsPerTurn,
   roomMainPhaseSecondsPerTurn,
@@ -282,6 +339,12 @@ function InRoomLobbyCard({
   | "setVictoryPointsToWin"
   | "beginnerMap"
   | "setBeginnerMap"
+  | "gameMode"
+  | "setGameMode"
+  | "fogCoverage"
+  | "setFogCoverage"
+  | "fogVisibility"
+  | "setFogVisibility"
   | "roomRollPhaseSecondsPerTurn"
   | "roomMainPhaseSecondsPerTurn"
   | "roomDiscardPhaseSecondsPerTurn"
@@ -346,6 +409,9 @@ function InRoomLobbyCard({
                 startCount={startCount}
                 victoryPointsToWin={victoryPointsToWin}
                 beginnerMap={beginnerMap}
+                gameMode={gameMode}
+                fogCoverage={fogCoverage}
+                fogVisibility={fogVisibility}
                 roomPublic={roomPublic}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
                 roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
@@ -378,6 +444,12 @@ function InRoomLobbyCard({
                 setVictoryPointsToWin={setVictoryPointsToWin}
                 beginnerMap={beginnerMap}
                 setBeginnerMap={setBeginnerMap}
+                gameMode={gameMode}
+                setGameMode={setGameMode}
+                fogCoverage={fogCoverage}
+                setFogCoverage={setFogCoverage}
+                fogVisibility={fogVisibility}
+                setFogVisibility={setFogVisibility}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
                 roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
                 roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
@@ -418,6 +490,12 @@ function LobbyHomePanel({
   setVictoryPointsToWin,
   beginnerMap,
   setBeginnerMap,
+  gameMode,
+  setGameMode,
+  fogCoverage,
+  setFogCoverage,
+  fogVisibility,
+  setFogVisibility,
   onStartGame,
   roomRollPhaseSecondsPerTurn,
   roomMainPhaseSecondsPerTurn,
@@ -459,6 +537,12 @@ function LobbyHomePanel({
         setVictoryPointsToWin={setVictoryPointsToWin}
         beginnerMap={beginnerMap}
         setBeginnerMap={setBeginnerMap}
+        gameMode={gameMode}
+        setGameMode={setGameMode}
+        fogCoverage={fogCoverage}
+        setFogCoverage={setFogCoverage}
+        fogVisibility={fogVisibility}
+        setFogVisibility={setFogVisibility}
         roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
         roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
         roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
@@ -541,6 +625,12 @@ export function LobbyView({ roomCardOnly = false, ...rest }: LobbyViewProps) {
         setVictoryPointsToWin={rest.setVictoryPointsToWin}
         beginnerMap={rest.beginnerMap}
         setBeginnerMap={rest.setBeginnerMap}
+        gameMode={rest.gameMode}
+        setGameMode={rest.setGameMode}
+        fogCoverage={rest.fogCoverage}
+        setFogCoverage={rest.setFogCoverage}
+        fogVisibility={rest.fogVisibility}
+        setFogVisibility={rest.setFogVisibility}
         roomRollPhaseSecondsPerTurn={rest.roomRollPhaseSecondsPerTurn}
         roomMainPhaseSecondsPerTurn={rest.roomMainPhaseSecondsPerTurn}
         roomDiscardPhaseSecondsPerTurn={rest.roomDiscardPhaseSecondsPerTurn}

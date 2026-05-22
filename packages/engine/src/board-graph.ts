@@ -195,7 +195,10 @@ export function buildStandardBoardGraph(
     for (let c = 0; c < 6; c++) {
       const v0 = hexCorners[h][c]
       const v1 = hexCorners[h][(c + 1) % 6]
-      const dir = AXIAL_DIRS[c]
+      // Side `c` runs between corner c and corner c+1; geometrically it faces
+      // axial direction (6 - c) % 6 — NOT AXIAL_DIRS[c]. Using AXIAL_DIRS[c]
+      // here paired each edge with the wrong neighbouring hex in `edgeHexes`.
+      const dir = AXIAL_DIRS[(6 - c) % 6]
       const na = axialAdd(hexAxial[h], dir)
       const nh = axialToHexId.get(axialKey(na)) ?? -1
       const eid = addEdge(v0, v1, h, nh)

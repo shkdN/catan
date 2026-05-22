@@ -51,6 +51,8 @@ export type BotContext = {
   vpRemaining: number;
   /** Resource scarcity in bank: low = scarce. */
   bankScarcity: Record<Resource, number>;
+  /** Shrouded fog-of-war hex ids (empty for base games and fully-revealed boards). */
+  fogHexes: ReadonlySet<number>;
   /** Self's strategy archetype based on current production mix. */
   archetype: StrategyArchetype;
   /** Per-player opponent inference (length = playerCount; self entry is informational). */
@@ -217,6 +219,8 @@ export function buildBotContext(
   for (const r of RESOURCES) {
     bankScarcity[r] = Math.max(0, 1 - (g.bank[r] ?? 0) / 19);
   }
+  /** Shrouded hexes from the fog mask (undefined/empty for base games). */
+  const fogHexes = new Set<number>(g.fogHexes ?? []);
   const archetype = computeArchetype(pips[selfIndex]!);
   const opponents: OpponentInsight[] = Array.from(
     { length: g.playerCount },
@@ -240,6 +244,7 @@ export function buildBotContext(
     ports,
     vpRemaining,
     bankScarcity,
+    fogHexes,
     archetype,
     opponents,
     inSetup,

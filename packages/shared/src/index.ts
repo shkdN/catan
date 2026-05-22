@@ -16,6 +16,63 @@ export type BotDifficulty = "easy" | "hard" | "ai";
 
 export const BOT_DIFFICULTIES: BotDifficulty[] = ["easy", "hard", "ai"];
 
+/**
+ * Selectable game mode / board variant. `"base"` is standard Catan;
+ * `"fog-of-war"` shrouds the board. How much of it starts shrouded is the
+ * separate `FogCoverage` setting. Extensible — append new modes here.
+ */
+export type GameMode = "base" | "fog-of-war";
+
+export const GAME_MODES: readonly GameMode[] = ["base", "fog-of-war"];
+
+/** Human-readable lobby label for each game mode. */
+export const GAME_MODE_LABELS: Record<GameMode, string> = {
+  base: "Standard",
+  "fog-of-war": "Fog of War",
+};
+
+/** True for any fog-of-war variant (the board starts shrouded). */
+export function isFogMode(mode: GameMode): boolean {
+  return mode === "fog-of-war";
+}
+
+/**
+ * How much of a fog-of-war board starts shrouded. `"rim"` reveals the centre
+ * hex and its ring; `"full"` reveals nothing but the desert, so even the
+ * opening placements are blind. Ignored for `"base"` games.
+ */
+export type FogCoverage = "rim" | "full";
+
+export const FOG_COVERAGES: readonly FogCoverage[] = ["rim", "full"];
+
+/**
+ * Back-compat: the pre-split full-map fog used a dedicated `"fog-of-war-full"`
+ * game mode. It is now `gameMode: "fog-of-war"` + `fogCoverage: "full"`. Maps a
+ * persisted/legacy game-mode string onto the current (gameMode, fogCoverage) pair.
+ */
+export function resolveFogMode(
+  rawGameMode: string | undefined,
+  rawFogCoverage: FogCoverage | undefined,
+): { gameMode: GameMode; fogCoverage: FogCoverage } {
+  if (rawGameMode === "fog-of-war-full") {
+    return { gameMode: "fog-of-war", fogCoverage: "full" };
+  }
+  return {
+    gameMode: rawGameMode === "fog-of-war" ? "fog-of-war" : "base",
+    fogCoverage: rawFogCoverage ?? "rim",
+  };
+}
+
+/**
+ * Fog reveal scope, for fog-of-war games. `"shared"` (the default) uncovers a
+ * hex globally — any player's road or settlement reveals it for everyone.
+ * `"personal"` keeps each player's map private: a hex is visible to a player
+ * only where that player's own pieces touch it. Ignored for `"base"` games.
+ */
+export type FogVisibility = "shared" | "personal";
+
+export const FOG_VISIBILITIES: readonly FogVisibility[] = ["shared", "personal"];
+
 export type GameCommand =
   | {
       type: "START_GAME";
@@ -30,6 +87,12 @@ export type GameCommand =
       mainPhaseSecondsPerTurn?: number | null;
       /** Host lobby setting; null = no shared time limit for the discard-after-7 step. */
       discardPhaseSecondsPerTurn?: number | null;
+      /** Host lobby setting; defaults to "base" when omitted. */
+      gameMode?: GameMode;
+      /** Host lobby setting; defaults to "rim" when omitted. Only meaningful for fog modes. */
+      fogCoverage?: FogCoverage;
+      /** Host lobby setting; defaults to "shared" when omitted. Only meaningful for fog modes. */
+      fogVisibility?: FogVisibility;
     }
   | { type: "PLACE_SETUP_SETTLEMENT"; vertexId: number }
   | { type: "PLACE_SETUP_ROAD"; edgeId: number }
@@ -163,6 +226,12 @@ export type ActionHint =
   | {
       kind: "production";
       perHex: { hex: number; resource: Resource }[];
+    }
+  | {
+      kind: "discovery";
+      player: number;
+      /** Hexes uncovered by this build; `resource` is the pioneer reward, null for desert. */
+      hexes: { hexId: number; resource: Resource | null }[];
     };
 
 export type WireServerMessage =
@@ -176,6 +245,12 @@ export type WireServerMessage =
       roomExpectedPlayers?: 2 | 3 | 4;
       /** Lobby only: host’s “Victory points to win” setting for START_GAME. */
       roomVictoryPointsToWin?: number;
+      /** Lobby only: host’s selected game mode for START_GAME. */
+      roomGameMode?: GameMode;
+      /** Lobby only: host’s selected fog coverage for START_GAME. */
+      roomFogCoverage?: FogCoverage;
+      /** Lobby only: host’s selected fog reveal scope for START_GAME. */
+      roomFogVisibility?: FogVisibility;
       /** Lobby and in-game: time limit for rolling (PRE_ROLL), or null for none. */
       roomRollPhaseSecondsPerTurn?: number | null;
       /** Lobby and in-game: time limit for the main phase (MAIN), or null for none. */
@@ -248,6 +323,9 @@ export type WireClientMessage =
   | { type: "SET_ROOM_PUBLIC"; isPublic: boolean }
   | { type: "SET_ROOM_EXPECTED_PLAYERS"; expectedPlayerCount: 2 | 3 | 4 }
   | { type: "SET_ROOM_VICTORY_POINTS_TO_WIN"; victoryPointsToWin: number }
+  | { type: "SET_ROOM_GAME_MODE"; gameMode: GameMode }
+  | { type: "SET_ROOM_FOG_COVERAGE"; fogCoverage: FogCoverage }
+  | { type: "SET_ROOM_FOG_VISIBILITY"; fogVisibility: FogVisibility }
   | {
       type: "SET_ROOM_PHASE_TIMERS";
       rollPhaseSecondsPerTurn: number | null;

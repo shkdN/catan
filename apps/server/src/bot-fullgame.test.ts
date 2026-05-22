@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyCommand, createGameState } from "@catan/engine";
+import { applyCommand, applyFogMask, createGameState } from "@catan/engine";
 import type { GameCommand, GameState } from "@catan/engine";
 import { botConfigFor } from "./bot-config.js";
 import { chooseBotCommand, chooseBotDiscard } from "./bot-policy.js";
@@ -134,4 +134,48 @@ describe("bot full-game simulation", () => {
     expect(g.phase).toBe("ENDED");
     expect(g.winner).not.toBeNull();
   }, 60_000);
+
+  it("bots expand and uncover the board in a Fog of War game", () => {
+    let g = createGameState(4, 5, false, 10, "fog-of-war");
+    const startRevealed = g.revealedHexes.length;
+    const maxSteps = 16000;
+    let lastTurnKey = "";
+    let alreadyOffered = false;
+    let stallStreak = 0;
+
+    for (let step = 0; step < maxSteps; step++) {
+      if (g.phase === "ENDED") break;
+      const actor = nextActor(g);
+      if (actor == null) break;
+      const turnKey = `${g.turnNumber}:${g.activePlayer}`;
+      if (turnKey !== lastTurnKey) {
+        lastTurnKey = turnKey;
+        alreadyOffered = false;
+      }
+      /** Bots decide from the fog-masked board, exactly as the server does. */
+      const cmd = pickCommand(applyFogMask(g, actor), actor, alreadyOffered);
+      if (!cmd) {
+        stallStreak++;
+        if (stallStreak > 4) break;
+        continue;
+      }
+      if (cmd.type === "OFFER_TRADE" || cmd.type === "OFFER_BROADCAST_TRADE") {
+        alreadyOffered = true;
+      }
+      const r = applyCommand(g, actor, cmd);
+      if (!r.ok) {
+        throw new Error(
+          `Bot returned illegal command at step ${step}: ${r.error} (cmd=${JSON.stringify(cmd)}, phase=${g.phase})`,
+        );
+      }
+      g = r.value.state;
+      stallStreak = 0;
+    }
+
+    /** The game must finish — fog-blind bots stall out in the centre instead. */
+    expect(g.phase).toBe("ENDED");
+    expect(g.winner).not.toBeNull();
+    /** And the bots must have pushed into the fog, not huddled where they started. */
+    expect(g.revealedHexes.length).toBeGreaterThan(startRevealed + 5);
+  }, 90_000);
 });

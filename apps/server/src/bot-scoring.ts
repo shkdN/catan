@@ -23,11 +23,31 @@ function terrainResource(t: Terrain): Resource | null {
   return t === "desert" ? null : (t as Resource);
 }
 
-/** Pip total per resource at this vertex (sum of pip weights). */
+/**
+ * Expected pip-weight of a shrouded fog-of-war hex. A shrouded hex is always a
+ * numbered resource hex — the desert is never fogged (`applyFogMask` keeps it
+ * visible as a landmark) — so the average pip-weight over the 18 numbered
+ * hexes is 58/18 ≈ 3.2. Trimmed to 3.0 for risk-aversion (the number could be
+ * a weak 2/12, and the unknown resource cannot anchor a city/road kit).
+ */
+const FOG_HEX_EXPECTED_PIPS = 3.0;
+
+/**
+ * Pip total per resource at this vertex (sum of pip weights). A shrouded
+ * fog-of-war hex (`fog.has(h)`) has unknown terrain/number, so it contributes
+ * expected production via `fogPips` rather than a per-resource amount.
+ */
 function vertexPipsByResource(
   game: GameState,
   vertexId: number,
-): { byRes: Record<Resource, number>; on68: number; nonDesertHexes: number } {
+  fog: ReadonlySet<number>,
+): {
+  byRes: Record<Resource, number>;
+  on68: number;
+  nonDesertHexes: number;
+  fogPips: number;
+  fogHexCount: number;
+} {
   const byRes: Record<Resource, number> = {
     wood: 0,
     brick: 0,
@@ -37,7 +57,17 @@ function vertexPipsByResource(
   };
   let on68 = 0;
   let nonDesertHexes = 0;
+  let fogPips = 0;
+  let fogHexCount = 0;
   for (const h of game.graph.vertexHexes[vertexId] ?? []) {
+    if (fog.has(h)) {
+      /** Shrouded hex: unknown resource hex. Still land — count it toward
+       *  `nonDesertHexes` so a fog-frontier spot dodges the coast penalty. */
+      fogHexCount++;
+      nonDesertHexes++;
+      fogPips += FOG_HEX_EXPECTED_PIPS;
+      continue;
+    }
     const r = terrainResource(game.terrain[h]!);
     const num = game.number[h];
     if (r) {
@@ -47,7 +77,19 @@ function vertexPipsByResource(
       if (num === 6 || num === 8) on68++;
     }
   }
-  return { byRes, on68, nonDesertHexes };
+  return { byRes, on68, nonDesertHexes, fogPips, fogHexCount };
+}
+
+/** True when the vertex touches at least one shrouded fog-of-war hex. */
+function vertexTouchesFog(
+  game: GameState,
+  vertexId: number,
+  fog: ReadonlySet<number>,
+): boolean {
+  for (const h of game.graph.vertexHexes[vertexId] ?? []) {
+    if (fog.has(h)) return true;
+  }
+  return false;
 }
 
 /** Look up a port (harbor) at a vertex without requiring ownership. */
@@ -117,18 +159,27 @@ export function scoreSettlementVertex(
 ): number {
   const vals = values ?? resourceValues(game, selfIndex, ctx);
   const cfg = ctx?.config;
+  const fog: ReadonlySet<number> = ctx?.fogHexes ?? new Set(game.fogHexes ?? []);
 
-  const { byRes, on68, nonDesertHexes } = vertexPipsByResource(game, vertexId);
-  const totalPips = RESOURCES.reduce((acc, r) => acc + byRes[r], 0);
+  const { byRes, on68, nonDesertHexes, fogPips, fogHexCount } =
+    vertexPipsByResource(game, vertexId, fog);
+  const totalPips = RESOURCES.reduce((acc, r) => acc + byRes[r], 0) + fogPips;
 
   const distinct: Resource[] = RESOURCES.filter((r) => byRes[r] > 0);
-  const diversity = distinct.length;
+  /** Shrouded hexes are unknown resources — credit them toward diversity so a
+   *  fog-frontier spot is not undervalued or mis-penalised as mono-resource. */
+  const diversity = Math.min(3, distinct.length + fogHexCount);
 
   let score = 0;
 
   /** Production: weighted by per-resource value. */
   for (const r of RESOURCES) {
     score += byRes[r] * (1 + vals[r] * 0.6) * (cfg?.pipWeight ?? 1);
+  }
+  /** Shrouded-hex production: an unknown resource valued at the board average. */
+  if (fogPips > 0) {
+    const avgVal = RESOURCES.reduce((a, r) => a + vals[r], 0) / RESOURCES.length;
+    score += fogPips * (1 + avgVal * 0.6) * (cfg?.pipWeight ?? 1);
   }
 
   /** 18-pip aspiration: total pip-weight matters non-linearly. */
@@ -181,6 +232,10 @@ export function scoreSettlementVertex(
   /** Expansion lanes (room to grow). */
   const lanes = expansionLanes(game, vertexId);
   score += lanes * (cfg?.expansionWeight ?? 0.4);
+
+  /** Fog-of-war exploration: settling the shrouded frontier reveals hexes and
+   *  can earn the pioneer bonus for first uncovering a producing hex. */
+  if (fogHexCount > 0 && cfg) score += fogHexCount * cfg.explorationWeight;
 
   /** Coast penalty: <3 hexes touching = much weaker spot, brutal without port. */
   if (nonDesertHexes < 3 && cfg) {
@@ -366,17 +421,29 @@ export function roadIsWorthBuilding(
     if (rivalMax + 1 >= myRoads) return true;
   }
 
-  /** 2. The road must actually open a meaningful settlement vertex. */
   const edge = game.graph.edgeVertices[edgeId];
   if (!edge) return false;
   const [a, b] = edge;
+
+  /** 2. Fog-of-war: a road onto the shrouded frontier is worth it on its own —
+   *  it reveals hexes and can win the pioneer bonus, even before settling there
+   *  is affordable. */
+  if (
+    ctx.fogHexes.size > 0 &&
+    (vertexTouchesFog(game, a, ctx.fogHexes) ||
+      vertexTouchesFog(game, b, ctx.fogHexes))
+  ) {
+    return true;
+  }
+
+  /** 3. Otherwise the road must open a meaningful settlement vertex. */
   const vals = resourceValues(game, selfIndex, ctx);
   const sA = openVertexScore(game, a, selfIndex, vals, ctx);
   const sB = openVertexScore(game, b, selfIndex, vals, ctx);
   const bestVtxScore = Math.max(sA ?? 0, sB ?? 0);
   if (bestVtxScore < 5.5) return false;
 
-  /** 3. We must be able to settle it relatively soon — close to settlement materials. */
+  /** 4. We must be able to settle it relatively soon — close to settlement materials. */
   const have = game.resources[selfIndex]!;
   const matsHave = (have.wood >= 1 ? 1 : 0)
     + (have.brick >= 1 ? 1 : 0)
