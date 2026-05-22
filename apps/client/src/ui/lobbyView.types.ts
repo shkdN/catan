@@ -3,8 +3,11 @@ import type {
   FogCoverage,
   FogVisibility,
   GameMode,
+  MapVariant,
   PlayerColorIndex,
+  PlayerCount,
   PublicRoomSummary,
+  TerrainMode,
 } from "@catan/shared";
 import type { ChatEntry } from "../chat/types";
 
@@ -12,8 +15,8 @@ export type HostControlsProps = {
   idPrefix: string;
   roomPublic: boolean;
   onSetRoomPublic: (isPublic: boolean) => void;
-  startCount: 2 | 3 | 4;
-  setStartCount: (v: 2 | 3 | 4) => void;
+  startCount: PlayerCount;
+  setStartCount: (v: PlayerCount) => void;
   victoryPointsToWin: number;
   setVictoryPointsToWin: (v: number) => void;
   beginnerMap: boolean;
@@ -24,6 +27,10 @@ export type HostControlsProps = {
   setFogCoverage: (v: FogCoverage) => void;
   fogVisibility: FogVisibility;
   setFogVisibility: (v: FogVisibility) => void;
+  mapVariant: MapVariant;
+  setMapVariant: (v: MapVariant) => void;
+  terrainMode: TerrainMode;
+  setTerrainMode: (v: TerrainMode) => void;
   roomRollPhaseSecondsPerTurn: number | null;
   roomMainPhaseSecondsPerTurn: number | null;
   roomDiscardPhaseSecondsPerTurn: number | null;
@@ -51,8 +58,8 @@ export type LobbyViewProps = {
   onCreateRoom: () => void;
   onKickPlayer: (playerIndex: number) => void;
   onLeave: () => void;
-  startCount: 2 | 3 | 4;
-  setStartCount: (v: 2 | 3 | 4) => void;
+  startCount: PlayerCount;
+  setStartCount: (v: PlayerCount) => void;
   victoryPointsToWin: number;
   setVictoryPointsToWin: (v: number) => void;
   beginnerMap: boolean;
@@ -63,6 +70,10 @@ export type LobbyViewProps = {
   setFogCoverage: (v: FogCoverage) => void;
   fogVisibility: FogVisibility;
   setFogVisibility: (v: FogVisibility) => void;
+  mapVariant: MapVariant;
+  setMapVariant: (v: MapVariant) => void;
+  terrainMode: TerrainMode;
+  setTerrainMode: (v: TerrainMode) => void;
   roomRollPhaseSecondsPerTurn: number | null;
   roomMainPhaseSecondsPerTurn: number | null;
   roomDiscardPhaseSecondsPerTurn: number | null;

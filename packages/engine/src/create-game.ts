@@ -4,11 +4,14 @@ import type {
   FogCoverage,
   FogVisibility,
   GameMode,
+  MapVariant,
+  PlayerCount,
   Resource,
   Terrain,
+  TerrainMode,
 } from "@catan/shared";
 import type { DevPlayedByKind } from "./game-types.js";
-import { buildStandardBoardGraph, type BoardGraph } from "./board-graph.js";
+import { buildBoardGraph, MAP_DEFINITIONS, type BoardGraph } from "./board-graph.js";
 import { generateBoard } from "./board-gen.js";
 import { createRng, shuffleInPlace } from "./rng.js";
 import type { GameState } from "./game-types.js";
@@ -17,12 +20,18 @@ function emptyDevPlayedRow(): DevPlayedByKind {
   return { knight: 0, vp: 0, monopoly: 0, year_of_plenty: 0, road_building: 0 };
 }
 
-function buildDevDeck(rng: () => number): DevCardKind[] {
+/**
+ * Development-card deck. The 25-card base deck (≤4 players) scales to a
+ * 34-card deck for 5–6-player games so it does not run dry, mirroring
+ * Catan's 5–6 player extension.
+ */
+function buildDevDeck(rng: () => number, playerCount: PlayerCount): DevCardKind[] {
+  const big = playerCount >= 5;
   const deck: DevCardKind[] = [
-    ...Array(14).fill("knight"),
-    ...Array(5).fill("vp"),
-    ...Array(2).fill("monopoly"),
-    ...Array(2).fill("year_of_plenty"),
+    ...Array(big ? 20 : 14).fill("knight"),
+    ...Array(big ? 6 : 5).fill("vp"),
+    ...Array(big ? 3 : 2).fill("monopoly"),
+    ...Array(big ? 3 : 2).fill("year_of_plenty"),
     ...Array(2).fill("road_building"),
   ] as DevCardKind[];
   shuffleInPlace(deck, rng);
@@ -47,7 +56,7 @@ function initialRevealedHexes(
   }
   const revealed = new Set<number>();
   if (fogCoverage === "rim") {
-    const center = graph.axialToHexId.get("0,0") ?? 9;
+    const center = graph.centerHex;
     revealed.add(center);
     for (const n of graph.neighbors[center]!) revealed.add(n);
   }
@@ -58,18 +67,20 @@ function initialRevealedHexes(
 }
 
 export function createGameState(
-  playerCount: 2 | 3 | 4,
+  playerCount: PlayerCount,
   seed: number,
   beginnerMap: boolean,
   victoryPointsToWin: number = 10,
   gameMode: GameMode = "base",
   fogVisibility: FogVisibility = "shared",
   fogCoverage: FogCoverage = "rim",
+  mapVariant: MapVariant = "standard",
+  terrainMode: TerrainMode = "random",
 ): GameState {
   const rng = createRng(seed);
   const harborResourceRng = createRng((seed ^ 0x85ebca6b) >>> 0);
-  const graph = buildStandardBoardGraph({ harborResourceRng });
-  const board = generateBoard(graph, seed, beginnerMap);
+  const graph = buildBoardGraph(MAP_DEFINITIONS[mapVariant], { harborResourceRng });
+  const board = generateBoard(graph, seed, { mapVariant, terrainMode, beginnerMap });
   const revealedHexes = initialRevealedHexes(graph, gameMode, fogCoverage, board.terrain);
   // Personal fog: each seat starts with its own copy of the initial reveal and
   // diverges as players build. Undefined for shared-fog and base games.
@@ -77,12 +88,14 @@ export function createGameState(
     isFogMode(gameMode) && fogVisibility === "personal"
       ? Array.from({ length: playerCount }, () => [...revealedHexes])
       : undefined;
+  // 19 cards per resource for ≤4 players; 24 for 5–6 (Catan 5–6 extension).
+  const perResource = playerCount >= 5 ? 24 : 19;
   const bank: Record<Resource, number> = {
-    wood: 19,
-    brick: 19,
-    sheep: 19,
-    wheat: 19,
-    ore: 19,
+    wood: perResource,
+    brick: perResource,
+    sheep: perResource,
+    wheat: perResource,
+    ore: perResource,
   };
   const resources = Array.from({ length: playerCount }, () => ({
     wood: 0,
@@ -91,7 +104,7 @@ export function createGameState(
     wheat: 0,
     ore: 0,
   }));
-  const devDeck = buildDevDeck(rng);
+  const devDeck = buildDevDeck(rng, playerCount);
   const firstPlayerRng = createRng((seed ^ 0x9e37dead) >>> 0);
   const firstPlayer = Math.floor(firstPlayerRng() * playerCount);
   return {
@@ -100,6 +113,7 @@ export function createGameState(
     playerCount,
     victoryPointsToWin,
     gameMode,
+    mapVariant,
     fogCoverage,
     fogVisibility,
     rngState: (seed ^ 0x9e3779b9) >>> 0,

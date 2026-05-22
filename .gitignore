@@ -9,3 +9,4 @@ catan-docker-image.tar
 glasswick.db
 glasswick.db-shm
 glasswick.db-wal
+.playwright-mcp/

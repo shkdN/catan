@@ -33,15 +33,6 @@ function collectCoastalDocks(
   size: number,
   centers: { x: number; y: number }[],
 ): CoastalDock[] {
-  let islandCx = 0;
-  let islandCy = 0;
-  for (const c of centers) {
-    islandCx += c.x;
-    islandCy += c.y;
-  }
-  islandCx /= Math.max(1, centers.length);
-  islandCy /= Math.max(1, centers.length);
-
   const badgeOffset = size * 1.4;
 
   const list: CoastalDock[] = [];
@@ -63,8 +54,13 @@ function collectCoastalDocks(
     const ty = dy / L;
     let ox = -ty;
     let oy = tx;
-    const rdx = mx - islandCx;
-    const rdy = my - islandCy;
+    // Point the badge away from the land hex this coastal edge borders — the
+    // true seaward direction. Offsetting from the island centroid misfires on
+    // a concave coastline (e.g. Israel), shoving the badge back over the board.
+    const landHex = ha >= 0 ? ha : hb;
+    const lc = centers[landHex]!;
+    const rdx = mx - lc.x;
+    const rdy = my - lc.y;
     if (ox * rdx + oy * rdy < 0) {
       ox = ty;
       oy = -tx;

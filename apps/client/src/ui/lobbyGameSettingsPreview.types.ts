@@ -1,12 +1,21 @@
-import type { FogCoverage, FogVisibility, GameMode } from "@catan/shared";
+import type {
+  FogCoverage,
+  FogVisibility,
+  GameMode,
+  MapVariant,
+  PlayerCount,
+  TerrainMode,
+} from "@catan/shared";
 
 export type LobbyGameSettingsPreviewProps = {
-  startCount: 2 | 3 | 4;
+  startCount: PlayerCount;
   victoryPointsToWin: number;
   beginnerMap: boolean;
   gameMode: GameMode;
   fogCoverage: FogCoverage;
   fogVisibility: FogVisibility;
+  mapVariant: MapVariant;
+  terrainMode: TerrainMode;
   roomPublic: boolean;
   roomRollPhaseSecondsPerTurn: number | null;
   roomMainPhaseSecondsPerTurn: number | null;

@@ -11,12 +11,23 @@ import type {
   FogVisibility,
   GameCommand,
   GameMode,
+  MapVariant,
   PlayerColorIndex,
+  PlayerCount,
   PublicRoomSummary,
   Resource,
+  TerrainMode,
   WireServerMessage,
 } from "@catan/shared";
-import { FOG_COVERAGES, FOG_VISIBILITIES, GAME_MODES, RESOURCES } from "@catan/shared";
+import {
+  FOG_COVERAGES,
+  FOG_VISIBILITIES,
+  GAME_MODES,
+  MAP_MAX_PLAYERS,
+  MAP_VARIANTS,
+  RESOURCES,
+  TERRAIN_MODES,
+} from "@catan/shared";
 import type { GameState, SerializedGameState } from "@catan/engine";
 import {
   canPay,
@@ -139,12 +150,14 @@ export default function PlayApp() {
   const [joinCode, setJoinCode] = useState("");
   const [game, setGame] = useState<GameState | null>(null);
   const [version, setVersion] = useState(0);
-  const [startCount, setStartCount] = useState<2 | 3 | 4>(4);
+  const [startCount, setStartCount] = useState<PlayerCount>(4);
   const [victoryPointsToWin, setVictoryPointsToWin] = useState<number>(10);
   const [beginnerMap, setBeginnerMap] = useState(false);
   const [gameMode, setGameMode] = useState<GameMode>("base");
   const [fogVisibility, setFogVisibility] = useState<FogVisibility>("shared");
   const [fogCoverage, setFogCoverage] = useState<FogCoverage>("rim");
+  const [mapVariant, setMapVariant] = useState<MapVariant>("standard");
+  const [terrainMode, setTerrainMode] = useState<TerrainMode>("random");
   const [roomRollPhaseSecondsPerTurn, setRoomRollPhaseSecondsPerTurn] = useState<number | null>(
     null,
   );
@@ -483,7 +496,7 @@ export default function PlayApp() {
   );
 
   const handleStartCountChange = useCallback(
-    (v: 2 | 3 | 4) => {
+    (v: PlayerCount) => {
       setStartCount(v);
       if (socket && roomCode && playerIndex === 0 && !game) {
         socket.emit("msg", { type: "SET_ROOM_EXPECTED_PLAYERS", expectedPlayerCount: v });
@@ -527,6 +540,28 @@ export default function PlayApp() {
       setFogCoverage(v);
       if (socket && roomCode && playerIndex === 0 && !game) {
         socket.emit("msg", { type: "SET_ROOM_FOG_COVERAGE", fogCoverage: v });
+      }
+    },
+    [socket, roomCode, playerIndex, game],
+  );
+
+  const handleMapVariantChange = useCallback(
+    (v: MapVariant) => {
+      setMapVariant(v);
+      // A smaller map may not seat the current player count — clamp it.
+      setStartCount((c) => (c > MAP_MAX_PLAYERS[v] ? MAP_MAX_PLAYERS[v] : c));
+      if (socket && roomCode && playerIndex === 0 && !game) {
+        socket.emit("msg", { type: "SET_ROOM_MAP_VARIANT", mapVariant: v });
+      }
+    },
+    [socket, roomCode, playerIndex, game],
+  );
+
+  const handleTerrainModeChange = useCallback(
+    (v: TerrainMode) => {
+      setTerrainMode(v);
+      if (socket && roomCode && playerIndex === 0 && !game) {
+        socket.emit("msg", { type: "SET_ROOM_TERRAIN_MODE", terrainMode: v });
       }
     },
     [socket, roomCode, playerIndex, game],
@@ -585,6 +620,8 @@ export default function PlayApp() {
       gameMode,
       fogVisibility,
       fogCoverage,
+      mapVariant,
+      terrainMode,
       boardSeed: Date.now(),
       victoryPointsToWin,
       rollPhaseSecondsPerTurn: roomRollPhaseSecondsPerTurn,
@@ -600,6 +637,8 @@ export default function PlayApp() {
     gameMode,
     fogVisibility,
     fogCoverage,
+    mapVariant,
+    terrainMode,
     victoryPointsToWin,
     roomRollPhaseSecondsPerTurn,
     roomMainPhaseSecondsPerTurn,
@@ -905,9 +944,9 @@ export default function PlayApp() {
         }
         if (typeof m.roomPublic === "boolean") setRoomPublic(m.roomPublic);
         if (
-          m.roomExpectedPlayers === 2 ||
-          m.roomExpectedPlayers === 3 ||
-          m.roomExpectedPlayers === 4
+          typeof m.roomExpectedPlayers === "number" &&
+          m.roomExpectedPlayers >= 2 &&
+          m.roomExpectedPlayers <= 6
         ) {
           setStartCount(m.roomExpectedPlayers);
         }
@@ -925,6 +964,12 @@ export default function PlayApp() {
         }
         if (m.roomFogCoverage && FOG_COVERAGES.includes(m.roomFogCoverage)) {
           setFogCoverage(m.roomFogCoverage);
+        }
+        if (m.roomMapVariant && MAP_VARIANTS.includes(m.roomMapVariant)) {
+          setMapVariant(m.roomMapVariant);
+        }
+        if (m.roomTerrainMode && TERRAIN_MODES.includes(m.roomTerrainMode)) {
+          setTerrainMode(m.roomTerrainMode);
         }
         if (m.roomRollPhaseSecondsPerTurn !== undefined) {
           setRoomRollPhaseSecondsPerTurn(m.roomRollPhaseSecondsPerTurn);
@@ -1594,6 +1639,10 @@ export default function PlayApp() {
                 setFogVisibility={handleFogVisibilityChange}
                 fogCoverage={fogCoverage}
                 setFogCoverage={handleFogCoverageChange}
+                mapVariant={mapVariant}
+                setMapVariant={handleMapVariantChange}
+                terrainMode={terrainMode}
+                setTerrainMode={handleTerrainModeChange}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
                 roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
                 roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
@@ -1659,6 +1708,10 @@ export default function PlayApp() {
                 setFogVisibility={handleFogVisibilityChange}
                 fogCoverage={fogCoverage}
                 setFogCoverage={handleFogCoverageChange}
+                mapVariant={mapVariant}
+                setMapVariant={handleMapVariantChange}
+                terrainMode={terrainMode}
+                setTerrainMode={handleTerrainModeChange}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
                 roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
                 roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}

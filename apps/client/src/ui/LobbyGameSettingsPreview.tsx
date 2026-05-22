@@ -1,6 +1,12 @@
-import { GAME_MODE_LABELS, isFogMode } from "@catan/shared";
+import { GAME_MODE_LABELS, isFogMode, MAP_VARIANT_LABELS, TERRAIN_MODE_LABELS } from "@catan/shared";
 import { InfoTooltip } from "./InfoTooltip";
-import { FOG_COVERAGE_HELP, FOG_MODE_HELP, FOG_VISIBILITY_HELP } from "./gameModeHelp";
+import {
+  FOG_COVERAGE_HELP,
+  FOG_MODE_HELP,
+  FOG_VISIBILITY_HELP,
+  MAP_VARIANT_HELP,
+  TERRAIN_MODE_HELP,
+} from "./gameModeHelp";
 import type { LobbyGameSettingsPreviewProps } from "./lobbyGameSettingsPreview.types";
 
 function timerLabel(seconds: number | null): string {
@@ -14,6 +20,8 @@ export function LobbyGameSettingsPreview({
   gameMode,
   fogCoverage,
   fogVisibility,
+  mapVariant,
+  terrainMode,
   roomPublic,
   roomRollPhaseSecondsPerTurn,
   roomMainPhaseSecondsPerTurn,
@@ -52,9 +60,25 @@ export function LobbyGameSettingsPreview({
         <div className="lobby-settings-preview-row">
           <span className="lobby-settings-preview-label">Map</span>
           <span className="lobby-settings-preview-value">
-            {beginnerMap ? "Beginner" : "Standard"}
+            {MAP_VARIANT_LABELS[mapVariant]}
+            {mapVariant === "israel" ? <InfoTooltip lines={MAP_VARIANT_HELP} /> : null}
           </span>
         </div>
+        {mapVariant === "israel" ? (
+          <div className="lobby-settings-preview-row">
+            <span className="lobby-settings-preview-label">Terrain</span>
+            <span className="lobby-settings-preview-value">
+              {TERRAIN_MODE_LABELS[terrainMode]}
+              <InfoTooltip lines={TERRAIN_MODE_HELP} />
+            </span>
+          </div>
+        ) : null}
+        {mapVariant === "standard" && beginnerMap ? (
+          <div className="lobby-settings-preview-row">
+            <span className="lobby-settings-preview-label">Beginner board</span>
+            <span className="lobby-settings-preview-value">On</span>
+          </div>
+        ) : null}
         <div className="lobby-settings-preview-row">
           <span className="lobby-settings-preview-label">Game mode</span>
           <span className="lobby-settings-preview-value">

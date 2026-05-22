@@ -367,6 +367,29 @@ function collectDevBuyFromHint(
   );
 }
 
+function collectDiscoveryFromHint(
+  next: GameState,
+  hint: Extract<ActionHint, { kind: "discovery" }>,
+  out: CardFlyEvent[],
+): void {
+  // Fog-of-war pioneer bonus: each newly uncovered producing hex hands the
+  // builder one card of its resource. Fly that card from the hex to the
+  // player (deserts carry a null resource and award nothing).
+  let idx = 0;
+  for (const { hexId, resource } of hint.hexes) {
+    if (resource === null) continue;
+    out.push({
+      id: `v${next.version}:discovery:h${hexId}:p${hint.player}:${resource}:${idx}`,
+      resource,
+      from: { kind: "hex", hexId },
+      to: { kind: "player", player: hint.player },
+      delayMs: flyDelay(idx, 0),
+      revealed: true,
+    });
+    idx++;
+  }
+}
+
 export function computeGameVisualDeltas(
   prev: GameState,
   next: GameState,
@@ -443,8 +466,7 @@ export function computeGameVisualDeltas(
         // for symmetry / logs; no additional visual emission here.
         break;
       case "discovery":
-        // Fog-of-war reveal. The pioneer reward surfaces via the resource
-        // diff and the game log; no dedicated card-fly animation.
+        collectDiscoveryFromHint(next, lastAction, o.cardFlyEvents);
         break;
     }
   }
