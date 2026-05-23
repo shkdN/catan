@@ -56,6 +56,9 @@ import { MapYourTurnFlash } from "./ui/MapYourTurnFlash";
 import { MapPhaseSweep } from "./ui/MapPhaseSweep";
 import { MatchStartOverlay } from "./ui/MatchStartOverlay";
 import { CitySparklesOverlay } from "./ui/CitySparklesOverlay";
+import { MonopolyLightningOverlay } from "./ui/MonopolyLightningOverlay";
+import { DevCardRevealOverlay } from "./ui/DevCardRevealOverlay";
+import type { DevCardKind } from "@catan/shared";
 import { resolveEndpoint, resolveFlightPoints } from "./ui/cardFlight/resolveFlightPoints";
 import { useCardFlightManager } from "./ui/cardFlight/useCardFlightManager";
 import { MapDiscardOverlay } from "./ui/MapDiscardOverlay";
@@ -240,6 +243,15 @@ export default function PlayApp() {
   const [citySparkle, setCitySparkle] = useState<{ vertex: number; version: number } | null>(
     null,
   );
+  const [monopolyLightning, setMonopolyLightning] = useState<{
+    player: number;
+    lostFrom: number[];
+    version: number;
+  } | null>(null);
+  const [devCardReveal, setDevCardReveal] = useState<{
+    devKind: DevCardKind;
+    version: number;
+  } | null>(null);
   const yourTurnPrevRef = useRef<number | null>(null);
   const phaseSweepPrevRef = useRef<string | null>(null);
   const matchStartFiredRef = useRef(false);
@@ -1338,6 +1350,19 @@ export default function PlayApp() {
       const first = [...deltas.newCityAtVertices][0]!;
       setCitySparkle({ vertex: first, version: game.version });
     }
+    // Monopoly chain-lightning — bolts from each opponent that lost cards.
+    if (lastAction?.kind === "monopoly") {
+      const lostFrom = lastAction.perPlayerLost
+        .map((n, i) => (n > 0 ? i : -1))
+        .filter((i) => i >= 0);
+      if (lostFrom.length > 0) {
+        setMonopolyLightning({ player: lastAction.player, lostFrom, version: game.version });
+      }
+    }
+    // Dev-card buy face-flip — only the buyer learns `devKind`.
+    if (lastAction?.kind === "devBuy" && lastAction.devKind !== null) {
+      setDevCardReveal({ devKind: lastAction.devKind, version: game.version });
+    }
     if (deltas.cardFlyEvents.length > 0) {
       const svg = boardSvgRef.current;
       const graph = game.graph;
@@ -1932,6 +1957,14 @@ export default function PlayApp() {
                   graph={game.graph}
                   boardSvg={boardSvgRef.current}
                   onDone={() => setCitySparkle(null)}
+                />
+                <MonopolyLightningOverlay
+                  trigger={monopolyLightning}
+                  onDone={() => setMonopolyLightning(null)}
+                />
+                <DevCardRevealOverlay
+                  trigger={devCardReveal}
+                  onDone={() => setDevCardReveal(null)}
                 />
                 <AnimatePresence>
                   {!isSpectator && game.tradeOffer ? (
