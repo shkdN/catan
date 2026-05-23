@@ -3488,8 +3488,8 @@ code {
   stroke-opacity: 0.7;
 }
 
-/* Illustrated dock PNG — drop-shadow keeps it anchored above the ocean. */
-.board-svg .board-harbor-dock-img {
+/* Illustrated harbour ship PNG — drop-shadow keeps it anchored above the ocean. */
+.board-svg .board-harbor-ship-img {
   filter: drop-shadow(0 3px 4px rgba(6, 14, 22, 0.55));
 }
 
@@ -3537,7 +3537,7 @@ code {
   letter-spacing: 0.04em;
 }
 
-[data-theme="dark"] .board-svg .board-harbor-dock-img {
+[data-theme="dark"] .board-svg .board-harbor-ship-img {
   filter: brightness(0.72) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.75));
 }
 

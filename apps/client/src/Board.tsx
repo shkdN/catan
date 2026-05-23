@@ -1189,9 +1189,9 @@ function Board({
             const sx = sx0 / sL;
             const sy = sy0 / sL;
             // Match the ship's render position: push out along seaward
-            // direction + the per-harbor lateral nudge (zero for ports with
-            // no shared-vertex neighbour, non-zero for the staggered side of
-            // an adjacent-port pair).
+            // direction + the per-harbor lateral nudge from dockStagger
+            // (zero when the dock has no close neighbour, non-zero when it
+            // needs to slide along its edge to clear an overlapping pair).
             const pushOut = 36;
             const shift = dockStagger[i]!;
             const cx = d.bx + sx * pushOut + shift.dx;
@@ -1280,10 +1280,10 @@ function Board({
           })}
         </g>
 
-        {/* Nine harbor docks (2:1 / 3:1); fixed perimeter placement from engine (Colonist-style).
-            Each dock renders as a painted wooden jetty PNG (Settlers-style art) with the
-            ratio label + either an anchor (generic) or the traded resource glyph layered
-            on top in SVG so they stay sharp and theme-aware. */}
+        {/* Harbor ports — painted merchant-cog PNG (harbor-ship.png) with the
+            ratio label painted on the white sail and a resource-tinted pennant
+            (carrying the resource glyph, or the anchor sprite for 3:1) flying
+            from the masthead. */}
         <g aria-label="Coastal docks" pointerEvents="none">
           {tradeDocks.map((d, i) => {
             const hk = d.harbor!;
@@ -1312,23 +1312,20 @@ function Board({
             const shift = dockStagger[i]!;
             const cx = d.bx + sx * pushOut + shift.dx;
             const cy = d.by + sy * pushOut + shift.dy;
-            // Resource icon sits on the ship's pennant — the red flag at the
-            // top of the mast. Nudge slightly down (-0.42 → -0.39) so the
-            // coloured pennant actually hugs the painted masthead instead of
-            // floating above it.
+            // Resource pennant — sits over the painted masthead pennant in
+            // the asset (top of the mast). Resource-tinted, carrying the
+            // glyph or anchor.
             const flagY = -shipH * 0.42;
             const flagW = 46;
             const flagH = 36;
-            // Sail body — the painted square sail extends from roughly
-            // y = -shipH * 0.28 (top, under the yardarm) down to about
-            // y = +shipH * 0.05 (deck level). Centre the ratio on the body so
-            // it doesn't ride up into the rigging.
+            // Ratio label is painted on the white sail, roughly centred on
+            // the cloth (sail spans ~ -shipH * 0.28 down to + shipH * 0.05).
             const sailY = -shipH * 0.08;
             return (
               <g key={`dock-${d.eid}`} transform={`translate(${cx},${cy})`}>
                 <title>{a11y}</title>
                 <image
-                  className="board-harbor-dock-img"
+                  className="board-harbor-ship-img"
                   href="/sprites/harbor-ship.png"
                   x={-shipW / 2}
                   y={-shipH / 2}
