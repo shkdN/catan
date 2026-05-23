@@ -21,10 +21,6 @@ type CoastalDock = {
   my: number;
   bx: number;
   by: number;
-  /** Vertex ids at the ends of this coastal hex edge (used for adjacency
-   *  detection — adjacent harbors share a vertex). */
-  v0: number;
-  v1: number;
   /** Settlement corners at the ends of this coastal hex edge (vertex pixels). */
   v0x: number;
   v0y: number;
@@ -79,8 +75,6 @@ function collectCoastalDocks(
       my,
       bx,
       by,
-      v0,
-      v1,
       v0x: p0.x,
       v0y: p0.y,
       v1x: p1.x,
