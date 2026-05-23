@@ -55,8 +55,11 @@ export function MonopolyLightningOverlay({ trigger, onDone }: Props) {
 
   if (!trigger || !paths) return null;
 
-  // Each line is roughly straight but with a slight midpoint perturbation so
-  // it reads as a bolt rather than a perfectly straight gold rule.
+  // Anchor for the convergence flash — every bolt lands at this point.
+  const target = paths[0]!.to;
+
+  // Each line is roughly straight but with a noticeable midpoint perturbation
+  // so it reads as a bolt rather than a perfectly straight gold rule.
   return (
     <AnimatePresence>
       <motion.svg
@@ -65,30 +68,50 @@ export function MonopolyLightningOverlay({ trigger, onDone }: Props) {
         initial={{ opacity: 0 }}
         animate={{ opacity: [0, 1, 1, 0] }}
         exit={{ opacity: 0 }}
-        transition={{ duration: 1.7, times: [0, 0.12, 0.8, 1], ease: "easeOut" }}
+        transition={{ duration: 2.4, times: [0, 0.08, 0.82, 1], ease: "easeOut" }}
         onAnimationComplete={() => onDone()}
         aria-hidden
       >
+        {/* Convergence flash — a gold radial pulse on the monopolist's card
+            so the chain's destination is impossible to miss. Fires after the
+            bolts have started striking, expands and fades. */}
+        <motion.circle
+          cx={target.x}
+          cy={target.y}
+          r={20}
+          className="monopoly-lightning-flash"
+          initial={{ opacity: 0, scale: 0.4 }}
+          animate={{ opacity: [0, 0.85, 0.55, 0], scale: [0.4, 2.6, 3.4, 4.2] }}
+          transition={{
+            duration: 1.5,
+            ease: [0.2, 0.6, 0.2, 1],
+            delay: 0.35,
+            times: [0, 0.25, 0.55, 1],
+          }}
+          style={{ transformOrigin: `${target.x}px ${target.y}px` }}
+        />
         {paths.map((line, i) => {
           const dx = line.to.x - line.from.x;
           const dy = line.to.y - line.from.y;
           const dist = Math.hypot(dx, dy);
-          // Per-bolt midpoint offset perpendicular to the line.
+          // Per-bolt midpoint offset perpendicular to the line — wider jag so
+          // the bolts arc visibly even when two roster cards sit close.
           const nx = -dy / (dist || 1);
           const ny = dx / (dist || 1);
-          const jag = (i % 2 === 0 ? 1 : -1) * Math.min(60, dist * 0.18);
-          const m1x = line.from.x + dx * 0.35 + nx * jag;
-          const m1y = line.from.y + dy * 0.35 + ny * jag;
-          const m2x = line.from.x + dx * 0.65 - nx * jag * 0.7;
-          const m2y = line.from.y + dy * 0.65 - ny * jag * 0.7;
+          const jagBase = Math.max(40, Math.min(140, dist * 0.32));
+          const jag = (i % 2 === 0 ? 1 : -1) * jagBase;
+          const m1x = line.from.x + dx * 0.32 + nx * jag;
+          const m1y = line.from.y + dy * 0.32 + ny * jag;
+          const m2x = line.from.x + dx * 0.68 - nx * jag * 0.7;
+          const m2y = line.from.y + dy * 0.68 - ny * jag * 0.7;
           const d = `M ${line.from.x} ${line.from.y} L ${m1x} ${m1y} L ${m2x} ${m2y} L ${line.to.x} ${line.to.y}`;
           // Two-layer bolt: thick dark halo for contrast on parchment +
           // bright core on top. Both follow the same path-length animation so
           // they stroke together; theme overrides recolour each layer.
           const transition = {
-            duration: 0.85,
+            duration: 1.05,
             ease: [0.4, 0, 0.2, 1] as const,
-            delay: i * 0.08,
+            delay: i * 0.1,
             times: [0, 0.55, 1],
           };
           return (
@@ -97,7 +120,7 @@ export function MonopolyLightningOverlay({ trigger, onDone }: Props) {
                 d={d}
                 fill="none"
                 className="monopoly-lightning-halo"
-                strokeWidth={9}
+                strokeWidth={18}
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 initial={{ pathLength: 0, opacity: 0 }}
@@ -108,7 +131,7 @@ export function MonopolyLightningOverlay({ trigger, onDone }: Props) {
                 d={d}
                 fill="none"
                 className="monopoly-lightning-core"
-                strokeWidth={4}
+                strokeWidth={9}
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 filter="url(#monopolyLightningGlow)"
@@ -120,8 +143,8 @@ export function MonopolyLightningOverlay({ trigger, onDone }: Props) {
           );
         })}
         <defs>
-          <filter id="monopolyLightningGlow" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="3" result="b" />
+          <filter id="monopolyLightningGlow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="5" result="b" />
             <feMerge>
               <feMergeNode in="b" />
               <feMergeNode in="SourceGraphic" />

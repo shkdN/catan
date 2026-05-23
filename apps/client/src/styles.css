@@ -7859,11 +7859,18 @@ code {
 .monopoly-lightning-core {
   stroke: rgba(255, 232, 168, 0.98);
 }
+.monopoly-lightning-flash {
+  fill: rgba(255, 215, 130, 0.9);
+  filter: blur(8px);
+}
 [data-theme="dark"] .monopoly-lightning-halo {
   stroke: rgba(10, 4, 14, 0.85);
 }
 [data-theme="dark"] .monopoly-lightning-core {
   stroke: rgba(255, 220, 130, 0.98);
+}
+[data-theme="dark"] .monopoly-lightning-flash {
+  fill: rgba(255, 215, 130, 0.85);
 }
 
 /* Dev-card buy face-flip — brief banner showing the card kind the buyer drew. */
