@@ -3307,14 +3307,10 @@ code {
   min-height: 0;
   min-width: 0;
   display: grid;
-  /* Cap the board track at 880px so the canvas itself stays compact;
-     centred so the dock track sits comfortably next to it without
-     leaving lopsided whitespace. */
-  grid-template-columns: minmax(0, 880px) minmax(220px, 22vw);
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 22vw);
   grid-template-rows: minmax(0, 1fr);
   gap: 0.45rem;
   align-items: stretch;
-  justify-content: center;
   overflow: hidden;
 }
 

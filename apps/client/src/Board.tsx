@@ -1336,6 +1336,10 @@ function Board({
             const shift = dockStagger[i]!;
             const cx = d.bx + sx * pushOut + shift.dx;
             const cy = d.by + sy * pushOut + shift.dy;
+            // Ship sprite's bow points left in the source PNG. Mirror it on
+            // docks where the sea lies to the left so the bow always points
+            // toward land instead of into the board.
+            const flipShip = sx < 0;
             // Resource pennant — sits over the painted masthead pennant in
             // the asset (top of the mast). Resource-tinted, carrying the
             // glyph or anchor.
@@ -1356,6 +1360,7 @@ function Board({
                   width={shipW}
                   height={shipH}
                   preserveAspectRatio="xMidYMid meet"
+                  transform={flipShip ? "scale(-1,1)" : undefined}
                 />
                 {/* Pennant — a small flag flying off the mast, resource-tinted
                     so the port type reads instantly by colour. Triangular tail
