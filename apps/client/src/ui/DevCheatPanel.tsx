@@ -43,7 +43,7 @@ export type AnimationTriggers = {
     kind: "roadBuilding" | "yop" | "monopoly",
     picks?: [Resource, Resource],
   ): void;
-  monopolyLightning(player: number, lostFrom: number[]): void;
+  monopolyPlay(player: number, lostFrom: number[]): void;
   knightFlight(player: number, targetHex: number): void;
   citySparkle(vertex: number): void;
   awardTakeover(
@@ -314,13 +314,13 @@ export function DevCheatPanel({
           <button
             type="button"
             onClick={() =>
-              triggers.monopolyLightning(
+              triggers.monopolyPlay(
                 targetSeat,
                 opponents.filter((p) => p !== targetSeat),
               )
             }
           >
-            Monopoly bolts
+            Monopoly play
           </button>
           <button
             type="button"

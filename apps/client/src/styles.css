@@ -7840,39 +7840,6 @@ code {
   text-shadow: 0 0 14px rgba(255, 205, 110, 0.7);
 }
 
-/* Monopoly chain-lightning — gold bolts from each opponent that lost cards to the monopolist.
-   Sized to the viewport so the path coordinates (which are computed from roster-card
-   `getBoundingClientRect()`s in viewport space) actually fall inside the SVG canvas —
-   without width/height, inline SVGs default to 300×150 and clip the bolts off-screen. */
-.monopoly-lightning {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
-  pointer-events: none;
-  z-index: 56;
-}
-/* Day-mode defaults: dark wine halo for contrast on parchment + warm cream core. */
-.monopoly-lightning-halo {
-  stroke: rgba(64, 14, 18, 0.92);
-}
-.monopoly-lightning-core {
-  stroke: rgba(255, 232, 168, 0.98);
-}
-.monopoly-lightning-flash {
-  fill: rgba(255, 215, 130, 0.9);
-  filter: blur(8px);
-}
-[data-theme="dark"] .monopoly-lightning-halo {
-  stroke: rgba(10, 4, 14, 0.85);
-}
-[data-theme="dark"] .monopoly-lightning-core {
-  stroke: rgba(255, 220, 130, 0.98);
-}
-[data-theme="dark"] .monopoly-lightning-flash {
-  fill: rgba(255, 215, 130, 0.85);
-}
-
 /* Dev-card buy face-flip — brief banner showing the card kind the buyer drew. */
 .dev-card-reveal-wrap {
   position: fixed;
@@ -8076,7 +8043,6 @@ code {
   .map-your-turn-flash,
   .map-phase-sweep,
   .match-start-overlay,
-  .monopoly-lightning,
   .dev-card-reveal {
     display: none;
   }

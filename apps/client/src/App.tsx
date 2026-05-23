@@ -55,7 +55,6 @@ import { MapYourTurnFlash } from "./ui/MapYourTurnFlash";
 import { MapPhaseSweep } from "./ui/MapPhaseSweep";
 import { MatchStartOverlay } from "./ui/MatchStartOverlay";
 import { CitySparklesOverlay } from "./ui/CitySparklesOverlay";
-import { MonopolyLightningOverlay } from "./ui/MonopolyLightningOverlay";
 import { DevCardPlayOverlay, type DevCardPlayTrigger } from "./ui/DevCardPlayOverlay";
 import { AwardTakeoverOverlay, type AwardTakeoverTrigger } from "./ui/AwardTakeoverOverlay";
 import { WinCelebrationOverlay } from "./ui/WinCelebrationOverlay";
@@ -235,11 +234,6 @@ export default function PlayApp() {
   const [citySparkle, setCitySparkle] = useState<{ vertex: number; version: number } | null>(
     null,
   );
-  const [monopolyLightning, setMonopolyLightning] = useState<{
-    player: number;
-    lostFrom: number[];
-    version: number;
-  } | null>(null);
   const [devCardReveal, setDevCardReveal] = useState<{
     devKind: DevCardKind;
     version: number;
@@ -1145,10 +1139,8 @@ export default function PlayApp() {
           monopolyTotal: kind === "monopoly" ? 5 : undefined,
           version: Date.now(),
         }),
-      monopolyLightning: (player, lostFrom) => {
+      monopolyPlay: (player, lostFrom) => {
         const stamp = Date.now();
-        setMonopolyLightning({ player, lostFrom, version: stamp });
-        // Also fire the centered banner so dev triggers match real plays.
         setDevCardPlay({
           kind: "monopoly",
           playerName: namesForRoster[player] ?? `Player ${player}`,
@@ -1156,10 +1148,9 @@ export default function PlayApp() {
           monopolyTotal: lostFrom.length * 2,
           version: stamp,
         });
-        // Real monopoly plays trigger both the bolts AND a card-fly per stolen
-        // card (built in computeGameVisualDeltas.collectMonopolyFromHint). The
-        // dev trigger needs the same — bolts alone read as broken because
-        // they only land on roster-card centres in the side panel.
+        // Match real monopoly plays — flight one card per opponent so the
+        // banner is backed by actual card motion (computeGameVisualDeltas
+        // collectMonopolyFromHint does the same on `lastAction.kind === "monopoly"`).
         const svg = boardSvgRef.current;
         const graph = game?.graph;
         if (!svg || !graph) return;
@@ -1309,7 +1300,8 @@ export default function PlayApp() {
       setCitySparkle({ vertex: first, version: game.version });
     }
     // Monopoly — centered "X plays Monopoly" banner (matching YoP / Road
-    // Building) PLUS the chain-lightning bolts to each opponent who lost cards.
+    // Building). The accompanying card flights are still emitted by
+    // computeGameVisualDeltas.collectMonopolyFromHint.
     if (lastAction?.kind === "monopoly") {
       const total = lastAction.perPlayerLost.reduce((s, n) => s + n, 0);
       setDevCardPlay({
@@ -1319,12 +1311,6 @@ export default function PlayApp() {
         monopolyTotal: total,
         version: game.version,
       });
-      const lostFrom = lastAction.perPlayerLost
-        .map((n, i) => (n > 0 ? i : -1))
-        .filter((i) => i >= 0);
-      if (lostFrom.length > 0) {
-        setMonopolyLightning({ player: lastAction.player, lostFrom, version: game.version });
-      }
     }
     // Dev-card buy face-flip — only the buyer learns `devKind`.
     if (lastAction?.kind === "devBuy" && lastAction.devKind !== null) {
@@ -1981,10 +1967,6 @@ export default function PlayApp() {
                   graph={game.graph}
                   boardSvg={boardSvgRef.current}
                   onDone={() => setCitySparkle(null)}
-                />
-                <MonopolyLightningOverlay
-                  trigger={monopolyLightning}
-                  onDone={() => setMonopolyLightning(null)}
                 />
                 <DevCardRevealOverlay
                   trigger={devCardReveal}

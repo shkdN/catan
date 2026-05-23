@@ -1220,21 +1220,24 @@ function Board({
                 ? "Generic port: trade three of one resource for one from the bank"
                 : `Two-for-one ${hk.resource} port`;
             const res = hk.type === "specific" ? hk.resource : null;
-            // Dock artwork is 1536x1024 (~3:2). Render at 80 board units wide so it
-            // sits as a focal harbor in open water while leaving room for the wooden
-            // pier walkways to visibly reach the two coastal settlement vertices.
-            const dockW = 80;
-            const dockH = Math.round((dockW * 1024) / 1536); // ~53
+            // Ship artwork is 1024x1536 (2:3 portrait). Render at 56 board units
+            // wide → ~84 tall so the cog sits in open water as the focal harbor.
+            // The sail occupies roughly the upper-middle of the image — overlay
+            // the resource glyph / anchor + ratio label there.
+            const shipW = 56;
+            const shipH = Math.round((shipW * 1536) / 1024); // ~84
+            // Sail centre, in board units relative to the ship's centre.
+            const sailY = -shipH * 0.18;
             return (
               <g key={`dock-${d.eid}`} transform={`translate(${d.bx},${d.by})`}>
                 <title>{a11y}</title>
                 <image
                   className="board-harbor-dock-img"
-                  href="/sprites/harbor-dock.png"
-                  x={-dockW / 2}
-                  y={-dockH / 2}
-                  width={dockW}
-                  height={dockH}
+                  href="/sprites/harbor-ship.png"
+                  x={-shipW / 2}
+                  y={-shipH / 2}
+                  width={shipW}
+                  height={shipH}
                   preserveAspectRatio="xMidYMid meet"
                 />
                 {isGeneric ? (
@@ -1242,19 +1245,19 @@ function Board({
                     <image
                       className="board-harbor-accent"
                       href="/sprites/harbor-anchor.png"
-                      x={-22}
-                      y={-13}
+                      x={-13}
+                      y={sailY - 14}
                       width={26}
                       height={26}
                       preserveAspectRatio="xMidYMid meet"
                     />
                     <text
                       className="board-harbor-chip-text"
-                      x={14}
-                      y={4}
+                      x={0}
+                      y={sailY + 16}
                       textAnchor="middle"
                       dominantBaseline="middle"
-                      fontSize={16}
+                      fontSize={14}
                       fontWeight={800}
                       fontFamily='Cinzel, "DM Sans", serif'
                     >
@@ -1265,18 +1268,18 @@ function Board({
                   <>
                     <circle
                       className="board-harbor-glyph-frame"
-                      cx={-12}
-                      cy={0}
+                      cx={0}
+                      cy={sailY - 4}
                       r={12}
                     />
-                    <DockResourceIcon resource={res!} cx={-12} cy={0} size={20} />
+                    <DockResourceIcon resource={res!} cx={0} cy={sailY - 4} size={20} />
                     <text
                       className="board-harbor-chip-text"
-                      x={14}
-                      y={4}
+                      x={0}
+                      y={sailY + 18}
                       textAnchor="middle"
                       dominantBaseline="middle"
-                      fontSize={14}
+                      fontSize={13}
                       fontWeight={800}
                       fontFamily='Cinzel, "DM Sans", serif'
                     >
