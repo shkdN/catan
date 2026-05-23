@@ -45,7 +45,7 @@ import { deriveGameLogEvents, type LogEntry } from "./gameLogEvents";
 import { emptyResourceBag } from "./tradeDraft";
 import { AppShell } from "./ui/AppShell";
 import { BankSupplyStrip } from "./ui/BankSupplyStrip";
-import { DevCheatPanel } from "./ui/DevCheatPanel";
+import { DevCheatPanel, type AnimationTriggers } from "./ui/DevCheatPanel";
 import { GameDockBottomBar } from "./ui/GameDockBottomBar";
 import { GameEventLog } from "./ui/GameEventLog";
 import { AppToast } from "./ui/AppToast";
@@ -1126,6 +1126,74 @@ export default function PlayApp() {
     return Array.from({ length: game.playerCount }, (_, i) => playerNames[i] ?? `Player ${i}`);
   }, [game, playerNames]);
 
+  /** Manual overlay triggers wired into the DEV panel — bypass the game state
+   *  entirely and just push synthetic data into the same setters the diff
+   *  effect already uses, so we can QA every animation without engineering
+   *  the matching real-game condition. */
+  const animationTriggers = useMemo<AnimationTriggers>(
+    () => ({
+      matchStart: () => setMatchStart(Date.now()),
+      yourTurnFlash: () => setYourTurnFlash(Date.now()),
+      phaseSweep: (label) => setPhaseSweep({ label, trigger: Date.now() }),
+      devCardReveal: (devKind) => setDevCardReveal({ devKind, version: Date.now() }),
+      devCardPlay: (kind, picks) =>
+        setDevCardPlay({
+          kind,
+          playerName: namesForRoster[playerIndex ?? 0] ?? `Player ${playerIndex ?? 0}`,
+          resources: kind === "yop" ? (picks ?? ["wheat", "ore"]) : undefined,
+          version: Date.now(),
+        }),
+      monopolyLightning: (player, lostFrom) =>
+        setMonopolyLightning({ player, lostFrom, version: Date.now() }),
+      knightFlight: (player, targetHex) =>
+        setKnightFlight({ player, targetHex, version: Date.now() }),
+      citySparkle: (vertex) => setCitySparkle({ vertex, version: Date.now() }),
+      awardTakeover: (award, to, from) =>
+        setAwardTakeover({
+          award,
+          toName: namesForRoster[to] ?? `Player ${to}`,
+          fromName: from === null ? null : (namesForRoster[from] ?? `Player ${from}`),
+          version: Date.now(),
+        }),
+      winOverlay: (winner) => {
+        setWinOverlay({
+          winnerName: namesForRoster[winner] ?? `Player ${winner}`,
+          version: Date.now(),
+          youWon: winner === playerIndex,
+        });
+        // Dev-only: clear the overlay after the hold without flipping
+        // `winModalReady`, so the stats modal doesn't pop on top of a live game.
+        if (winOverlayTimerRef.current != null) {
+          window.clearTimeout(winOverlayTimerRef.current);
+        }
+        winOverlayTimerRef.current = window.setTimeout(() => {
+          setWinOverlay(null);
+          winOverlayTimerRef.current = null;
+        }, 3000);
+      },
+      reshuffleChits: (kind) => setReshuffleAnim({ seq: Date.now(), kind }),
+      cardFlyDemo: () => {
+        const seat = playerIndex ?? 0;
+        const svg = boardSvgRef.current;
+        const graph = game?.graph;
+        if (!svg || !graph) return;
+        const stamp = Date.now();
+        const events: CardFlyEvent[] = RESOURCES.map((r, i) => ({
+          id: `dev-fly-${stamp}-${r}`,
+          resource: r,
+          from: { kind: "bank" },
+          to: { kind: "player", player: seat },
+          delayMs: i * 90,
+          revealed: true,
+        }));
+        cardFlights.enqueue(events, (ev) =>
+          resolveFlightPoints(ev, { graph, svg, viewerIndex: seat }),
+        );
+      },
+    }),
+    [namesForRoster, playerIndex, cardFlights, game],
+  );
+
   const lobbyPlayerIsBotPadded = useMemo(
     () => playerNames.map((_, i) => playerIsBot[i] ?? false),
     [playerNames, playerIsBot],
@@ -2000,7 +2068,13 @@ export default function PlayApp() {
       </AppShell>
       <AppToast toast={lobbyToast} />
       {import.meta.env.DEV && game && playerIndex !== null ? (
-        <DevCheatPanel socket={socket} />
+        <DevCheatPanel
+          socket={socket}
+          triggers={animationTriggers}
+          playerIndex={playerIndex}
+          playerNames={namesForRoster}
+          game={game}
+        />
       ) : null}
     </>
   );
