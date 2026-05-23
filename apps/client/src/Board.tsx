@@ -574,6 +574,14 @@ function Board({
     return out;
   }, [tradeDocks]);
 
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [backing, setBacking] = useState<{
+    rw: number;
+    rh: number;
+    cw: number;
+    ch: number;
+  } | null>(null);
+
   const { vx0, vy0, vx1, vy1, vb, minX, minY, maxX, maxY } = useMemo(() => {
     let mnx = Infinity,
       mny = Infinity,
@@ -597,6 +605,28 @@ function Board({
       y0 = Math.min(y0, d.by - dockMargin, d.v0y, d.v1y);
       y1 = Math.max(y1, d.by + dockMargin, d.v0y, d.v1y);
     }
+    // Match the viewBox aspect ratio to the container's. With the default
+    // `preserveAspectRatio="xMidYMid meet"`, an aspect mismatch letterboxes
+    // the SVG inside its container, making the map look much smaller than
+    // its allotted area. Padding the shorter axis so the viewBox aspect ==
+    // container aspect makes the meet-fit fill the container edge-to-edge
+    // (the ocean rect already extends past the board, so the extra viewBox
+    // area is filled with water — no empty gap).
+    if (backing && backing.cw > 0 && backing.ch > 0) {
+      const vw = x1 - x0;
+      const vh = y1 - y0;
+      const containerAspect = backing.cw / backing.ch;
+      const viewAspect = vw / vh;
+      if (containerAspect > viewAspect) {
+        const extra = (vh * containerAspect - vw) / 2;
+        x0 -= extra;
+        x1 += extra;
+      } else if (containerAspect < viewAspect) {
+        const extra = (vw / containerAspect - vh) / 2;
+        y0 -= extra;
+        y1 += extra;
+      }
+    }
     return {
       vx0: x0,
       vy0: y0,
@@ -608,7 +638,7 @@ function Board({
       maxX: mxx,
       maxY: mxy,
     };
-  }, [centers, tradeDocks]);
+  }, [centers, tradeDocks, backing]);
 
   const hexPolygons = useMemo(() => {
     const make = (cx: number, cy: number, radius: number) => {
@@ -720,14 +750,6 @@ function Board({
     robberSlideId.current += 1;
     setRobberSlide({ x, y, id: robberSlideId.current });
   }, [state.graph, robberHex]);
-
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const [backing, setBacking] = useState<{
-    rw: number;
-    rh: number;
-    cw: number;
-    ch: number;
-  } | null>(null);
 
   useLayoutEffect(() => {
     const el = wrapRef.current;

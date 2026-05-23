@@ -3336,7 +3336,11 @@ code {
   flex: 1 1 auto;
   width: 100%;
   height: 100%;
-  max-width: 1080px;
+  /* Aspect ~1.16, close to a standard Catan board (incl. dock margins) so
+     the SVG meet-fit fills the frame without a wide horizontal letterbox.
+     Any residual mismatch is absorbed by the viewBox aspect-fit in
+     Board.tsx (extra area filled with water, not blank space). */
+  max-width: 880px;
   max-height: 760px;
   margin: 0 auto;
   min-height: 0;
