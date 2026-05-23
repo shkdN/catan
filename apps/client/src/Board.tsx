@@ -1,4 +1,4 @@
-import { createElement, memo, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createElement, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, RefObject } from "react";
 import { motion } from "framer-motion";
 import type { PlayerColorIndex, Resource } from "@catan/shared";
@@ -289,6 +289,9 @@ const CityPiece = memo(function CityPiece({
   );
 });
 
+/** Slot-machine reshuffle: digits cycled through these values before settling. */
+const SLOT_VALUES = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12];
+
 const ChitPiece = memo(function ChitPiece({
   x,
   y,
@@ -308,7 +311,38 @@ const ChitPiece = memo(function ChitPiece({
   animVars?: Record<string, string>;
   revealing?: boolean;
 }) {
-  const isHot = pip === 6 || pip === 8;
+  // Slot-machine: cycle the displayed digit through random values for ~0.5s
+  // after mount, then settle on the real pip. Other animations show the real
+  // pip from frame 1, so displayPip === pip.
+  const wantsSlot = shuffleAnim === "slotMachine";
+  const [displayPip, setDisplayPip] = useState<number>(
+    wantsSlot ? SLOT_VALUES[Math.floor(Math.random() * SLOT_VALUES.length)]! : pip,
+  );
+  useEffect(() => {
+    if (!wantsSlot) {
+      setDisplayPip(pip);
+      return;
+    }
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      setDisplayPip(pip);
+      return;
+    }
+    const iv = window.setInterval(() => {
+      setDisplayPip(SLOT_VALUES[Math.floor(Math.random() * SLOT_VALUES.length)]!);
+    }, 60);
+    const settle = window.setTimeout(() => {
+      window.clearInterval(iv);
+      setDisplayPip(pip);
+    }, 500);
+    return () => {
+      window.clearInterval(iv);
+      window.clearTimeout(settle);
+    };
+  }, [wantsSlot, pip]);
+  const isHot = displayPip === 6 || displayPip === 8;
   const fontSize = isHot ? Math.round(HEX_SIZE * 0.36) : Math.round(HEX_SIZE * 0.31);
   // On a reshuffle the chit remounts (its key changes); this one-shot CSS class
   // then plays once. `animationDelay` and scatter's --sx/--sy/--sr ride inline.
@@ -371,7 +405,7 @@ const ChitPiece = memo(function ChitPiece({
           letterSpacing: "0.02em",
         }}
       >
-        {pip}
+        {displayPip}
       </text>
     </g>
   );
@@ -460,6 +494,27 @@ function Board({
       );
     });
   }, [reshuffleAnim, centers, chitCentroid]);
+
+  // Board-level reshuffle animations (shake, mirrorFlip) apply a class to the
+  // SVG itself rather than to individual chits. Toggle the class on reshuffle
+  // and remove it after the animation duration so it can fire cleanly again
+  // on the next reshuffle of the same kind.
+  useLayoutEffect(() => {
+    if (!reshuffleAnim) return;
+    if (reshuffleAnim.kind !== "shake" && reshuffleAnim.kind !== "mirrorFlip") return;
+    const svg = svgRef?.current;
+    if (!svg) return;
+    const cls = `board-svg--${reshuffleAnim.kind}`;
+    svg.classList.add(cls);
+    const duration = reshuffleAnim.kind === "shake" ? 480 : 800;
+    const t = window.setTimeout(() => {
+      svg.classList.remove(cls);
+    }, duration);
+    return () => {
+      window.clearTimeout(t);
+      svg.classList.remove(cls);
+    };
+  }, [reshuffleAnim, svgRef]);
 
   /** Fog-of-war: hex ids the viewer cannot see (empty outside fog games). */
   const fogSet = useMemo(() => new Set(state.fogHexes ?? []), [state.fogHexes]);

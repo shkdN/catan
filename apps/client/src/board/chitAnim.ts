@@ -4,9 +4,34 @@
  * Everything is deterministic so every client animates a reshuffle identically.
  */
 
-export type ChitAnimKind = "flip" | "spin" | "swap" | "pop" | "gather";
+export type ChitAnimKind =
+  | "flip"
+  | "spin"
+  | "swap"
+  | "pop"
+  | "gather"
+  | "wave"
+  | "cascade"
+  | "shake"
+  | "dissolve"
+  | "slotMachine"
+  | "mirrorFlip"
+  | "tornado";
 
-const ORDER: ChitAnimKind[] = ["flip", "spin", "swap", "pop", "gather"];
+const ORDER: ChitAnimKind[] = [
+  "flip",
+  "spin",
+  "swap",
+  "pop",
+  "gather",
+  "wave",
+  "cascade",
+  "shake",
+  "dissolve",
+  "slotMachine",
+  "mirrorFlip",
+  "tornado",
+];
 
 /** 32-bit integer hash — deterministic, decent spread. */
 function hash(a: number, b: number): number {
@@ -21,18 +46,18 @@ function rnd01(a: number, b: number): number {
 }
 
 /**
- * Pick one of the five animations for a reshuffle, deterministically from the
- * game-state version — so every player and spectator sees the same one.
+ * Pick one of the twelve animations for a reshuffle, deterministically from
+ * the game-state version — so every player and spectator sees the same one.
  */
 export function pickChitAnim(version: number): ChitAnimKind {
   return ORDER[hash(version, 0x5bd1e995) % ORDER.length]!;
 }
 
-/** Per-chit timing (and, for swap/gather, per-chit CSS custom properties). */
+/** Per-chit timing (and, for swap/gather/tornado, per-chit CSS custom properties). */
 export type ChitAnimStyle = {
   /** CSS animation-delay, in ms. */
   delayMs: number;
-  /** Optional inline CSS custom properties — gather: `--gx`/`--gy`/`--gr`; swap: `--mx`/`--my`. */
+  /** Optional inline CSS custom properties — gather/tornado: `--gx`/`--gy`/`--gr`; swap: `--mx`/`--my`. */
   vars?: Record<string, string>;
 };
 
@@ -40,9 +65,10 @@ export type ChitAnimStyle = {
  * Timing + offsets for one chit's reshuffle animation. `seq` (the game version
  * at the reshuffle) seeds per-chit randomness. `cx,cy` is this chit's centre;
  * `centerX,centerY` the board centroid; `maxDist` the largest chit-to-centroid
- * distance (used to normalise the flip ripple). For `swap`, `sourceX,sourceY`
- * is the pixel centre of the hex this chit's number came from (or this hex's
- * own centre if the number didn't move).
+ * distance (used to normalise the flip ripple and other position-based
+ * staggers). For `swap`, `sourceX,sourceY` is the pixel centre of the hex
+ * this chit's number came from (or this hex's own centre if the number
+ * didn't move).
  */
 export function chitAnimStyle(
   kind: ChitAnimKind,
@@ -83,6 +109,43 @@ export function chitAnimStyle(
       const gr = (rnd01(hexIndex, seq ^ 0x4444) - 0.5) * 320;
       return {
         delayMs: Math.round(rnd01(hexIndex, seq ^ 0x5555) * 150),
+        vars: {
+          "--gx": `${(centerX - cx).toFixed(2)}px`,
+          "--gy": `${(centerY - cy).toFixed(2)}px`,
+          "--gr": `${gr.toFixed(1)}deg`,
+        },
+      };
+    }
+    case "wave": {
+      // Left-to-right sinusoidal sweep — delay proportional to horizontal
+      // position. Each chit bobs up briefly as the wave passes over it.
+      const frac = maxDist > 0 ? Math.max(0, (cx - centerX + maxDist) / (2 * maxDist)) : 0;
+      return { delayMs: Math.round(frac * 400) };
+    }
+    case "cascade": {
+      // Top-to-bottom drop-in — delay proportional to vertical position.
+      const frac = maxDist > 0 ? Math.max(0, (cy - centerY + maxDist) / (2 * maxDist)) : 0;
+      return { delayMs: Math.round(frac * 320) };
+    }
+    case "shake":
+      // Board-level animation — no per-chit motion. Class still applied so
+      // future per-chit polish can hook in.
+      return { delayMs: 0 };
+    case "dissolve":
+      // Per-chit scale-and-glow with a tiny stagger so they don't all pop at once.
+      return { delayMs: Math.min(hexIndex * 18, 220) };
+    case "slotMachine":
+      // ChitPiece cycles the rendered digit via JS for the first ~500ms before
+      // settling. The CSS class is mostly a marker; no transform animation.
+      return { delayMs: 0 };
+    case "mirrorFlip":
+      // Board-level scaleX flip — no per-chit motion.
+      return { delayMs: 0 };
+    case "tornado": {
+      // Variant of gather with a violent spin during the convergence phase.
+      const gr = (rnd01(hexIndex, seq ^ 0x6666) - 0.5) * 720;
+      return {
+        delayMs: Math.round(rnd01(hexIndex, seq ^ 0x7777) * 120),
         vars: {
           "--gx": `${(centerX - cx).toFixed(2)}px`,
           "--gy": `${(centerY - cy).toFixed(2)}px`,
