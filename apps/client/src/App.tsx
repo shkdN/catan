@@ -55,6 +55,7 @@ import { KnightFlightOverlay } from "./ui/KnightFlightOverlay";
 import { MapYourTurnFlash } from "./ui/MapYourTurnFlash";
 import { MapPhaseSweep } from "./ui/MapPhaseSweep";
 import { MatchStartOverlay } from "./ui/MatchStartOverlay";
+import { CitySparklesOverlay } from "./ui/CitySparklesOverlay";
 import { resolveEndpoint, resolveFlightPoints } from "./ui/cardFlight/resolveFlightPoints";
 import { useCardFlightManager } from "./ui/cardFlight/useCardFlightManager";
 import { MapDiscardOverlay } from "./ui/MapDiscardOverlay";
@@ -236,6 +237,9 @@ export default function PlayApp() {
   const [yourTurnFlash, setYourTurnFlash] = useState<number | null>(null);
   const [phaseSweep, setPhaseSweep] = useState<{ label: string; trigger: number } | null>(null);
   const [matchStart, setMatchStart] = useState<number | null>(null);
+  const [citySparkle, setCitySparkle] = useState<{ vertex: number; version: number } | null>(
+    null,
+  );
   const yourTurnPrevRef = useRef<number | null>(null);
   const phaseSweepPrevRef = useRef<string | null>(null);
   const matchStartFiredRef = useRef(false);
@@ -1327,6 +1331,13 @@ export default function PlayApp() {
         version: game.version,
       });
     }
+    // City placed or upgraded → spark burst at the vertex.
+    if (deltas.cityUpgradedAtVertex !== null) {
+      setCitySparkle({ vertex: deltas.cityUpgradedAtVertex, version: game.version });
+    } else if (deltas.newCityAtVertices.size > 0) {
+      const first = [...deltas.newCityAtVertices][0]!;
+      setCitySparkle({ vertex: first, version: game.version });
+    }
     if (deltas.cardFlyEvents.length > 0) {
       const svg = boardSvgRef.current;
       const graph = game.graph;
@@ -1916,6 +1927,12 @@ export default function PlayApp() {
                 />
                 <MapPhaseSweep sweep={phaseSweep} onDone={() => setPhaseSweep(null)} />
                 <MatchStartOverlay trigger={matchStart} onDone={() => setMatchStart(null)} />
+                <CitySparklesOverlay
+                  trigger={citySparkle}
+                  graph={game.graph}
+                  boardSvg={boardSvgRef.current}
+                  onDone={() => setCitySparkle(null)}
+                />
                 <AnimatePresence>
                   {!isSpectator && game.tradeOffer ? (
                     <MapTradeOfferOverlay

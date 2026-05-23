@@ -100,7 +100,8 @@ export function PlayerRoster({
                     {(hasLongestRoad || hasLargestArmy) && (
                       <span className="player-roster-awards">
                         {hasLongestRoad && (
-                          <img
+                          <motion.img
+                            layoutId="award-longest-road"
                             className="player-roster-award"
                             src={SPRITES.road}
                             width={22}
@@ -108,10 +109,12 @@ export function PlayerRoster({
                             alt=""
                             aria-hidden
                             title="Longest Road"
+                            transition={{ type: "spring", stiffness: 420, damping: 30 }}
                           />
                         )}
                         {hasLargestArmy && (
-                          <img
+                          <motion.img
+                            layoutId="award-largest-army"
                             className="player-roster-award"
                             src={SPRITES.knight}
                             width={22}
@@ -119,6 +122,7 @@ export function PlayerRoster({
                             alt=""
                             aria-hidden
                             title="Largest Army"
+                            transition={{ type: "spring", stiffness: 420, damping: 30 }}
                           />
                         )}
                       </span>
