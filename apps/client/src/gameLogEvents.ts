@@ -12,9 +12,6 @@ export type LogEntry = {
   parts: LogPart[]
   /** Emphasis for the local player (or errors from the server) */
   tone?: 'info' | 'you-gain' | 'you-lose' | 'error'
-  /** Also show as a short-lived banner on the board (game log still receives the line). */
-  mapToast?: true
-  mapToastStickyUntilDiscardDone?: true
 }
 
 const RES_LABEL: Record<Resource, string> = {
@@ -94,19 +91,12 @@ export function deriveGameLogEvents(
 ): LogEntry[] {
   const out: LogEntry[] = []
   const stamp = next.version
-  const push = (
-    parts: LogPart[],
-    tone?: LogEntry['tone'],
-    mapToast?: boolean,
-    mapToastStickyUntilDiscardDone?: boolean,
-  ) => {
+  const push = (parts: LogPart[], tone?: LogEntry['tone']) => {
     out.push({
       id: `v${stamp}-${out.length}`,
       at: Date.now(),
       parts,
       tone,
-      ...(mapToast ? { mapToast: true as const } : {}),
-      ...(mapToastStickyUntilDiscardDone ? { mapToastStickyUntilDiscardDone: true as const } : {}),
     })
   }
 
@@ -118,39 +108,31 @@ export function deriveGameLogEvents(
   ) {
     const p = next.activePlayer
     if (p === viewerIndex) {
-      push([{ kind: 'text', text: 'Your turn — roll the dice.' }], 'info', true)
+      push([{ kind: 'text', text: 'Your turn — roll the dice.' }], 'info')
     } else {
-      push(
-        [
-          { kind: 'text', text: name(names, p) },
-          { kind: 'text', text: "'s turn." },
-        ],
-        undefined,
-        true,
-      )
+      push([
+        { kind: 'text', text: name(names, p) },
+        { kind: 'text', text: "'s turn." },
+      ])
     }
   }
 
   /* --- Crazy numbers: the board's number tokens were re-shuffled. --- */
   if (lastAction?.kind === 'numbersShuffled') {
-    push([{ kind: 'text', text: 'Crazy numbers! The board has been reshuffled.' }], 'info', true)
+    push([{ kind: 'text', text: 'Crazy numbers! The board has been reshuffled.' }], 'info')
   }
 
   /* --- Setup --- */
   const ns = findNewSettlement(prev, next)
   if (ns) {
     const isSetup = prev.phase.startsWith('SETUP')
-    push(
-      [
-        { kind: 'text', text: name(names, ns.p) },
-        {
-          kind: 'text',
-          text: isSetup ? ' placed a settlement.' : ' built a settlement.',
-        },
-      ],
-      undefined,
-      true,
-    )
+    push([
+      { kind: 'text', text: name(names, ns.p) },
+      {
+        kind: 'text',
+        text: isSetup ? ' placed a settlement.' : ' built a settlement.',
+      },
+    ])
     if (
       prev.phase === 'SETUP_R2_SETTLEMENT' &&
       next.phase === 'SETUP_R2_ROAD'
@@ -193,14 +175,10 @@ export function deriveGameLogEvents(
   }
   const nr = findNewRoad(prev, next)
   if (nr && !ns && prev.phase.startsWith('SETUP')) {
-    push(
-      [
-        { kind: 'text', text: name(names, nr.p) },
-        { kind: 'text', text: ' placed a road.' },
-      ],
-      undefined,
-      true,
-    )
+    push([
+      { kind: 'text', text: name(names, nr.p) },
+      { kind: 'text', text: ' placed a road.' },
+    ])
   }
 
   /* --- Dice --- */
@@ -214,16 +192,12 @@ export function deriveGameLogEvents(
     ])
     if (sum === 7) {
       if (next.discardRequired.size > 0) {
-        push(
-          [
-            {
-              kind: 'text',
-              text: 'A 7 was rolled — players holding more than 7 cards must discard half (rounded down).',
-            },
-          ],
-          undefined,
-          next.discardRequired.has(viewerIndex) ? true : undefined,
-        )
+        push([
+          {
+            kind: 'text',
+            text: 'A 7 was rolled — players holding more than 7 cards must discard half (rounded down).',
+          },
+        ])
         if (!next.discardRequired.has(viewerIndex)) {
           push(
             [
@@ -233,16 +207,10 @@ export function deriveGameLogEvents(
               },
             ],
             'info',
-            true,
-            true,
           )
         }
       } else {
-        push(
-          [{ kind: 'text', text: 'A 7 was rolled — the robber will move.' }],
-          undefined,
-          true,
-        )
+        push([{ kind: 'text', text: 'A 7 was rolled — the robber will move.' }])
       }
     } else {
       const viewerResPrev = prev.resources[viewerIndex]
@@ -268,7 +236,7 @@ export function deriveGameLogEvents(
           })
           viewerParts.push({ kind: 'text', text: '.' })
         }
-        push(viewerParts, viewerGained.length > 0 ? 'you-gain' : 'info', true)
+        push(viewerParts, viewerGained.length > 0 ? 'you-gain' : 'info')
       }
 
       // Per-opponent production totals: derive from public state (settlements
@@ -307,22 +275,14 @@ export function deriveGameLogEvents(
     const k = next.activePlayer
     if (next.playedKnights[k]! > prev.playedKnights[k]!) {
       if (prev.phase === 'PRE_ROLL' && prev.dice === null) {
-        push(
-          [
-            {
-              kind: 'text',
-              text: `${name(names, k)} played a Knight (before rolling).`,
-            },
-          ],
-          undefined,
-          true,
-        )
+        push([
+          {
+            kind: 'text',
+            text: `${name(names, k)} played a Knight (before rolling).`,
+          },
+        ])
       } else {
-        push(
-          [{ kind: 'text', text: `${name(names, k)} played a Knight.` }],
-          undefined,
-          true,
-        )
+        push([{ kind: 'text', text: `${name(names, k)} played a Knight.` }])
       }
     }
   }
@@ -339,7 +299,6 @@ export function deriveGameLogEvents(
           { kind: 'text', text: ` from ${name(names, victim)}.` },
         ],
         'you-gain',
-        true,
       )
     } else if (victim === viewerIndex && resource !== null) {
       push(
@@ -350,33 +309,24 @@ export function deriveGameLogEvents(
           { kind: 'text', text: ' from you.' },
         ],
         'you-lose',
-        true,
       )
     } else {
-      push(
-        [
-          { kind: 'text', text: name(names, thief) },
-          {
-            kind: 'text',
-            text: ` stole a card from ${name(names, victim)}.`,
-          },
-        ],
-        undefined,
-        true,
-      )
+      push([
+        { kind: 'text', text: name(names, thief) },
+        {
+          kind: 'text',
+          text: ` stole a card from ${name(names, victim)}.`,
+        },
+      ])
     }
   }
 
   /* --- Robber hex moved --- */
   if (prev.robberHex !== next.robberHex) {
-    push(
-      [
-        { kind: 'text', text: name(names, next.activePlayer) },
-        { kind: 'text', text: ' moved the robber.' },
-      ],
-      undefined,
-      true,
-    )
+    push([
+      { kind: 'text', text: name(names, next.activePlayer) },
+      { kind: 'text', text: ' moved the robber.' },
+    ])
   }
 
   /* --- Discard ---
@@ -398,49 +348,37 @@ export function deriveGameLogEvents(
       parts.push({ kind: 'text', text: '.' })
       push(parts, 'you-lose')
     } else {
-      push(
-        [
-          { kind: 'text', text: name(names, player) },
-          {
-            kind: 'text',
-            text: ` discarded ${count} card${count === 1 ? '' : 's'}.`,
-          },
-        ],
-        undefined,
-        true,
-      )
+      push([
+        { kind: 'text', text: name(names, player) },
+        {
+          kind: 'text',
+          text: ` discarded ${count} card${count === 1 ? '' : 's'}.`,
+        },
+      ])
     }
   }
 
   /* --- Build (main) — avoid duplicate with setup logs above --- */
   const nc = findNewCity(prev, next)
   if (nc && (prev.phase === 'MAIN' || prev.phase === 'ROAD_BUILDING')) {
-    push(
-      [{ kind: 'text', text: `${name(names, nc.p)} upgraded to a city.` }],
-      undefined,
-      true,
-    )
+    push([{ kind: 'text', text: `${name(names, nc.p)} upgraded to a city.` }])
   }
   if (
     nr &&
     !prev.phase.startsWith('SETUP') &&
     (prev.phase === 'MAIN' || prev.phase === 'ROAD_BUILDING')
   ) {
-    push([{ kind: 'text', text: `${name(names, nr.p)} built a road.` }], undefined, true)
+    push([{ kind: 'text', text: `${name(names, nr.p)} built a road.` }])
   }
 
   /* --- Dev buy (driven by lastAction; opponent dev hands are masked). --- */
   if (lastAction && lastAction.kind === 'devBuy') {
-    push(
-      [
-        {
-          kind: 'text',
-          text: `${name(names, lastAction.player)} bought a development card.`,
-        },
-      ],
-      undefined,
-      true,
-    )
+    push([
+      {
+        kind: 'text',
+        text: `${name(names, lastAction.player)} bought a development card.`,
+      },
+    ])
   }
 
   /* --- Fog-of-war discovery (driven by lastAction). In personal-fog games the
@@ -456,13 +394,9 @@ export function deriveGameLogEvents(
         parts.push({ kind: 'res', resource: h.resource! })
       })
       parts.push({ kind: 'text', text: ' (pioneer bonus).' })
-      push(parts, lastAction.player === viewerIndex ? 'you-gain' : 'info', true)
+      push(parts, lastAction.player === viewerIndex ? 'you-gain' : 'info')
     } else {
-      push(
-        [{ kind: 'text', text: `${name(names, lastAction.player)} explored the fog.` }],
-        undefined,
-        true,
-      )
+      push([{ kind: 'text', text: `${name(names, lastAction.player)} explored the fog.` }])
     }
   }
 
@@ -480,18 +414,14 @@ export function deriveGameLogEvents(
           text: ` from opponents (${total} card${total > 1 ? 's' : ''}).`,
         },
       ]
-      push(parts, player === viewerIndex ? 'you-gain' : 'info', true)
+      push(parts, player === viewerIndex ? 'you-gain' : 'info')
     } else {
-      push(
-        [
-          { kind: 'text', text: name(names, player) },
-          { kind: 'text', text: ' played Monopoly, but nobody had any ' },
-          { kind: 'res', resource },
-          { kind: 'text', text: '.' },
-        ],
-        undefined,
-        true,
-      )
+      push([
+        { kind: 'text', text: name(names, player) },
+        { kind: 'text', text: ' played Monopoly, but nobody had any ' },
+        { kind: 'res', resource },
+        { kind: 'text', text: '.' },
+      ])
     }
   }
 
@@ -511,21 +441,17 @@ export function deriveGameLogEvents(
       parts.push({ kind: 'res', resource: r, count: counts[r] })
     })
     parts.push({ kind: 'text', text: ' from the bank.' })
-    push(parts, player === viewerIndex ? 'you-gain' : 'info', true)
+    push(parts, player === viewerIndex ? 'you-gain' : 'info')
   }
 
   /* --- Road building card --- */
   if (next.phase === 'ROAD_BUILDING' && prev.phase === 'MAIN') {
-    push(
-      [
-        {
-          kind: 'text',
-          text: `${name(names, next.activePlayer)} plays Road Building.`,
-        },
-      ],
-      undefined,
-      true,
-    )
+    push([
+      {
+        kind: 'text',
+        text: `${name(names, next.activePlayer)} plays Road Building.`,
+      },
+    ])
   }
 
   /* --- Trade offer cleared ---
@@ -535,22 +461,14 @@ export function deriveGameLogEvents(
   if (prev.tradeOffer && !next.tradeOffer) {
     if (lastAction && lastAction.kind === 'trade') {
       const { from, partner } = lastAction
-      push(
-        [
-          {
-            kind: 'text',
-            text: `${name(names, from)} and ${name(names, partner)} completed a trade.`,
-          },
-        ],
-        undefined,
-        true,
-      )
+      push([
+        {
+          kind: 'text',
+          text: `${name(names, from)} and ${name(names, partner)} completed a trade.`,
+        },
+      ])
     } else {
-      push(
-        [{ kind: 'text', text: 'A trade offer was withdrawn or rejected.' }],
-        undefined,
-        true,
-      )
+      push([{ kind: 'text', text: 'A trade offer was withdrawn or rejected.' }])
     }
   }
 
@@ -559,52 +477,36 @@ export function deriveGameLogEvents(
     const { from, kind } = next.tradeOffer
     const to = kind === 'direct' ? next.tradeOffer.to : undefined
     if (kind === 'broadcast') {
-      push(
-        [
-          {
-            kind: 'text',
-            text:
-              from === viewerIndex
-                ? 'You broadcast a trade offer.'
-                : `${name(names, from)} broadcast a trade offer.`,
-          },
-        ],
-        undefined,
-        true,
-      )
+      push([
+        {
+          kind: 'text',
+          text:
+            from === viewerIndex
+              ? 'You broadcast a trade offer.'
+              : `${name(names, from)} broadcast a trade offer.`,
+        },
+      ])
     } else if (to === viewerIndex) {
-      push(
-        [
-          {
-            kind: 'text',
-            text: `${name(names, from)} offered you a trade.`,
-          },
-        ],
-        undefined,
-        true,
-      )
+      push([
+        {
+          kind: 'text',
+          text: `${name(names, from)} offered you a trade.`,
+        },
+      ])
     } else if (from === viewerIndex) {
-      push(
-        [
-          {
-            kind: 'text',
-            text: `You offered a trade to ${name(names, to as number)}.`,
-          },
-        ],
-        undefined,
-        true,
-      )
+      push([
+        {
+          kind: 'text',
+          text: `You offered a trade to ${name(names, to as number)}.`,
+        },
+      ])
     } else {
-      push(
-        [
-          {
-            kind: 'text',
-            text: `${name(names, from)} offered a trade to ${name(names, to as number)}.`,
-          },
-        ],
-        undefined,
-        true,
-      )
+      push([
+        {
+          kind: 'text',
+          text: `${name(names, from)} offered a trade to ${name(names, to as number)}.`,
+        },
+      ])
     }
   }
 
@@ -619,16 +521,11 @@ export function deriveGameLogEvents(
     const from = prev.longestRoadPlayer
     const to = next.longestRoadPlayer
     if (to === null) {
-      push(
-        [{ kind: 'text', text: 'Longest Road is now unclaimed.' }],
-        awardTone(from, to),
-        true,
-      )
+      push([{ kind: 'text', text: 'Longest Road is now unclaimed.' }], awardTone(from, to))
     } else if (from === null) {
       push(
         [{ kind: 'text', text: `${name(names, to)} claimed Longest Road.` }],
         awardTone(from, to),
-        true,
       )
     } else {
       push(
@@ -637,7 +534,6 @@ export function deriveGameLogEvents(
           { kind: 'text', text: `${name(names, from)}.` },
         ],
         awardTone(from, to),
-        true,
       )
     }
   }
@@ -646,16 +542,11 @@ export function deriveGameLogEvents(
     const from = prev.largestArmyPlayer
     const to = next.largestArmyPlayer
     if (to === null) {
-      push(
-        [{ kind: 'text', text: 'Largest Army is now unclaimed.' }],
-        awardTone(from, to),
-        true,
-      )
+      push([{ kind: 'text', text: 'Largest Army is now unclaimed.' }], awardTone(from, to))
     } else if (from === null) {
       push(
         [{ kind: 'text', text: `${name(names, to)} claimed Largest Army.` }],
         awardTone(from, to),
-        true,
       )
     } else {
       push(
@@ -664,7 +555,6 @@ export function deriveGameLogEvents(
           { kind: 'text', text: `${name(names, from)}.` },
         ],
         awardTone(from, to),
-        true,
       )
     }
   }
@@ -681,7 +571,6 @@ export function deriveGameLogEvents(
         },
       ],
       'info',
-      true,
     )
   }
 

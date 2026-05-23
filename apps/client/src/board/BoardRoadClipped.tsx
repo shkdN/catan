@@ -8,7 +8,7 @@ type Props = {
   children: ReactNode;
 };
 
-const DURATION_MS = 450;
+const DURATION_MS = 950;
 const CLIP_PAD_Y = 8;
 
 function easeOutCubic(t: number) {

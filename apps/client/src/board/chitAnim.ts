@@ -12,10 +12,8 @@ export type ChitAnimKind =
   | "gather"
   | "wave"
   | "cascade"
-  | "shake"
   | "dissolve"
   | "slotMachine"
-  | "mirrorFlip"
   | "tornado";
 
 const ORDER: ChitAnimKind[] = [
@@ -26,10 +24,8 @@ const ORDER: ChitAnimKind[] = [
   "gather",
   "wave",
   "cascade",
-  "shake",
   "dissolve",
   "slotMachine",
-  "mirrorFlip",
   "tornado",
 ];
 
@@ -127,19 +123,12 @@ export function chitAnimStyle(
       const frac = maxDist > 0 ? Math.max(0, (cy - centerY + maxDist) / (2 * maxDist)) : 0;
       return { delayMs: Math.round(frac * 320) };
     }
-    case "shake":
-      // Board-level animation — no per-chit motion. Class still applied so
-      // future per-chit polish can hook in.
-      return { delayMs: 0 };
     case "dissolve":
       // Per-chit scale-and-glow with a tiny stagger so they don't all pop at once.
       return { delayMs: Math.min(hexIndex * 18, 220) };
     case "slotMachine":
       // ChitPiece cycles the rendered digit via JS for the first ~500ms before
       // settling. The CSS class is mostly a marker; no transform animation.
-      return { delayMs: 0 };
-    case "mirrorFlip":
-      // Board-level scaleX flip — no per-chit motion.
       return { delayMs: 0 };
     case "tornado": {
       // Variant of gather with a violent spin during the convergence phase.

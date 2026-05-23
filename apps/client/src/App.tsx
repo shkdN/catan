@@ -41,7 +41,7 @@ import {
 } from "@catan/engine";
 import Board from "./Board";
 import { BoardCanvas } from "./BoardCanvas";
-import { deriveGameLogEvents, logEntryToPlainText, type LogEntry } from "./gameLogEvents";
+import { deriveGameLogEvents, type LogEntry } from "./gameLogEvents";
 import { emptyResourceBag } from "./tradeDraft";
 import { AppShell } from "./ui/AppShell";
 import { BankSupplyStrip } from "./ui/BankSupplyStrip";
@@ -49,7 +49,6 @@ import { DevCheatPanel } from "./ui/DevCheatPanel";
 import { GameDockBottomBar } from "./ui/GameDockBottomBar";
 import { GameEventLog } from "./ui/GameEventLog";
 import { AppToast } from "./ui/AppToast";
-import { MapGameToast, type MapToast } from "./ui/MapGameToast";
 import { CardFlyOverlay } from "./ui/CardFlyOverlay";
 import { KnightFlightOverlay } from "./ui/KnightFlightOverlay";
 import { MapYourTurnFlash } from "./ui/MapYourTurnFlash";
@@ -93,14 +92,6 @@ const SOCKET_URL =
 
 const PLAYER_NAME_STORAGE_KEY = "islandMatchPlayerName";
 const MAP_THEME_STORAGE_KEY = "islandMatchMapTheme";
-
-const MAP_TOAST_STICKY_DISCARD_WAIT_ID = "map-toast-discard-wait";
-const MAP_TOAST_STICKY_ROBBER_WAIT_ID = "map-toast-robber-wait";
-
-const MAP_TOAST_STICKY_IDS = new Set([
-  MAP_TOAST_STICKY_DISCARD_WAIT_ID,
-  MAP_TOAST_STICKY_ROBBER_WAIT_ID,
-]);
 
 function readStoredPlayerName(): string | null {
   try {
@@ -204,9 +195,7 @@ export default function PlayApp() {
   const [yop, setYop] = useState<[Resource, Resource]>(["wheat", "wheat"]);
   const [gameLog, setGameLog] = useState<LogEntry[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatEntry[]>([]);
-  const [mapToasts, setMapToasts] = useState<MapToast[]>([]);
   const [winEndModalDismissed, setWinEndModalDismissed] = useState(false);
-  const mapToastTimersRef = useRef<Map<string, number>>(new Map());
   const prevGameRef = useRef<GameState | null>(null);
   const gameRef = useRef<GameState | null>(null);
   const boardSvgRef = useRef<SVGSVGElement>(null);
@@ -258,117 +247,6 @@ export default function PlayApp() {
   const cardFlights = useCardFlightManager();
   const visualDeltasTimeoutRef = useRef<number | null>(null);
 
-  const dismissMapToast = useCallback(() => {
-    mapToastTimersRef.current.forEach((t) => window.clearTimeout(t));
-    mapToastTimersRef.current.clear();
-    setMapToasts([]);
-  }, []);
-
-  const showMapToast = useCallback(
-    (
-      text: string,
-      tone: "steal" | "error" | "info",
-      opts?: { stickyUntilDiscardPhaseEnds?: boolean; stickyUntilRobberMoved?: boolean },
-    ) => {
-      if (opts?.stickyUntilDiscardPhaseEnds) {
-        const id = MAP_TOAST_STICKY_DISCARD_WAIT_ID;
-        const existing = mapToastTimersRef.current.get(id);
-        if (existing != null) {
-          window.clearTimeout(existing);
-          mapToastTimersRef.current.delete(id);
-        }
-        const toast: MapToast = { id, text, tone };
-        setMapToasts((prev) => {
-          const rest = prev.filter((t) => t.id !== id);
-          return [...rest, toast].slice(-3);
-        });
-        return;
-      }
-      if (opts?.stickyUntilRobberMoved) {
-        const id = MAP_TOAST_STICKY_ROBBER_WAIT_ID;
-        const existing = mapToastTimersRef.current.get(id);
-        if (existing != null) {
-          window.clearTimeout(existing);
-          mapToastTimersRef.current.delete(id);
-        }
-        const toast: MapToast = { id, text, tone };
-        setMapToasts((prev) => {
-          const rest = prev.filter((t) => t.id !== id);
-          return [...rest, toast].slice(-3);
-        });
-        return;
-      }
-      const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-      const toast: MapToast = { id, text, tone };
-      setMapToasts((prev) => {
-        const sticky = prev.filter((t) => MAP_TOAST_STICKY_IDS.has(t.id));
-        const rest = prev.filter((t) => !MAP_TOAST_STICKY_IDS.has(t.id));
-        const cap = Math.max(0, 3 - sticky.length);
-        return [...rest, toast].slice(-cap).concat(sticky);
-      });
-      const timer = window.setTimeout(() => {
-        setMapToasts((prev) => prev.filter((t) => t.id !== id));
-        const h = mapToastTimersRef.current.get(id);
-        if (h != null) window.clearTimeout(h);
-        mapToastTimersRef.current.delete(id);
-      }, 4500);
-      mapToastTimersRef.current.set(id, timer);
-    },
-    [],
-  );
-
-  const showMapToastRef = useRef(showMapToast);
-  showMapToastRef.current = showMapToast;
-
-  useEffect(() => {
-    if (!game) {
-      setMapToasts((prev) => prev.filter((t) => !MAP_TOAST_STICKY_IDS.has(t.id)));
-      for (const sid of MAP_TOAST_STICKY_IDS) {
-        const h = mapToastTimersRef.current.get(sid);
-        if (h != null) {
-          window.clearTimeout(h);
-          mapToastTimersRef.current.delete(sid);
-        }
-      }
-      return;
-    }
-    if (game.phase === "DISCARD") return;
-    setMapToasts((prev) => prev.filter((t) => t.id !== MAP_TOAST_STICKY_DISCARD_WAIT_ID));
-    const t = mapToastTimersRef.current.get(MAP_TOAST_STICKY_DISCARD_WAIT_ID);
-    if (t != null) {
-      window.clearTimeout(t);
-      mapToastTimersRef.current.delete(MAP_TOAST_STICKY_DISCARD_WAIT_ID);
-    }
-  }, [game, game?.phase]);
-
-  const hasGame = game != null;
-  const robberWaitPhase = game?.phase;
-  const robberWaitActive = game?.activePlayer;
-  useEffect(() => {
-    if (!hasGame) {
-      setMapToasts((prev) => prev.filter((t) => t.id !== MAP_TOAST_STICKY_ROBBER_WAIT_ID));
-      const h = mapToastTimersRef.current.get(MAP_TOAST_STICKY_ROBBER_WAIT_ID);
-      if (h != null) {
-        window.clearTimeout(h);
-        mapToastTimersRef.current.delete(MAP_TOAST_STICKY_ROBBER_WAIT_ID);
-      }
-      return;
-    }
-    if (robberWaitPhase === "ROBBER_MOVE" && robberWaitActive != null) {
-      const playerName = playerNames[robberWaitActive] ?? `Player ${robberWaitActive}`;
-      showMapToastRef.current(`waiting for ${playerName} to move the robber`, "info", {
-        stickyUntilRobberMoved: true,
-      });
-      return;
-    }
-    setMapToasts((prev) => prev.filter((t) => t.id !== MAP_TOAST_STICKY_ROBBER_WAIT_ID));
-    const rt = mapToastTimersRef.current.get(MAP_TOAST_STICKY_ROBBER_WAIT_ID);
-    if (rt != null) {
-      window.clearTimeout(rt);
-      mapToastTimersRef.current.delete(MAP_TOAST_STICKY_ROBBER_WAIT_ID);
-    }
-  }, [hasGame, robberWaitPhase, robberWaitActive, playerNames]);
-
   const [lobbyToast, setLobbyToast] = useState<{
     text: string;
     tone: "steal" | "error" | "info";
@@ -415,7 +293,6 @@ export default function PlayApp() {
   }, [mapTheme]);
 
   const clearRoomSessionState = useCallback(() => {
-    dismissMapToast();
     setRoomCode("");
     setPlayerSecret("");
     setPlayerIndex(null);
@@ -445,7 +322,7 @@ export default function PlayApp() {
     setChatMessages([]);
     setActionMode(null);
     setLobbyError(null);
-  }, [dismissMapToast]);
+  }, []);
 
   const resetConnectionFromRoom = useCallback(() => {
     localStorage.removeItem("catanSession");
@@ -851,7 +728,6 @@ export default function PlayApp() {
               tone: "info",
             },
           ]);
-          showMapToastRef.current(line, "info");
         } else if (roomCodeRef.current) {
           showLobbyToastRef.current(line, "info");
         }
@@ -880,9 +756,6 @@ export default function PlayApp() {
           showLobbyToastRef.current(m.message, "error");
           navigateRef.current("/", { replace: true });
           return;
-        }
-        if (gameRef.current && m.code === "ILLEGAL_MOVE") {
-          showMapToastRef.current(`${m.code}: ${m.message}`, "error");
         }
         if (!gameRef.current) setLobbyError(`${m.code}: ${m.message}`);
         else pushServerErrorLogRef.current(`${m.code}: ${m.message}`);
@@ -1071,8 +944,6 @@ export default function PlayApp() {
 
   useEffect(() => {
     return () => {
-      mapToastTimersRef.current.forEach((t) => window.clearTimeout(t));
-      mapToastTimersRef.current.clear();
       if (lobbyToastTimeoutRef.current != null) {
         window.clearTimeout(lobbyToastTimeoutRef.current);
         lobbyToastTimeoutRef.current = null;
@@ -1258,66 +1129,6 @@ export default function PlayApp() {
     if (prev.version < game.version) {
       const newEntries = deriveGameLogEvents(prev, game, namesForRoster, viewerSeat, lastAction);
       appendLogEntries(newEntries);
-      const mapToastEntries = newEntries.filter((e) => e.mapToast);
-      for (const line of mapToastEntries) {
-        const kind =
-          line.tone === "you-lose" ||
-          (line.tone === "you-gain" && /stole/i.test(logEntryToPlainText(line)))
-            ? "steal"
-            : "info";
-        showMapToastRef.current(
-          logEntryToPlainText(line),
-          kind,
-          line.mapToastStickyUntilDiscardDone ? { stickyUntilDiscardPhaseEnds: true } : undefined,
-        );
-      }
-
-      // Toast only when a trade actually completes (cards switch hands).
-      // Driven by the lastAction hint — public for both parties.
-      if (lastAction && lastAction.kind === "trade") {
-        const { from, partner, give, want } = lastAction;
-        const resKeys = ["wood", "brick", "sheep", "wheat", "ore"] as const;
-        const fmtBundle = (b: Partial<Record<(typeof resKeys)[number], number>>) => {
-          const items = resKeys.flatMap((r) => {
-            const n = b[r] ?? 0;
-            return n > 0 ? [`${n} ${r}`] : [];
-          });
-          return items.length === 0 ? "nothing" : items.join(", ");
-        };
-        const fromName = namesForRoster[from] ?? `Player ${from}`;
-        const partnerName = namesForRoster[partner] ?? `Player ${partner}`;
-        const viewerInvolved = from === playerIndex || partner === playerIndex;
-        if (viewerInvolved) {
-          const youAreFrom = playerIndex === from;
-          const other = youAreFrom ? partnerName : fromName;
-          const gave = youAreFrom ? fmtBundle(give) : fmtBundle(want);
-          const got = youAreFrom ? fmtBundle(want) : fmtBundle(give);
-          showMapToastRef.current(`You traded ${gave} for ${got} with ${other}.`, "info");
-        } else {
-          showMapToastRef.current(
-            `${fromName} traded ${fmtBundle(give)} for ${fmtBundle(want)} with ${partnerName}.`,
-            "info",
-          );
-        }
-      }
-
-      // Toast when a maritime (bank) trade completes — also driven by lastAction.
-      if (lastAction && lastAction.kind === "maritime") {
-        const { player, give, take } = lastAction;
-        const resKeys = ["wood", "brick", "sheep", "wheat", "ore"] as const;
-        const fmtBundle = (b: Partial<Record<(typeof resKeys)[number], number>>) => {
-          const items = resKeys.flatMap((r) => {
-            const n = b[r] ?? 0;
-            return n > 0 ? [`${n} ${r}`] : [];
-          });
-          return items.length === 0 ? "nothing" : items.join(", ");
-        };
-        const who = player === playerIndex ? "You" : (namesForRoster[player] ?? `Player ${player}`);
-        showMapToastRef.current(
-          `${who} traded ${fmtBundle(give)} for ${fmtBundle(take)} with the bank.`,
-          "info",
-        );
-      }
     }
     prevGameRef.current = game;
   }, [game, playerIndex, isSpectator, namesForRoster, appendLogEntries, lastAction]);
@@ -1931,7 +1742,6 @@ export default function PlayApp() {
                     svgRef={boardSvgRef}
                   />
                 </BoardCanvas>
-                <MapGameToast toasts={mapToasts} />
                 <CardFlyOverlay
                   flights={cardFlights.flights}
                   viewerIndex={playerIndex ?? -1}

@@ -495,27 +495,6 @@ function Board({
     });
   }, [reshuffleAnim, centers, chitCentroid]);
 
-  // Board-level reshuffle animations (shake, mirrorFlip) apply a class to the
-  // SVG itself rather than to individual chits. Toggle the class on reshuffle
-  // and remove it after the animation duration so it can fire cleanly again
-  // on the next reshuffle of the same kind.
-  useLayoutEffect(() => {
-    if (!reshuffleAnim) return;
-    if (reshuffleAnim.kind !== "shake" && reshuffleAnim.kind !== "mirrorFlip") return;
-    const svg = svgRef?.current;
-    if (!svg) return;
-    const cls = `board-svg--${reshuffleAnim.kind}`;
-    svg.classList.add(cls);
-    const duration = reshuffleAnim.kind === "shake" ? 480 : 800;
-    const t = window.setTimeout(() => {
-      svg.classList.remove(cls);
-    }, duration);
-    return () => {
-      window.clearTimeout(t);
-      svg.classList.remove(cls);
-    };
-  }, [reshuffleAnim, svgRef]);
-
   /** Fog-of-war: hex ids the viewer cannot see (empty outside fog games). */
   const fogSet = useMemo(() => new Set(state.fogHexes ?? []), [state.fogHexes]);
 

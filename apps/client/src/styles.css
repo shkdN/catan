@@ -5086,21 +5086,7 @@ code {
   margin: 0 0.05rem;
 }
 
-/* Transient line mirroring game log (steal / illegal move), top-center of board */
-.map-game-toast-wrap {
-  position: absolute;
-  top: 0.55rem;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 7;
-  max-width: min(380px, calc(100% - 5.5rem));
-  pointer-events: none;
-  filter: drop-shadow(0 6px 20px rgba(0, 0, 0, 0.32));
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
+/* Toast bubble used by AppToast (fixed top-of-page lobby/connecting messages). */
 .map-game-toast {
   padding: 0.5rem 0.8rem;
   border-radius: 3px;
@@ -7405,11 +7391,11 @@ code {
 .board-building-drop {
   transform-origin: 0 0;
   transform-box: fill-box;
-  animation: board-building-fall 0.45s cubic-bezier(0.25, 0.9, 0.3, 1) forwards;
+  animation: board-building-fall 0.95s cubic-bezier(0.25, 0.9, 0.3, 1) forwards;
 }
 
 .board-building-drop--city {
-  animation: board-building-fall-city 0.52s cubic-bezier(0.2, 0.85, 0.2, 1) forwards;
+  animation: board-building-fall-city 1.05s cubic-bezier(0.2, 0.85, 0.2, 1) forwards;
 }
 
 @keyframes board-building-fall {
@@ -7611,11 +7597,6 @@ code {
   }
 }
 
-/* shake — per-chit no-op; the board-level animation runs on the parent SVG. */
-.board-chit-anim--shake {
-  /* see .board-svg--shake for the actual animation */
-}
-
 /* dissolve — chit shrinks into a gold glow then pops back with the new number. */
 .board-chit-anim--dissolve {
   animation: board-chit-dissolve 0.7s cubic-bezier(0.4, 0, 0.4, 1) both;
@@ -7657,11 +7638,6 @@ code {
   }
 }
 
-/* mirror-flip — per-chit no-op; the board-level animation runs on the parent SVG. */
-.board-chit-anim--mirrorFlip {
-  /* see .board-svg--mirrorFlip for the actual animation */
-}
-
 /* tornado — gather with a violent spin during convergence, then burst back out. */
 .board-chit-anim--tornado {
   animation: board-chit-tornado 1.1s cubic-bezier(0.3, 0.85, 0.3, 1) both;
@@ -7687,50 +7663,6 @@ code {
   100% {
     transform: translate(0, 0) scale(1) rotate(0deg);
     filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
-  }
-}
-
-/* Board-level reshuffle animations on the .board-svg element itself. */
-.board-svg.board-svg--shake {
-  animation: board-svg-shake 0.45s ease-in-out both;
-  transform-box: fill-box;
-}
-@keyframes board-svg-shake {
-  0%,
-  100% {
-    transform: translate(0, 0);
-  }
-  18% {
-    transform: translate(-6px, 3px);
-  }
-  36% {
-    transform: translate(5px, -4px);
-  }
-  54% {
-    transform: translate(-4px, 5px);
-  }
-  72% {
-    transform: translate(3px, -3px);
-  }
-  90% {
-    transform: translate(-2px, 1px);
-  }
-}
-
-.board-svg.board-svg--mirrorFlip {
-  animation: board-svg-mirror-flip 0.75s ease-in-out both;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-@keyframes board-svg-mirror-flip {
-  0% {
-    transform: scaleX(1);
-  }
-  50% {
-    transform: scaleX(-0.04);
-  }
-  100% {
-    transform: scaleX(1);
   }
 }
 
@@ -7855,40 +7787,46 @@ code {
 }
 
 /* Dev-card buy face-flip — brief banner showing the card kind the buyer drew. */
-.dev-card-reveal {
+.dev-card-reveal-wrap {
   position: fixed;
-  transform: translate(-50%, -50%);
+  inset: 0;
   pointer-events: none;
   z-index: 57;
-  padding: 14px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 800px;
+}
+.dev-card-reveal {
+  pointer-events: none;
+  padding: 18px 36px;
   background: linear-gradient(180deg, rgba(46, 30, 12, 0.94), rgba(28, 18, 8, 0.94));
   border: 1px solid rgba(255, 205, 110, 0.7);
   border-radius: 10px;
   box-shadow:
     0 0 0 1px rgba(255, 205, 110, 0.35),
-    0 8px 20px rgba(0, 0, 0, 0.5),
-    0 0 24px rgba(255, 205, 110, 0.55);
+    0 12px 28px rgba(0, 0, 0, 0.55),
+    0 0 32px rgba(255, 205, 110, 0.6);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   transform-style: preserve-3d;
-  perspective: 800px;
 }
 .dev-card-reveal-eyebrow {
   font-family: var(--font-display, "Cinzel", "DM Sans", serif);
-  font-size: 11px;
-  letter-spacing: 0.3em;
+  font-size: 13px;
+  letter-spacing: 0.32em;
   text-transform: uppercase;
-  color: rgba(245, 227, 182, 0.75);
+  color: rgba(245, 227, 182, 0.78);
 }
 .dev-card-reveal-title {
   font-family: var(--font-display, "Cinzel", "DM Sans", serif);
-  font-size: 24px;
+  font-size: 36px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   color: #f5e3b6;
-  text-shadow: 0 0 10px rgba(255, 205, 110, 0.6);
+  text-shadow: 0 0 12px rgba(255, 205, 110, 0.7);
 }
 
 /* Knight-play flourish — icon that flies from the player to the robber hex. */
@@ -7919,9 +7857,7 @@ code {
   .board-chit-anim--cascade,
   .board-chit-anim--dissolve,
   .board-chit-anim--slotMachine,
-  .board-chit-anim--tornado,
-  .board-svg--shake,
-  .board-svg--mirrorFlip {
+  .board-chit-anim--tornado {
     animation: none;
   }
   .knight-flight,

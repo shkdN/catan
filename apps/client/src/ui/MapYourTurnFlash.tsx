@@ -24,7 +24,7 @@ export function MapYourTurnFlash({ trigger, onDone }: Props) {
           initial={{ opacity: 0 }}
           animate={{ opacity: [0, 1, 1, 0] }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 1.0, times: [0, 0.18, 0.7, 1], ease: "easeOut" }}
+          transition={{ duration: 1.9, times: [0, 0.12, 0.78, 1], ease: "easeOut" }}
           onAnimationComplete={() => onDone()}
           aria-hidden
         >
@@ -33,7 +33,7 @@ export function MapYourTurnFlash({ trigger, onDone }: Props) {
             className="map-your-turn-flash-banner"
             initial={{ scale: 0.85, opacity: 0 }}
             animate={{ scale: [0.85, 1.08, 1, 1.02], opacity: [0, 1, 1, 0] }}
-            transition={{ duration: 1.0, times: [0, 0.2, 0.6, 1], ease: "easeOut" }}
+            transition={{ duration: 1.9, times: [0, 0.14, 0.72, 1], ease: "easeOut" }}
           >
             <span className="map-your-turn-flash-text">Your turn!</span>
           </motion.div>
