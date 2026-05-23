@@ -45,7 +45,7 @@ function recomputeAwards(s: GameState): void {
     s.longestRoadPlayer,
   );
   s.longestRoadPlayer = lr.holder;
-  const la = computeLargestArmyHolder(s.playedKnights);
+  const la = computeLargestArmyHolder(s.playedKnights, s.largestArmyPlayer);
   s.largestArmyPlayer = la.holder;
 }
 

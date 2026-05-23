@@ -25,22 +25,24 @@ function applyTransform(el: HTMLElement | null, x: number, y: number, zoom: numb
 }
 
 /**
- * Clamp pan offset so the user can't drag the board into infinity, but
- * still leave plenty of room to scroll around. The bound is "roughly two
- * canvas dimensions in each direction" — total panable range is ~4× the
- * canvas in each axis, which is enough to slide the entire map off-screen
- * and well past it but never into the void.
+ * Clamp pan so the map itself anchors the drag — once any edge of the
+ * (scaled) SVG reaches the opposite edge of the canvas, panning stops.
+ * Past that point the map would be fully out of view, which is what the
+ * user wants to prevent.
  *
- * When zoomed in past the natural-fit point, we also add the standard
- * "edge-to-edge" headroom so panning at high zoom still works the way the
- * user expects.
+ * The panlayer is canvas-sized (W×H) and scales around its centre. After
+ * `translate(px, py) scale(z)`, the SVG's right edge sits at
+ * `W/2 + px + W·z/2` and its left edge at `W/2 + px - W·z/2`. To keep at
+ * least a sliver of the map visible:
+ *   left edge ≤ W:  px ≤  W·(z + 1)/2
+ *   right edge ≥ 0: px ≥ -W·(z + 1)/2
+ * So `|px| ≤ W·(z + 1)/2`. This works at every zoom — when zoomed out the
+ * map can still slide most of the way off; when zoomed in there's
+ * proportionally more room.
  */
-const PAN_OVERSCROLL = 2;
 function clampPan(px: number, py: number, zoom: number, w: number, h: number) {
-  const naturalX = zoom > 1 ? (w * (zoom - 1)) / 2 : 0;
-  const naturalY = zoom > 1 ? (h * (zoom - 1)) / 2 : 0;
-  const maxX = PAN_OVERSCROLL * w + naturalX;
-  const maxY = PAN_OVERSCROLL * h + naturalY;
+  const maxX = (w * (zoom + 1)) / 2;
+  const maxY = (h * (zoom + 1)) / 2;
   return {
     x: Math.max(-maxX, Math.min(maxX, px)),
     y: Math.max(-maxY, Math.min(maxY, py)),
