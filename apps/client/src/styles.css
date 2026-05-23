@@ -3493,28 +3493,33 @@ code {
   filter: drop-shadow(0 3px 4px rgba(6, 14, 22, 0.55));
 }
 
-/* Small anchor accent on 3:1 generic ports. */
+/* Small anchor accent on 3:1 generic ports — flattened to dark ink so it
+   sits as a painted emblem on the cream sail, matching the resource glyphs. */
 .board-svg .board-harbor-accent {
-  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.6));
+  filter: brightness(0) saturate(100%) invert(10%) sepia(40%) saturate(800%)
+    hue-rotate(8deg) brightness(0.65) contrast(1.1)
+    drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.45));
 }
 
-/* Iron-bossed badge behind the 2:1 / 3:1 glyph — a dark disc with a brass
-   rim so the resource icon (which renders in cream on the disc) reads against
-   the parchment sail underneath. */
+/* Stitched-emblem badge for the 2:1 / 3:1 glyph — a near-invisible parchment
+   disc with a dark stitching ring so the icon reads as painted on the sail
+   rather than a sticker slapped on top. */
 .board-svg .board-harbor-glyph-frame {
-  fill: rgba(28, 18, 8, 0.88);
-  stroke: rgba(255, 215, 150, 0.85);
-  stroke-width: 1.4;
+  fill: rgba(244, 229, 194, 0.0);
+  stroke: rgba(46, 26, 8, 0.72);
+  stroke-width: 1.6;
+  stroke-dasharray: 2.5 2.2;
 }
 
 .board-svg .board-harbor-chip-text {
-  fill: #fbe7b8;
+  /* Dark sepia ink with a cream halo so it reads as printed on the sail. */
+  fill: #2e1a08;
   font-family: var(--font-display, "Cinzel", serif);
-  font-weight: 700;
+  font-weight: 800;
   paint-order: stroke fill;
-  stroke: rgba(20, 10, 2, 0.85);
-  stroke-width: 1.1;
-  letter-spacing: 0.06em;
+  stroke: rgba(255, 240, 210, 0.78);
+  stroke-width: 1.2;
+  letter-spacing: 0.08em;
 }
 
 [data-theme="dark"] .board-svg .board-harbor-dock-img {
@@ -3567,12 +3572,14 @@ code {
   display: flex;
   align-items: center;
   justify-content: center;
-  /* Cream Lucide icons (wheat, wood, ore) pop against the dark iron badge. */
-  color: #fbe7b8;
+  /* Dark ink Lucide icons (wheat, wood, ore) read as a painted emblem
+     on the cream sail. */
+  color: #2e1a08;
 }
-/* Brick + sheep sprites — invert to cream so they match the Lucide cream. */
+/* Brick + sheep sprites — force solid dark to match the Lucide ink colour. */
 .board-dock-res-fo-inner .resource-glyph-img--mono {
-  filter: brightness(0) invert(1) sepia(0.35) saturate(2) hue-rotate(-10deg);
+  filter: brightness(0) saturate(100%) invert(8%) sepia(46%) saturate(900%)
+    hue-rotate(8deg) brightness(0.6) contrast(1.1);
   opacity: 0.95;
 }
 
