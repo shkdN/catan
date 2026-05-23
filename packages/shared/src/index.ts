@@ -292,6 +292,17 @@ export type ActionHint =
   | {
       /** "Crazy numbers": the board's number tokens were re-shuffled mid-game. */
       kind: "numbersShuffled";
+    }
+  | {
+      /**
+       * A knight dev card was just played. Drives the knight-flight overlay:
+       * a knight icon flies from the player's roster card to `targetHex` (the
+       * robber's pre-move position); the existing robber slide carries the
+       * robber onward after MOVE_ROBBER lands.
+       */
+      kind: "playKnight";
+      player: number;
+      targetHex: number;
     };
 
 export type WireServerMessage =

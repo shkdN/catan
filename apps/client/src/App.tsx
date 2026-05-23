@@ -51,6 +51,7 @@ import { GameEventLog } from "./ui/GameEventLog";
 import { AppToast } from "./ui/AppToast";
 import { MapGameToast, type MapToast } from "./ui/MapGameToast";
 import { CardFlyOverlay } from "./ui/CardFlyOverlay";
+import { KnightFlightOverlay } from "./ui/KnightFlightOverlay";
 import { resolveEndpoint, resolveFlightPoints } from "./ui/cardFlight/resolveFlightPoints";
 import { useCardFlightManager } from "./ui/cardFlight/useCardFlightManager";
 import { MapDiscardOverlay } from "./ui/MapDiscardOverlay";
@@ -218,6 +219,13 @@ export default function PlayApp() {
     kind: ChitAnimKind;
     /** Set for the "swap" animation — sources[h] = hex this chit's number came from. */
     sources?: number[];
+  } | null>(null);
+  // Knight-play flourish trigger — set when a `playKnight` ActionHint arrives,
+  // cleared when the overlay finishes its flight.
+  const [knightFlight, setKnightFlight] = useState<{
+    player: number;
+    targetHex: number;
+    version: number;
   } | null>(null);
   const cardFlights = useCardFlightManager();
   const visualDeltasTimeoutRef = useRef<number | null>(null);
@@ -1300,6 +1308,13 @@ export default function PlayApp() {
         kind === "swap" ? computeSwapSources(prev.number, game.number) : undefined;
       setReshuffleAnim({ seq: game.version, kind, sources });
     }
+    if (lastAction?.kind === "playKnight") {
+      setKnightFlight({
+        player: lastAction.player,
+        targetHex: lastAction.targetHex,
+        version: game.version,
+      });
+    }
     if (deltas.cardFlyEvents.length > 0) {
       const svg = boardSvgRef.current;
       const graph = game.graph;
@@ -1816,6 +1831,13 @@ export default function PlayApp() {
                   onCardTakeoff={cardFlights.markTakeoff}
                   onCardLanded={cardFlights.markLanded}
                   onCardPosition={cardFlights.reportPosition}
+                />
+                <KnightFlightOverlay
+                  knightFlight={knightFlight}
+                  graph={game.graph}
+                  boardSvg={boardSvgRef.current}
+                  viewerIndex={playerIndex ?? -1}
+                  onDone={() => setKnightFlight(null)}
                 />
                 <AnimatePresence>
                   {!isSpectator && game.tradeOffer ? (

@@ -288,8 +288,12 @@ export function applyCommand(
     s.devPlayedThisTurn = true;
     recomputeAwards(s);
     checkWinner(s, playerIndex);
+    const targetHex = s.robberHex;
     if (s.winner === null) s.phase = "ROBBER_MOVE";
-    return { ok: true, value: { state: s } };
+    return {
+      ok: true,
+      value: { state: s, lastAction: { kind: "playKnight", player: playerIndex, targetHex } },
+    };
   }
 
   if (cmd.type === "ROLL_DICE") {
@@ -623,8 +627,12 @@ export function applyCommand(
     s.devPlayedThisTurn = true;
     recomputeAwards(s);
     checkWinner(s, playerIndex);
+    const targetHex = s.robberHex;
     if (s.winner === null) s.phase = "ROBBER_MOVE";
-    return { ok: true, value: { state: s } };
+    return {
+      ok: true,
+      value: { state: s, lastAction: { kind: "playKnight", player: playerIndex, targetHex } },
+    };
   }
 
   if (cmd.type === "PLAY_MONOPOLY") {

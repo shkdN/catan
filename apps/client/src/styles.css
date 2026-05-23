@@ -7734,6 +7734,24 @@ code {
   }
 }
 
+/* Knight-play flourish — icon that flies from the player to the robber hex. */
+.knight-flight {
+  position: fixed;
+  pointer-events: none;
+  z-index: 60;
+  user-select: none;
+  font-size: 56px;
+  line-height: 1;
+  color: #f5e9c8;
+  text-shadow:
+    0 0 12px rgba(255, 205, 110, 0.95),
+    0 2px 6px rgba(0, 0, 0, 0.7);
+  filter: drop-shadow(0 0 10px rgba(255, 205, 110, 0.85));
+}
+.knight-flight-icon {
+  display: inline-block;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .board-chit-anim--flip,
   .board-chit-anim--spin,
@@ -7748,6 +7766,9 @@ code {
   .board-svg--shake,
   .board-svg--mirrorFlip {
     animation: none;
+  }
+  .knight-flight {
+    display: none;
   }
 }
 
