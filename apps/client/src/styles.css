@@ -5943,6 +5943,14 @@ code {
   background: inherit;
 }
 
+.board-canvas-panlayer--dragging {
+  will-change: transform;
+}
+
+.board-canvas-panlayer--dragging .board-svg {
+  pointer-events: none;
+}
+
 .board-canvas-boardslot {
   display: flex;
   align-items: center;

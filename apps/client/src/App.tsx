@@ -41,6 +41,7 @@ import {
 } from "@catan/engine";
 import Board from "./Board";
 import { BoardCanvas } from "./BoardCanvas";
+import { BoardCanvasDice } from "./BoardCanvasDice";
 import { deriveGameLogEvents, type LogEntry } from "./gameLogEvents";
 import { emptyResourceBag } from "./tradeDraft";
 import { AppShell } from "./ui/AppShell";
@@ -201,6 +202,8 @@ export default function PlayApp() {
   const prevGameRef = useRef<GameState | null>(null);
   const gameRef = useRef<GameState | null>(null);
   const boardSvgRef = useRef<SVGSVGElement>(null);
+  const boardDraggingRef = useRef(false);
+  const pendingGameRef = useRef<GameState | null>(null);
   gameRef.current = game;
   const prevBuildCountsRef = useRef<{
     v: number;
@@ -959,7 +962,11 @@ export default function PlayApp() {
         }
         if (m.state) {
           const nextGame = gameStateFromJson(m.state as SerializedGameState);
-          setGame(nextGame);
+          if (boardDraggingRef.current) {
+            pendingGameRef.current = nextGame;
+          } else {
+            setGame(nextGame);
+          }
           const rollOn = m.roomRollPhaseSecondsPerTurn != null && m.roomRollPhaseSecondsPerTurn > 0;
           const mainOn = m.roomMainPhaseSecondsPerTurn != null && m.roomMainPhaseSecondsPerTurn > 0;
           const discardOn =
@@ -1670,6 +1677,17 @@ export default function PlayApp() {
     [send],
   );
 
+  const onBoardDragActiveChange = useCallback(
+    (dragging: boolean) => {
+      boardDraggingRef.current = dragging;
+      if (!dragging && pendingGameRef.current) {
+        setGame(pendingGameRef.current);
+        pendingGameRef.current = null;
+      }
+    },
+    [],
+  );
+
   const handleRollDice = useCallback(() => {
     send({ type: "ROLL_DICE" });
   }, [send]);
@@ -1980,11 +1998,16 @@ export default function PlayApp() {
             board={
               <div className={`board-frame map-theme-${mapTheme}`}>
                 <BoardCanvas
-                  game={game}
-                  viewerIsActive={Boolean(active)}
-                  viewerIndex={playerIndex ?? -1}
-                  onRollDice={handleRollDice}
-                  onKnightBeforeRoll={handleKnightBeforeRoll}
+                  onDragActiveChange={onBoardDragActiveChange}
+                  dice={
+                    <BoardCanvasDice
+                      game={game}
+                      viewerIsActive={Boolean(active)}
+                      viewerIndex={playerIndex ?? -1}
+                      onRollDice={handleRollDice}
+                      onKnightBeforeRoll={handleKnightBeforeRoll}
+                    />
+                  }
                 >
                   <Board
                     state={game}
