@@ -1119,92 +1119,108 @@ function Board({
           );
         })}
 
-        {/* Wooden pier walkways from the harbor dock out to both settlement
+        {/* Wooden pier walkways from the harbor ship out to both settlement
             corners of the coastal hex edge. Drawn as a layered stroke pair
             (dark shadow + warm wood top) so they read as actual planks rather
-            than thin lines. */}
+            than thin lines. Endpoints are pulled in toward land to match the
+            ship's pulled-in render position (see the dock render block below). */}
         <g aria-label="Dock connectors" pointerEvents="none">
-          {tradeDocks.map((d) => (
-            <g key={`dock-conn-${d.eid}`}>
-              {/* Shadow layer — thick dark stroke underneath. */}
-              <line
-                className="board-harbor-pier board-harbor-pier-shadow"
-                x1={d.bx}
-                y1={d.by}
-                x2={d.v0x}
-                y2={d.v0y}
-                strokeWidth={10}
-                strokeLinecap="round"
-              />
-              <line
-                className="board-harbor-pier board-harbor-pier-shadow"
-                x1={d.bx}
-                y1={d.by}
-                x2={d.v1x}
-                y2={d.v1y}
-                strokeWidth={10}
-                strokeLinecap="round"
-              />
-              {/* Wood plank layer — warm brown on top. */}
-              <line
-                className="board-harbor-pier board-harbor-pier-plank"
-                x1={d.bx}
-                y1={d.by}
-                x2={d.v0x}
-                y2={d.v0y}
-                strokeWidth={6.5}
-                strokeLinecap="round"
-              />
-              <line
-                className="board-harbor-pier board-harbor-pier-plank"
-                x1={d.bx}
-                y1={d.by}
-                x2={d.v1x}
-                y2={d.v1y}
-                strokeWidth={6.5}
-                strokeLinecap="round"
-              />
-              {/* Plank divider hairlines — short perpendicular ticks every
-                  ~14 units along the walkway to suggest individual planks. */}
-              {[0, 1].map((side) => {
-                const [vx, vy] = side === 0 ? [d.v0x, d.v0y] : [d.v1x, d.v1y];
-                const dx = vx - d.bx;
-                const dy = vy - d.by;
-                const L = Math.hypot(dx, dy);
-                if (L < 1) return null;
-                const ux = dx / L;
-                const uy = dy / L;
-                const nx = -uy;
-                const ny = ux;
-                const tickHalf = 3;
-                const planks = Math.max(1, Math.floor(L / 14));
-                const ticks: { id: number; x1: number; y1: number; x2: number; y2: number }[] = [];
-                for (let i = 1; i < planks; i++) {
-                  const t = (i / planks) * L;
-                  const cx = d.bx + ux * t;
-                  const cy = d.by + uy * t;
-                  ticks.push({
-                    id: i,
-                    x1: cx - nx * tickHalf,
-                    y1: cy - ny * tickHalf,
-                    x2: cx + nx * tickHalf,
-                    y2: cy + ny * tickHalf,
-                  });
-                }
-                return ticks.map((t) => (
-                  <line
-                    key={`tick-${d.eid}-${side}-${t.id}`}
-                    className="board-harbor-pier-tick"
-                    x1={t.x1}
-                    y1={t.y1}
-                    x2={t.x2}
-                    y2={t.y2}
-                    strokeWidth={0.9}
-                  />
-                ));
-              })}
-            </g>
-          ))}
+          {tradeDocks.map((d) => {
+            // Mirror the same pull-in math the ship uses so the piers actually
+            // anchor at the ship's hull instead of pointing at empty water.
+            const sx0 = d.bx - d.mx;
+            const sy0 = d.by - d.my;
+            const sL = Math.hypot(sx0, sy0) || 1;
+            const sx = sx0 / sL;
+            const sy = sy0 / sL;
+            // Match the ship's render position (push out 28 along seaward
+            // direction) so the piers actually meet the ship's hull instead
+            // of ending in empty water short of it.
+            const pushOut = 28;
+            const cx = d.bx + sx * pushOut;
+            const cy = d.by + sy * pushOut;
+            return (
+              <g key={`dock-conn-${d.eid}`}>
+                {/* Shadow layer — thick dark stroke underneath. */}
+                <line
+                  className="board-harbor-pier board-harbor-pier-shadow"
+                  x1={cx}
+                  y1={cy}
+                  x2={d.v0x}
+                  y2={d.v0y}
+                  strokeWidth={12}
+                  strokeLinecap="round"
+                />
+                <line
+                  className="board-harbor-pier board-harbor-pier-shadow"
+                  x1={cx}
+                  y1={cy}
+                  x2={d.v1x}
+                  y2={d.v1y}
+                  strokeWidth={12}
+                  strokeLinecap="round"
+                />
+                {/* Wood plank layer — warm brown on top. */}
+                <line
+                  className="board-harbor-pier board-harbor-pier-plank"
+                  x1={cx}
+                  y1={cy}
+                  x2={d.v0x}
+                  y2={d.v0y}
+                  strokeWidth={8}
+                  strokeLinecap="round"
+                />
+                <line
+                  className="board-harbor-pier board-harbor-pier-plank"
+                  x1={cx}
+                  y1={cy}
+                  x2={d.v1x}
+                  y2={d.v1y}
+                  strokeWidth={8}
+                  strokeLinecap="round"
+                />
+                {/* Plank divider hairlines — short perpendicular ticks every
+                    ~14 units along the walkway to suggest individual planks. */}
+                {[0, 1].map((side) => {
+                  const [vx, vy] = side === 0 ? [d.v0x, d.v0y] : [d.v1x, d.v1y];
+                  const dx = vx - cx;
+                  const dy = vy - cy;
+                  const L = Math.hypot(dx, dy);
+                  if (L < 1) return null;
+                  const ux = dx / L;
+                  const uy = dy / L;
+                  const nx = -uy;
+                  const ny = ux;
+                  const tickHalf = 4;
+                  const planks = Math.max(1, Math.floor(L / 14));
+                  const ticks: { id: number; x1: number; y1: number; x2: number; y2: number }[] = [];
+                  for (let i = 1; i < planks; i++) {
+                    const t = (i / planks) * L;
+                    const px = cx + ux * t;
+                    const py = cy + uy * t;
+                    ticks.push({
+                      id: i,
+                      x1: px - nx * tickHalf,
+                      y1: py - ny * tickHalf,
+                      x2: px + nx * tickHalf,
+                      y2: py + ny * tickHalf,
+                    });
+                  }
+                  return ticks.map((t) => (
+                    <line
+                      key={`tick-${d.eid}-${side}-${t.id}`}
+                      className="board-harbor-pier-tick"
+                      x1={t.x1}
+                      y1={t.y1}
+                      x2={t.x2}
+                      y2={t.y2}
+                      strokeWidth={1.1}
+                    />
+                  ));
+                })}
+              </g>
+            );
+          })}
         </g>
 
         {/* Nine harbor docks (2:1 / 3:1); fixed perimeter placement from engine (Colonist-style).
@@ -1220,16 +1236,26 @@ function Board({
                 ? "Generic port: trade three of one resource for one from the bank"
                 : `Two-for-one ${hk.resource} port`;
             const res = hk.type === "specific" ? hk.resource : null;
-            // Ship artwork is 1024x1536 (2:3 portrait). Render at 56 board units
-            // wide → ~84 tall so the cog sits in open water as the focal harbor.
-            // The sail occupies roughly the upper-middle of the image — overlay
-            // the resource glyph / anchor + ratio label there.
-            const shipW = 56;
-            const shipH = Math.round((shipW * 1536) / 1024); // ~84
-            // Sail centre, in board units relative to the ship's centre.
+            // Ship artwork is 1024x1536 (2:3 portrait). Render large so it
+            // reads as a real harbour next to the hex tiles, but push it
+            // further out into the sea so the wooden piers have visible length
+            // and the ship doesn't crowd the coastline hex art.
+            const shipW = 88;
+            const shipH = Math.round((shipW * 1536) / 1024); // ~132
+            // Seaward unit vector — used to push the ship out from its anchor.
+            const sx0 = d.bx - d.mx;
+            const sy0 = d.by - d.my;
+            const sL = Math.hypot(sx0, sy0) || 1;
+            const sx = sx0 / sL;
+            const sy = sy0 / sL;
+            const pushOut = 28;
+            const cx = d.bx + sx * pushOut;
+            const cy = d.by + sy * pushOut;
+            // Sail centre relative to ship centre (sail sits in the upper
+            // portion of the artwork).
             const sailY = -shipH * 0.18;
             return (
-              <g key={`dock-${d.eid}`} transform={`translate(${d.bx},${d.by})`}>
+              <g key={`dock-${d.eid}`} transform={`translate(${cx},${cy})`}>
                 <title>{a11y}</title>
                 <image
                   className="board-harbor-dock-img"
@@ -1242,22 +1268,28 @@ function Board({
                 />
                 {isGeneric ? (
                   <>
+                    <circle
+                      className="board-harbor-glyph-frame"
+                      cx={0}
+                      cy={sailY - 4}
+                      r={17}
+                    />
                     <image
                       className="board-harbor-accent"
                       href="/sprites/harbor-anchor.png"
-                      x={-13}
-                      y={sailY - 14}
-                      width={26}
-                      height={26}
+                      x={-16}
+                      y={sailY - 20}
+                      width={32}
+                      height={32}
                       preserveAspectRatio="xMidYMid meet"
                     />
                     <text
                       className="board-harbor-chip-text"
                       x={0}
-                      y={sailY + 16}
+                      y={sailY + 22}
                       textAnchor="middle"
                       dominantBaseline="middle"
-                      fontSize={14}
+                      fontSize={18}
                       fontWeight={800}
                       fontFamily='Cinzel, "DM Sans", serif'
                     >
@@ -1270,16 +1302,16 @@ function Board({
                       className="board-harbor-glyph-frame"
                       cx={0}
                       cy={sailY - 4}
-                      r={12}
+                      r={17}
                     />
-                    <DockResourceIcon resource={res!} cx={0} cy={sailY - 4} size={20} />
+                    <DockResourceIcon resource={res!} cx={0} cy={sailY - 4} size={26} />
                     <text
                       className="board-harbor-chip-text"
                       x={0}
-                      y={sailY + 18}
+                      y={sailY + 22}
                       textAnchor="middle"
                       dominantBaseline="middle"
-                      fontSize={13}
+                      fontSize={16}
                       fontWeight={800}
                       fontFamily='Cinzel, "DM Sans", serif'
                     >

@@ -3498,11 +3498,13 @@ code {
   filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.6));
 }
 
-/* Inset wood frame around the 2:1 resource glyph. */
+/* Iron-bossed badge behind the 2:1 / 3:1 glyph — a dark disc with a brass
+   rim so the resource icon (which renders in cream on the disc) reads against
+   the parchment sail underneath. */
 .board-svg .board-harbor-glyph-frame {
-  fill: rgba(28, 18, 8, 0.42);
-  stroke: rgba(255, 220, 160, 0.65);
-  stroke-width: 1.1;
+  fill: rgba(28, 18, 8, 0.88);
+  stroke: rgba(255, 215, 150, 0.85);
+  stroke-width: 1.4;
 }
 
 .board-svg .board-harbor-chip-text {
@@ -3565,7 +3567,13 @@ code {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #1a2433;
+  /* Cream Lucide icons (wheat, wood, ore) pop against the dark iron badge. */
+  color: #fbe7b8;
+}
+/* Brick + sheep sprites — invert to cream so they match the Lucide cream. */
+.board-dock-res-fo-inner .resource-glyph-img--mono {
+  filter: brightness(0) invert(1) sepia(0.35) saturate(2) hue-rotate(-10deg);
+  opacity: 0.95;
 }
 
 .app-main--play .dock-card {
