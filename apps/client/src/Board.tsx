@@ -1294,6 +1294,20 @@ function Board({
                 ) : (
                   <DockResourceIcon resource={res!} cx={9} cy={flagY} size={15} />
                 )}
+                {/* Ratio label stamped on the hull — short, bold, cream with
+                    a dark halo so it reads as painted on the planks. */}
+                <text
+                  className="board-harbor-hull-text"
+                  x={0}
+                  y={shipH * 0.22}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  fontSize={14}
+                  fontWeight={800}
+                  fontFamily='Cinzel, "DM Sans", serif'
+                >
+                  {isGeneric ? "3:1" : "2:1"}
+                </text>
               </g>
             );
           })}
