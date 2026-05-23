@@ -7840,10 +7840,15 @@ code {
   text-shadow: 0 0 14px rgba(255, 205, 110, 0.7);
 }
 
-/* Monopoly chain-lightning — gold bolts from each opponent that lost cards to the monopolist. */
+/* Monopoly chain-lightning — gold bolts from each opponent that lost cards to the monopolist.
+   Sized to the viewport so the path coordinates (which are computed from roster-card
+   `getBoundingClientRect()`s in viewport space) actually fall inside the SVG canvas —
+   without width/height, inline SVGs default to 300×150 and clip the bolts off-screen. */
 .monopoly-lightning {
   position: fixed;
   inset: 0;
+  width: 100vw;
+  height: 100vh;
   pointer-events: none;
   z-index: 56;
 }

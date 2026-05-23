@@ -1143,8 +1143,31 @@ export default function PlayApp() {
           resources: kind === "yop" ? (picks ?? ["wheat", "ore"]) : undefined,
           version: Date.now(),
         }),
-      monopolyLightning: (player, lostFrom) =>
-        setMonopolyLightning({ player, lostFrom, version: Date.now() }),
+      monopolyLightning: (player, lostFrom) => {
+        const stamp = Date.now();
+        setMonopolyLightning({ player, lostFrom, version: stamp });
+        // Real monopoly plays trigger both the bolts AND a card-fly per stolen
+        // card (built in computeGameVisualDeltas.collectMonopolyFromHint). The
+        // dev trigger needs the same — bolts alone read as broken because
+        // they only land on roster-card centres in the side panel.
+        const svg = boardSvgRef.current;
+        const graph = game?.graph;
+        if (!svg || !graph) return;
+        const viewer = playerIndex ?? 0;
+        const events: CardFlyEvent[] = lostFrom.flatMap((from, fi) =>
+          [0, 1].map((k) => ({
+            id: `dev-mono-${stamp}-${from}-${k}`,
+            resource: "wheat" as const,
+            from: { kind: "player" as const, player: from },
+            to: { kind: "player" as const, player },
+            delayMs: fi * 120 + k * 60,
+            revealed: true,
+          })),
+        );
+        cardFlights.enqueue(events, (ev) =>
+          resolveFlightPoints(ev, { graph, svg, viewerIndex: viewer }),
+        );
+      },
       knightFlight: (player, targetHex) =>
         setKnightFlight({ player, targetHex, version: Date.now() }),
       citySparkle: (vertex) => setCitySparkle({ vertex, version: Date.now() }),
