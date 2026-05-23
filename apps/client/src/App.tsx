@@ -246,6 +246,16 @@ export default function PlayApp() {
     version: number;
     youWon: boolean;
   } | null>(null);
+  /**
+   * Latched at the moment we detect a winner so the win banner can wait for any
+   * dev-card / award / card-flight animations from the winning play to finish
+   * before the banner (and the modal that follows it) takes over the screen.
+   */
+  const [pendingWinner, setPendingWinner] = useState<{
+    winner: number;
+    viewerSeat: number;
+    version: number;
+  } | null>(null);
   /** False until the win-overlay's hold elapses, gating when the win modal is allowed to mount. */
   const [winModalReady, setWinModalReady] = useState(false);
   const winOverlayTimerRef = useRef<number | null>(null);
@@ -260,6 +270,7 @@ export default function PlayApp() {
         winOverlayTimerRef.current = null;
       }
       setWinOverlay(null);
+      setPendingWinner(null);
       setWinModalReady(false);
       setWinEndModalDismissed(false);
       return;
@@ -267,8 +278,12 @@ export default function PlayApp() {
     // Winner exists on the very first render of this game (spectator entering
     // an already-ended match, or page refresh post-win): the diff effect can't
     // catch a null→non-null transition because there was no prior state, so
-    // skip the overlay and let the modal mount immediately.
-    setWinModalReady((ready) => (ready || winOverlay !== null ? ready : true));
+    // skip the overlay and let the modal mount immediately. Live-win cases
+    // (overlay queued, or a pendingWinner awaiting animation settle) keep
+    // their gating intact.
+    setWinModalReady((ready) =>
+      ready || winOverlay !== null || pendingWinner !== null ? ready : true,
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [winnerKey]);
   const yourTurnPrevRef = useRef<number | null>(null);
@@ -328,6 +343,7 @@ export default function PlayApp() {
       winOverlayTimerRef.current = null;
     }
     setWinOverlay(null);
+    setPendingWinner(null);
     setWinModalReady(false);
     setRoomCode("");
     setPlayerSecret("");
@@ -1333,22 +1349,21 @@ export default function PlayApp() {
         version: game.version,
       });
     }
-    // Win celebration — show the pre-modal banner first, gate the modal behind a delay.
+    // Win celebration — latch the winner, but let the win-overlay gate (below)
+    // wait for any dev-card / award / card-flight animations from the winning
+    // play to finish before the banner takes over and the modal mounts.
     if (prev.winner === null && game.winner !== null) {
-      const winner = game.winner;
-      const winnerName = namesForRoster[winner] ?? `Player ${winner}`;
-      setWinOverlay({
-        winnerName,
+      setPendingWinner({
+        winner: game.winner,
+        viewerSeat,
         version: game.version,
-        youWon: winner === viewerSeat,
       });
+      setWinOverlay(null);
       setWinModalReady(false);
-      if (winOverlayTimerRef.current != null) window.clearTimeout(winOverlayTimerRef.current);
-      winOverlayTimerRef.current = window.setTimeout(() => {
-        setWinOverlay(null);
-        setWinModalReady(true);
+      if (winOverlayTimerRef.current != null) {
+        window.clearTimeout(winOverlayTimerRef.current);
         winOverlayTimerRef.current = null;
-      }, 3000);
+      }
     }
     // Longest Road / Largest Army change-of-hands — fanfare for the new holder.
     // Skip when the award is relinquished to no-one (rare and uninteresting).
@@ -1425,6 +1440,46 @@ export default function PlayApp() {
       visualDeltasTimeoutRef.current = null;
     }, visualHoldMs);
   }, [game, playerIndex, isSpectator, cardFlights, lastAction]);
+
+  // Win-overlay gate — wait for any dev-card play/reveal/knight flight,
+  // award takeover, and in-flight resource cards from the winning play to
+  // finish before the "X wins!" banner takes over. The banner's own hold then
+  // gates the stats modal (see the timeout below).
+  const inflightCardCount = cardFlights.flights.length;
+  useEffect(() => {
+    if (!pendingWinner) return;
+    if (devCardPlay !== null) return;
+    if (devCardReveal !== null) return;
+    if (knightFlight !== null) return;
+    if (awardTakeover !== null) return;
+    if (inflightCardCount > 0) return;
+
+    const { winner, viewerSeat, version } = pendingWinner;
+    const winnerName = namesForRoster[winner] ?? `Player ${winner}`;
+    setPendingWinner(null);
+    setWinOverlay({
+      winnerName,
+      version,
+      youWon: winner === viewerSeat,
+    });
+    setWinModalReady(false);
+    if (winOverlayTimerRef.current != null) {
+      window.clearTimeout(winOverlayTimerRef.current);
+    }
+    winOverlayTimerRef.current = window.setTimeout(() => {
+      setWinOverlay(null);
+      setWinModalReady(true);
+      winOverlayTimerRef.current = null;
+    }, 3000);
+  }, [
+    pendingWinner,
+    devCardPlay,
+    devCardReveal,
+    knightFlight,
+    awardTakeover,
+    inflightCardCount,
+    namesForRoster,
+  ]);
 
   // "Your turn!" flash — fires when the active player transitions to the local
   // viewer (excluding the initial mount and the ENDED phase).

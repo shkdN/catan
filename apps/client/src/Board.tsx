@@ -1336,10 +1336,10 @@ function Board({
             const shift = dockStagger[i]!;
             const cx = d.bx + sx * pushOut + shift.dx;
             const cy = d.by + sy * pushOut + shift.dy;
-            // Ship sprite's bow points left in the source PNG. Mirror it on
-            // docks where the sea lies to the left so the bow always points
-            // toward land instead of into the board.
-            const flipShip = sx < 0;
+            // Ship sprite's bow points left in the source PNG. Mirror docks
+            // on the left half of the board so every ship's bow points
+            // horizontally inward toward the centre.
+            const flipShip = cx < chitCentroid.cx;
             // Resource pennant — sits over the painted masthead pennant in
             // the asset (top of the mast). Resource-tinted, carrying the
             // glyph or anchor.
