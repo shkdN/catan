@@ -1251,9 +1251,11 @@ function Board({
             const pushOut = 28;
             const cx = d.bx + sx * pushOut;
             const cy = d.by + sy * pushOut;
-            // Sail centre relative to ship centre (sail sits in the upper
-            // portion of the artwork).
-            const sailY = -shipH * 0.18;
+            // Signage sits above the ship — a big resource-coloured shield
+            // with the glyph + ratio so the port type reads at any zoom.
+            // Centre of the badge relative to the ship centre.
+            const badgeCY = -shipH / 2 - 20;
+            const badgeR = 24;
             return (
               <g key={`dock-${d.eid}`} transform={`translate(${cx},${cy})`}>
                 <title>{a11y}</title>
@@ -1266,59 +1268,50 @@ function Board({
                   height={shipH}
                   preserveAspectRatio="xMidYMid meet"
                 />
+                {/* Banner-tail tab linking the badge to the ship's mast top. */}
+                <rect
+                  className="board-harbor-signage-tail"
+                  x={-3}
+                  y={badgeCY + badgeR - 2}
+                  width={6}
+                  height={14}
+                />
+                {/* Resource-tinted shield. */}
+                <circle
+                  className={
+                    isGeneric
+                      ? "board-harbor-signage board-harbor-signage--generic"
+                      : `board-harbor-signage board-harbor-signage--${res}`
+                  }
+                  cx={0}
+                  cy={badgeCY}
+                  r={badgeR}
+                />
                 {isGeneric ? (
-                  <>
-                    <circle
-                      className="board-harbor-glyph-frame"
-                      cx={0}
-                      cy={sailY - 4}
-                      r={17}
-                    />
-                    <image
-                      className="board-harbor-accent"
-                      href="/sprites/harbor-anchor.png"
-                      x={-16}
-                      y={sailY - 20}
-                      width={32}
-                      height={32}
-                      preserveAspectRatio="xMidYMid meet"
-                    />
-                    <text
-                      className="board-harbor-chip-text"
-                      x={0}
-                      y={sailY + 22}
-                      textAnchor="middle"
-                      dominantBaseline="middle"
-                      fontSize={18}
-                      fontWeight={800}
-                      fontFamily='Cinzel, "DM Sans", serif'
-                    >
-                      3 : 1
-                    </text>
-                  </>
+                  <image
+                    className="board-harbor-signage-icon"
+                    href="/sprites/harbor-anchor.png"
+                    x={-15}
+                    y={badgeCY - 18}
+                    width={30}
+                    height={30}
+                    preserveAspectRatio="xMidYMid meet"
+                  />
                 ) : (
-                  <>
-                    <circle
-                      className="board-harbor-glyph-frame"
-                      cx={0}
-                      cy={sailY - 4}
-                      r={17}
-                    />
-                    <DockResourceIcon resource={res!} cx={0} cy={sailY - 4} size={26} />
-                    <text
-                      className="board-harbor-chip-text"
-                      x={0}
-                      y={sailY + 22}
-                      textAnchor="middle"
-                      dominantBaseline="middle"
-                      fontSize={16}
-                      fontWeight={800}
-                      fontFamily='Cinzel, "DM Sans", serif'
-                    >
-                      2 : 1
-                    </text>
-                  </>
+                  <DockResourceIcon resource={res!} cx={0} cy={badgeCY - 4} size={26} />
                 )}
+                <text
+                  className="board-harbor-signage-text"
+                  x={0}
+                  y={badgeCY + 14}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  fontSize={12}
+                  fontWeight={800}
+                  fontFamily='Cinzel, "DM Sans", serif'
+                >
+                  {isGeneric ? "3:1" : "2:1"}
+                </text>
               </g>
             );
           })}

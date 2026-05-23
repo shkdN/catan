@@ -3493,48 +3493,55 @@ code {
   filter: drop-shadow(0 3px 4px rgba(6, 14, 22, 0.55));
 }
 
-/* Small anchor accent on 3:1 generic ports — flattened to dark ink so it
-   sits as a painted emblem on the cream sail, matching the resource glyphs. */
-.board-svg .board-harbor-accent {
-  filter: brightness(0) saturate(100%) invert(10%) sepia(40%) saturate(800%)
-    hue-rotate(8deg) brightness(0.65) contrast(1.1)
-    drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.45));
+/* Harbor signage — a resource-tinted shield floating above the ship with
+   the glyph + ratio so the port type reads at any zoom. */
+.board-svg .board-harbor-signage {
+  stroke: #2a1808;
+  stroke-width: 2;
+  filter: drop-shadow(0 2px 3px rgba(6, 14, 22, 0.65));
+}
+.board-svg .board-harbor-signage--wood {
+  fill: #5a8a3c;
+}
+.board-svg .board-harbor-signage--brick {
+  fill: #b04830;
+}
+.board-svg .board-harbor-signage--sheep {
+  fill: #a8c870;
+}
+.board-svg .board-harbor-signage--wheat {
+  fill: #e6b832;
+}
+.board-svg .board-harbor-signage--ore {
+  fill: #8a90a0;
+}
+.board-svg .board-harbor-signage--generic {
+  fill: #c8a366;
 }
 
-/* Stitched-emblem badge for the 2:1 / 3:1 glyph — a near-invisible parchment
-   disc with a dark stitching ring so the icon reads as painted on the sail
-   rather than a sticker slapped on top. */
-.board-svg .board-harbor-glyph-frame {
-  fill: rgba(244, 229, 194, 0.0);
-  stroke: rgba(46, 26, 8, 0.72);
-  stroke-width: 1.6;
-  stroke-dasharray: 2.5 2.2;
+.board-svg .board-harbor-signage-tail {
+  fill: #5a3a1c;
+  stroke: #2a1808;
+  stroke-width: 1;
 }
 
-.board-svg .board-harbor-chip-text {
-  /* Dark sepia ink with a cream halo so it reads as printed on the sail. */
-  fill: #2e1a08;
+.board-svg .board-harbor-signage-text {
+  fill: #fff3d1;
   font-family: var(--font-display, "Cinzel", serif);
   font-weight: 800;
   paint-order: stroke fill;
-  stroke: rgba(255, 240, 210, 0.78);
-  stroke-width: 1.2;
-  letter-spacing: 0.08em;
+  stroke: rgba(20, 10, 2, 0.85);
+  stroke-width: 1.4;
+  letter-spacing: 0.06em;
+}
+
+.board-svg .board-harbor-signage-icon {
+  filter: brightness(0) saturate(100%) invert(96%) sepia(8%) saturate(380%)
+    hue-rotate(8deg) brightness(1.05) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6));
 }
 
 [data-theme="dark"] .board-svg .board-harbor-dock-img {
   filter: brightness(0.72) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.75));
-}
-[data-theme="dark"] .board-svg .board-harbor-accent {
-  filter: brightness(0.78) drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.75));
-}
-[data-theme="dark"] .board-svg .board-harbor-chip-text {
-  fill: #e8d8a8;
-  stroke: rgba(0, 0, 0, 0.85);
-}
-[data-theme="dark"] .board-svg .board-harbor-glyph-frame {
-  fill: rgba(255, 232, 200, 0.08);
-  stroke: rgba(255, 220, 160, 0.45);
 }
 
 .board-svg-hex-skin {
@@ -3572,14 +3579,15 @@ code {
   display: flex;
   align-items: center;
   justify-content: center;
-  /* Dark ink Lucide icons (wheat, wood, ore) read as a painted emblem
-     on the cream sail. */
-  color: #2e1a08;
+  /* Cream Lucide icons (wheat, wood, ore) read against the resource-tinted
+     shield they sit on. */
+  color: #fff3d1;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55));
 }
-/* Brick + sheep sprites — force solid dark to match the Lucide ink colour. */
+/* Brick + sheep sprites — force solid cream to match the Lucide cream. */
 .board-dock-res-fo-inner .resource-glyph-img--mono {
-  filter: brightness(0) saturate(100%) invert(8%) sepia(46%) saturate(900%)
-    hue-rotate(8deg) brightness(0.6) contrast(1.1);
+  filter: brightness(0) saturate(100%) invert(96%) sepia(8%) saturate(380%)
+    hue-rotate(8deg) brightness(1.05);
   opacity: 0.95;
 }
 
