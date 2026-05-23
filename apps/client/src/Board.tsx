@@ -546,7 +546,9 @@ function Board({
       dx: 0,
       dy: 0,
     }));
-    const shift = 22;
+    // Lateral shift along the edge in board units. Has to clear roughly half
+    // the ship width (~50) per side so two adjacent ships visually separate.
+    const shift = 46;
     byVertex.forEach((indices, sharedV) => {
       if (indices.length <= 1) return;
       // Every dock sharing this vertex slides along its own edge AWAY from
