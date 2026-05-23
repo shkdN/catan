@@ -525,14 +525,14 @@ function Board({
     return all.filter((d) => d.harbor);
   }, [graph, centers]);
 
-  /** Adjacent-harbor stagger — when two harbors share a coastal settlement
-   *  vertex, the higher-eid harbour of each pair gets nudged LATERALLY along
-   *  the coast away from the shared vertex. The pier to the shared corner
-   *  ends up longer; the pier to the non-shared corner ends up shorter.
-   *  Asymmetric piers, but the two ships actually separate visually instead
-   *  of piling up on the same point. Returns a per-dock {dx, dy} offset in
-   *  board units; zero offset means "no neighbour, render at the natural
-   *  seaward anchor". */
+  /** Adjacent-harbor stagger — when two (or more) harbours share a coastal
+   *  settlement vertex, EVERY harbour at that vertex slides along its own
+   *  edge AWAY from the shared corner. The pier to the shared corner ends
+   *  up longer; the pier to the non-shared corner ends up shorter. Both
+   *  ships move outward, away from each other. Offsets accumulate so a
+   *  harbour that shares vertices with multiple neighbours gets nudged from
+   *  both sides. Returns a per-dock {dx, dy} board-unit offset; zero means
+   *  "no shared neighbour, render at the natural seaward anchor". */
   const dockStagger = useMemo(() => {
     const byVertex = new Map<number, number[]>();
     tradeDocks.forEach((d, i) => {
@@ -546,18 +546,13 @@ function Board({
       dx: 0,
       dy: 0,
     }));
-    const shift = 26;
+    const shift = 22;
     byVertex.forEach((indices, sharedV) => {
       if (indices.length <= 1) return;
-      // Lowest-eid dock keeps its natural anchor; every other dock sharing
-      // this vertex slides along its own edge AWAY from the shared corner.
-      const sorted = [...indices].sort(
-        (a, b) => tradeDocks[a]!.eid - tradeDocks[b]!.eid,
-      );
-      for (let k = 1; k < sorted.length; k++) {
-        const idx = sorted[k]!;
+      // Every dock sharing this vertex slides along its own edge AWAY from
+      // the shared corner, so both ships in a pair separate visually.
+      for (const idx of indices) {
         const dock = tradeDocks[idx]!;
-        // Unit vector along the edge, pointing AWAY from the shared vertex.
         const awayFromX = dock.v0 === sharedV ? dock.v1x : dock.v0x;
         const awayFromY = dock.v0 === sharedV ? dock.v1y : dock.v0y;
         const sharedX = dock.v0 === sharedV ? dock.v0x : dock.v1x;
@@ -565,10 +560,8 @@ function Board({
         const tdx = awayFromX - sharedX;
         const tdy = awayFromY - sharedY;
         const tL = Math.hypot(tdx, tdy) || 1;
-        out[idx] = {
-          dx: (tdx / tL) * shift,
-          dy: (tdy / tL) * shift,
-        };
+        out[idx]!.dx += (tdx / tL) * shift;
+        out[idx]!.dy += (tdy / tL) * shift;
       }
     });
     return out;
