@@ -525,47 +525,58 @@ function Board({
     return all.filter((d) => d.harbor);
   }, [graph, centers]);
 
-  /** Adjacent-harbor stagger — when two (or more) harbours share a coastal
-   *  settlement vertex, EVERY harbour at that vertex slides along its own
-   *  edge AWAY from the shared corner. The pier to the shared corner ends
-   *  up longer; the pier to the non-shared corner ends up shorter. Both
-   *  ships move outward, away from each other. Offsets accumulate so a
-   *  harbour that shares vertices with multiple neighbours gets nudged from
-   *  both sides. Returns a per-dock {dx, dy} board-unit offset; zero means
-   *  "no shared neighbour, render at the natural seaward anchor". */
+  /** Adjacent-harbor stagger — proximity-based: any two harbours whose
+   *  natural seaward positions land within `threshold` board units get
+   *  pushed apart along their own edge tangents. Catches both shared-vertex
+   *  pairs (adjacent edges of the same hex) AND non-shared pairs that just
+   *  happen to point seaward in the same direction (e.g. two south-facing
+   *  bottom-row hexes whose ports land on top of each other). Returns a
+   *  per-dock {dx, dy} board-unit offset. */
   const dockStagger = useMemo(() => {
-    const byVertex = new Map<number, number[]>();
-    tradeDocks.forEach((d, i) => {
-      for (const v of [d.v0, d.v1]) {
-        const list = byVertex.get(v) ?? [];
-        list.push(i);
-        byVertex.set(v, list);
-      }
-    });
     const out: { dx: number; dy: number }[] = tradeDocks.map(() => ({
       dx: 0,
       dy: 0,
     }));
-    // Lateral shift along the edge in board units. Has to clear roughly half
-    // the ship width (~50) per side so two adjacent ships visually separate.
-    const shift = 46;
-    byVertex.forEach((indices, sharedV) => {
-      if (indices.length <= 1) return;
-      // Every dock sharing this vertex slides along its own edge AWAY from
-      // the shared corner, so both ships in a pair separate visually.
-      for (const idx of indices) {
-        const dock = tradeDocks[idx]!;
-        const awayFromX = dock.v0 === sharedV ? dock.v1x : dock.v0x;
-        const awayFromY = dock.v0 === sharedV ? dock.v1y : dock.v0y;
-        const sharedX = dock.v0 === sharedV ? dock.v0x : dock.v1x;
-        const sharedY = dock.v0 === sharedV ? dock.v0y : dock.v1y;
-        const tdx = awayFromX - sharedX;
-        const tdy = awayFromY - sharedY;
-        const tL = Math.hypot(tdx, tdy) || 1;
-        out[idx]!.dx += (tdx / tL) * shift;
-        out[idx]!.dy += (tdy / tL) * shift;
-      }
+    if (tradeDocks.length === 0) return out;
+    const naturalPushOut = 36;
+    // Natural seaward positions (the centres we'd render at without staggering).
+    const pos = tradeDocks.map((d) => {
+      const sx0 = d.bx - d.mx;
+      const sy0 = d.by - d.my;
+      const sL = Math.hypot(sx0, sy0) || 1;
+      return {
+        x: d.bx + (sx0 / sL) * naturalPushOut,
+        y: d.by + (sy0 / sL) * naturalPushOut,
+      };
     });
+    // Edge tangent unit vector per dock — the direction along the coast.
+    const tangent = tradeDocks.map((d) => {
+      const tdx = d.v1x - d.v0x;
+      const tdy = d.v1y - d.v0y;
+      const tL = Math.hypot(tdx, tdy) || 1;
+      return { x: tdx / tL, y: tdy / tL };
+    });
+    // Threshold = roughly ship width — anything closer overlaps visually.
+    const threshold = 110;
+    const shift = 48;
+    for (let i = 0; i < tradeDocks.length; i++) {
+      for (let j = i + 1; j < tradeDocks.length; j++) {
+        const dx = pos[j]!.x - pos[i]!.x;
+        const dy = pos[j]!.y - pos[i]!.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist >= threshold) continue;
+        // Push dock i along its tangent in the direction AWAY from j; project
+        // (-dx, -dy) onto tangent and take its sign.
+        const ti = tangent[i]!;
+        const tj = tangent[j]!;
+        const dirI = -dx * ti.x + -dy * ti.y >= 0 ? 1 : -1;
+        const dirJ = dx * tj.x + dy * tj.y >= 0 ? 1 : -1;
+        out[i]!.dx += ti.x * shift * dirI;
+        out[i]!.dy += ti.y * shift * dirI;
+        out[j]!.dx += tj.x * shift * dirJ;
+        out[j]!.dy += tj.y * shift * dirJ;
+      }
+    }
     return out;
   }, [tradeDocks]);
 
