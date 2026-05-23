@@ -1119,28 +1119,90 @@ function Board({
           );
         })}
 
-        {/* Pier lines from open water to both settlement corners of the coastal hex edge */}
+        {/* Wooden pier walkways from the harbor dock out to both settlement
+            corners of the coastal hex edge. Drawn as a layered stroke pair
+            (dark shadow + warm wood top) so they read as actual planks rather
+            than thin lines. */}
         <g aria-label="Dock connectors" pointerEvents="none">
           {tradeDocks.map((d) => (
             <g key={`dock-conn-${d.eid}`}>
+              {/* Shadow layer — thick dark stroke underneath. */}
               <line
-                className="board-harbor-pier"
+                className="board-harbor-pier board-harbor-pier-shadow"
                 x1={d.bx}
                 y1={d.by}
                 x2={d.v0x}
                 y2={d.v0y}
-                strokeWidth={HEX_SIZE * 0.046}
+                strokeWidth={10}
                 strokeLinecap="round"
               />
               <line
-                className="board-harbor-pier"
+                className="board-harbor-pier board-harbor-pier-shadow"
                 x1={d.bx}
                 y1={d.by}
                 x2={d.v1x}
                 y2={d.v1y}
-                strokeWidth={HEX_SIZE * 0.046}
+                strokeWidth={10}
                 strokeLinecap="round"
               />
+              {/* Wood plank layer — warm brown on top. */}
+              <line
+                className="board-harbor-pier board-harbor-pier-plank"
+                x1={d.bx}
+                y1={d.by}
+                x2={d.v0x}
+                y2={d.v0y}
+                strokeWidth={6.5}
+                strokeLinecap="round"
+              />
+              <line
+                className="board-harbor-pier board-harbor-pier-plank"
+                x1={d.bx}
+                y1={d.by}
+                x2={d.v1x}
+                y2={d.v1y}
+                strokeWidth={6.5}
+                strokeLinecap="round"
+              />
+              {/* Plank divider hairlines — short perpendicular ticks every
+                  ~14 units along the walkway to suggest individual planks. */}
+              {[0, 1].map((side) => {
+                const [vx, vy] = side === 0 ? [d.v0x, d.v0y] : [d.v1x, d.v1y];
+                const dx = vx - d.bx;
+                const dy = vy - d.by;
+                const L = Math.hypot(dx, dy);
+                if (L < 1) return null;
+                const ux = dx / L;
+                const uy = dy / L;
+                const nx = -uy;
+                const ny = ux;
+                const tickHalf = 3;
+                const planks = Math.max(1, Math.floor(L / 14));
+                const ticks: { id: number; x1: number; y1: number; x2: number; y2: number }[] = [];
+                for (let i = 1; i < planks; i++) {
+                  const t = (i / planks) * L;
+                  const cx = d.bx + ux * t;
+                  const cy = d.by + uy * t;
+                  ticks.push({
+                    id: i,
+                    x1: cx - nx * tickHalf,
+                    y1: cy - ny * tickHalf,
+                    x2: cx + nx * tickHalf,
+                    y2: cy + ny * tickHalf,
+                  });
+                }
+                return ticks.map((t) => (
+                  <line
+                    key={`tick-${d.eid}-${side}-${t.id}`}
+                    className="board-harbor-pier-tick"
+                    x1={t.x1}
+                    y1={t.y1}
+                    x2={t.x2}
+                    y2={t.y2}
+                    strokeWidth={0.9}
+                  />
+                ));
+              })}
             </g>
           ))}
         </g>
@@ -1158,11 +1220,11 @@ function Board({
                 ? "Generic port: trade three of one resource for one from the bank"
                 : `Two-for-one ${hk.resource} port`;
             const res = hk.type === "specific" ? hk.resource : null;
-            // Dock artwork is 1536x1024 (~3:2). Render at 104 board units wide so the
-            // illustrated planks read at typical zoom; the overlay (icon + label) sits
-            // in the empty central area the art was generated to leave clear.
-            const dockW = 104;
-            const dockH = Math.round((dockW * 1024) / 1536); // ~69
+            // Dock artwork is 1536x1024 (~3:2). Render at 80 board units wide so it
+            // sits as a focal harbor in open water while leaving room for the wooden
+            // pier walkways to visibly reach the two coastal settlement vertices.
+            const dockW = 80;
+            const dockH = Math.round((dockW * 1024) / 1536); // ~53
             return (
               <g key={`dock-${d.eid}`} transform={`translate(${d.bx},${d.by})`}>
                 <title>{a11y}</title>

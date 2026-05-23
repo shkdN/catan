@@ -3456,17 +3456,36 @@ code {
   fill: var(--crimson);
 }
 
-/* Coastal pier — rope-coloured connector from the open-water plank to the
-   two settlement vertices that share the harbor edge. */
+/* Coastal pier walkways — layered stroke pair (dark shadow + warm wood) with
+   small perpendicular plank-divider ticks. */
 .board-svg .board-harbor-pier {
-  stroke: #5a3a1c;
-  stroke-opacity: 0.9;
+  fill: none;
+}
+.board-svg .board-harbor-pier-shadow {
+  stroke: #2a1808;
+  stroke-opacity: 0.85;
+}
+.board-svg .board-harbor-pier-plank {
+  stroke: #8a5c30;
+  stroke-opacity: 0.95;
+}
+.board-svg .board-harbor-pier-tick {
+  stroke: #2a1808;
+  stroke-opacity: 0.75;
+  stroke-linecap: round;
 }
 
-.game-shell.map-theme-night .board-svg .board-harbor-pier {
-  stroke: #d9e5e8;
-  stroke-opacity: 0.85;
-  filter: drop-shadow(0 1px 1.5px rgba(3, 10, 18, 0.75));
+[data-theme="dark"] .board-svg .board-harbor-pier-shadow {
+  stroke: #0a0604;
+  stroke-opacity: 0.9;
+}
+[data-theme="dark"] .board-svg .board-harbor-pier-plank {
+  stroke: #6a4a2a;
+  stroke-opacity: 0.95;
+}
+[data-theme="dark"] .board-svg .board-harbor-pier-tick {
+  stroke: #050200;
+  stroke-opacity: 0.7;
 }
 
 /* Illustrated dock PNG — drop-shadow keeps it anchored above the ocean. */
@@ -3496,10 +3515,6 @@ code {
   letter-spacing: 0.06em;
 }
 
-[data-theme="dark"] .board-svg .board-harbor-pier {
-  stroke: #c8d4d4;
-  stroke-opacity: 0.6;
-}
 [data-theme="dark"] .board-svg .board-harbor-dock-img {
   filter: brightness(0.72) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.75));
 }
@@ -3525,20 +3540,6 @@ code {
 
 .board-frame.map-theme-night .board-svg-hex-skin {
   filter: saturate(0.96) contrast(1.08) brightness(0.88);
-}
-
-[data-theme="dark"] .board-svg .board-harbor-pier {
-  stroke: #9aa8a5;
-  stroke-opacity: 0.45;
-}
-
-[data-theme="dark"] .board-svg .board-harbor-chip {
-  fill: #0d1210;
-  stroke: rgba(106, 171, 126, 0.32);
-}
-
-[data-theme="dark"] .board-svg .board-harbor-chip-text {
-  fill: #d5e0dc;
 }
 
 [data-theme="dark"] .board-svg-water {
