@@ -1014,23 +1014,25 @@ function Board({
 
         {/* Deep-sea radial gradient behind the waves — gives the ocean
             painterly depth (brighter teal near the island, fading to
-            near-black at the edges). */}
+            near-black at the edges). The 1500-unit padding amply covers the
+            worst-case visible area at minimum zoom (0.42) on the capped
+            1080×760 canvas, plus generous pan slack. */}
         <rect
           className="board-svg-ocean-depth"
-          x={vx0 - 4000}
-          y={vy0 - 4000}
-          width={vx1 - vx0 + 8000}
-          height={vy1 - vy0 + 8000}
+          x={vx0 - 1500}
+          y={vy0 - 1500}
+          width={vx1 - vx0 + 3000}
+          height={vy1 - vy0 + 3000}
           fill={isDark ? "url(#oceanDepthNight)" : "url(#oceanDepth)"}
           pointerEvents="none"
         />
         {/* Soft warm light leak from above (sunset / torch glow) */}
         <rect
           className="board-svg-godrays"
-          x={vx0 - 4000}
-          y={vy0 - 4000}
-          width={vx1 - vx0 + 8000}
-          height={vy1 - vy0 + 8000}
+          x={vx0 - 1500}
+          y={vy0 - 1500}
+          width={vx1 - vx0 + 3000}
+          height={vy1 - vy0 + 3000}
           fill="url(#oceanGodRays)"
           pointerEvents="none"
         />
@@ -1040,10 +1042,10 @@ function Board({
             it lives inside the SVG it pans with the island. */}
         <rect
           className="board-svg-water"
-          x={vx0 - 4000}
-          y={vy0 - 4000}
-          width={vx1 - vx0 + 8000}
-          height={vy1 - vy0 + 8000}
+          x={vx0 - 1500}
+          y={vy0 - 1500}
+          width={vx1 - vx0 + 3000}
+          height={vy1 - vy0 + 3000}
           fill={isDark ? "url(#waterWavesNight)" : "url(#waterWaves)"}
           pointerEvents="none"
           opacity={0.55}

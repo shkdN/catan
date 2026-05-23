@@ -24,6 +24,29 @@ function applyTransform(el: HTMLElement | null, x: number, y: number, zoom: numb
   el.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${zoom})`;
 }
 
+/**
+ * Clamp pan offset so the user can't drag the board into infinity, but
+ * still leave plenty of room to scroll around. The bound is "roughly two
+ * canvas dimensions in each direction" — total panable range is ~4× the
+ * canvas in each axis, which is enough to slide the entire map off-screen
+ * and well past it but never into the void.
+ *
+ * When zoomed in past the natural-fit point, we also add the standard
+ * "edge-to-edge" headroom so panning at high zoom still works the way the
+ * user expects.
+ */
+const PAN_OVERSCROLL = 2;
+function clampPan(px: number, py: number, zoom: number, w: number, h: number) {
+  const naturalX = zoom > 1 ? (w * (zoom - 1)) / 2 : 0;
+  const naturalY = zoom > 1 ? (h * (zoom - 1)) / 2 : 0;
+  const maxX = PAN_OVERSCROLL * w + naturalX;
+  const maxY = PAN_OVERSCROLL * h + naturalY;
+  return {
+    x: Math.max(-maxX, Math.min(maxX, px)),
+    y: Math.max(-maxY, Math.min(maxY, py)),
+  };
+}
+
 export function BoardCanvas({
   children,
   game,
@@ -49,10 +72,17 @@ export function BoardCanvas({
     captureActive: boolean;
   } | null>(null);
 
-  // Re-apply transform whenever zoom (React state) changes.
+  // Re-apply transform whenever zoom (React state) changes. Also re-clamp
+  // the pan against the new zoom so zooming out can snap an out-of-range
+  // pan back inside the allowed envelope.
   useEffect(() => {
     zoomRef.current = zoom;
-    applyTransform(panLayerRef.current, panRef.current.x, panRef.current.y, zoom);
+    const outer = outerRef.current;
+    const w = outer?.offsetWidth ?? 0;
+    const h = outer?.offsetHeight ?? 0;
+    const c = clampPan(panRef.current.x, panRef.current.y, zoom, w, h);
+    panRef.current = c;
+    applyTransform(panLayerRef.current, c.x, c.y, zoom);
   }, [zoom]);
 
   useEffect(() => {
@@ -104,10 +134,12 @@ export function BoardCanvas({
         /* ignore */
       }
     }
-    const nx = s.origPanX + dx;
-    const ny = s.origPanY + dy;
-    panRef.current = { x: nx, y: ny };
-    applyTransform(panLayerRef.current, nx, ny, zoomRef.current);
+    const outer = outerRef.current;
+    const w = outer?.offsetWidth ?? 0;
+    const h = outer?.offsetHeight ?? 0;
+    const c = clampPan(s.origPanX + dx, s.origPanY + dy, zoomRef.current, w, h);
+    panRef.current = c;
+    applyTransform(panLayerRef.current, c.x, c.y, zoomRef.current);
   }, []);
 
   const endPanSession = useCallback((e: React.PointerEvent) => {
