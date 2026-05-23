@@ -955,17 +955,6 @@ function Board({
             <stop offset="85%" stopColor="#d9c49a" />
             <stop offset="100%" stopColor="#b5a07a" />
           </radialGradient>
-          {/* Harbor dock plank — warm wood for day mode, darker wood for night. */}
-          <linearGradient id="harborPlank" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#a87844" />
-            <stop offset="48%" stopColor="#8a5c30" />
-            <stop offset="100%" stopColor="#5a3a1c" />
-          </linearGradient>
-          <linearGradient id="harborPlankDark" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#5a4a3a" />
-            <stop offset="48%" stopColor="#3e3024" />
-            <stop offset="100%" stopColor="#231a12" />
-          </linearGradient>
         </defs>
 
         {/* Deep-sea radial gradient behind the waves — gives the ocean
@@ -1157,8 +1146,9 @@ function Board({
         </g>
 
         {/* Nine harbor docks (2:1 / 3:1); fixed perimeter placement from engine (Colonist-style).
-            Each dock renders as a wooden plank: gradient-filled body, plank grain lines,
-            tiny corner rivets, and either an embossed "3:1" or the resource glyph + "2:1". */}
+            Each dock renders as a painted wooden jetty PNG (Settlers-style art) with the
+            ratio label + either an anchor (generic) or the traded resource glyph layered
+            on top in SVG so they stay sharp and theme-aware. */}
         <g aria-label="Coastal docks" pointerEvents="none">
           {tradeDocks.map((d) => {
             const hk = d.harbor!;
@@ -1168,81 +1158,63 @@ function Board({
                 ? "Generic port: trade three of one resource for one from the bank"
                 : `Two-for-one ${hk.resource} port`;
             const res = hk.type === "specific" ? hk.resource : null;
-            const w = isGeneric ? 60 : 74;
-            const h = 30;
-            const x0 = -w / 2;
-            const y0 = -h / 2;
+            // Dock artwork is 1536x1024 (~3:2). Render at 104 board units wide so the
+            // illustrated planks read at typical zoom; the overlay (icon + label) sits
+            // in the empty central area the art was generated to leave clear.
+            const dockW = 104;
+            const dockH = Math.round((dockW * 1024) / 1536); // ~69
             return (
               <g key={`dock-${d.eid}`} transform={`translate(${d.bx},${d.by})`}>
                 <title>{a11y}</title>
-                {/* Shadow plinth — sits just under the plank for depth. */}
-                <rect
-                  className="board-harbor-plinth"
-                  x={x0 + 1.5}
-                  y={y0 + h - 2}
-                  width={w - 3}
-                  height={5}
-                  rx={2}
+                <image
+                  className="board-harbor-dock-img"
+                  href="/sprites/harbor-dock.png"
+                  x={-dockW / 2}
+                  y={-dockH / 2}
+                  width={dockW}
+                  height={dockH}
+                  preserveAspectRatio="xMidYMid meet"
                 />
-                {/* Main plank body. */}
-                <rect
-                  className="board-harbor-chip board-harbor-plank"
-                  x={x0}
-                  y={y0}
-                  width={w}
-                  height={h}
-                  rx={4}
-                />
-                {/* Wood-grain hairlines — two thin horizontal strokes for plank texture. */}
-                <line
-                  className="board-harbor-grain"
-                  x1={x0 + 4}
-                  y1={y0 + h * 0.36}
-                  x2={x0 + w - 4}
-                  y2={y0 + h * 0.36}
-                />
-                <line
-                  className="board-harbor-grain"
-                  x1={x0 + 4}
-                  y1={y0 + h * 0.7}
-                  x2={x0 + w - 4}
-                  y2={y0 + h * 0.7}
-                />
-                {/* Four corner rivets. */}
-                <circle className="board-harbor-rivet" cx={x0 + 4} cy={y0 + 4} r={1.4} />
-                <circle className="board-harbor-rivet" cx={x0 + w - 4} cy={y0 + 4} r={1.4} />
-                <circle className="board-harbor-rivet" cx={x0 + 4} cy={y0 + h - 4} r={1.4} />
-                <circle className="board-harbor-rivet" cx={x0 + w - 4} cy={y0 + h - 4} r={1.4} />
                 {isGeneric ? (
-                  <text
-                    className="board-harbor-chip-text"
-                    x={0}
-                    y={4}
-                    textAnchor="middle"
-                    dominantBaseline="middle"
-                    fontSize={15}
-                    fontWeight={800}
-                    fontFamily='Cinzel, "DM Sans", serif'
-                  >
-                    3 : 1
-                  </text>
-                ) : (
                   <>
-                    {/* Glyph plinth — small framed badge for the traded resource. */}
-                    <circle
-                      className="board-harbor-glyph-frame"
-                      cx={x0 + 14}
-                      cy={0}
-                      r={11}
+                    <image
+                      className="board-harbor-accent"
+                      href="/sprites/harbor-anchor.png"
+                      x={-22}
+                      y={-13}
+                      width={26}
+                      height={26}
+                      preserveAspectRatio="xMidYMid meet"
                     />
-                    <DockResourceIcon resource={res!} cx={x0 + 14} cy={0} size={18} />
                     <text
                       className="board-harbor-chip-text"
-                      x={x0 + w - 16}
+                      x={14}
                       y={4}
                       textAnchor="middle"
                       dominantBaseline="middle"
-                      fontSize={13}
+                      fontSize={16}
+                      fontWeight={800}
+                      fontFamily='Cinzel, "DM Sans", serif'
+                    >
+                      3 : 1
+                    </text>
+                  </>
+                ) : (
+                  <>
+                    <circle
+                      className="board-harbor-glyph-frame"
+                      cx={-12}
+                      cy={0}
+                      r={12}
+                    />
+                    <DockResourceIcon resource={res!} cx={-12} cy={0} size={20} />
+                    <text
+                      className="board-harbor-chip-text"
+                      x={14}
+                      y={4}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      fontSize={14}
                       fontWeight={800}
                       fontFamily='Cinzel, "DM Sans", serif'
                     >

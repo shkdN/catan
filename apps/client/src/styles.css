@@ -3469,38 +3469,21 @@ code {
   filter: drop-shadow(0 1px 1.5px rgba(3, 10, 18, 0.75));
 }
 
-/* Plank shadow plinth — subtle dark slab under the main plank for depth. */
-.board-svg .board-harbor-plinth {
-  fill: rgba(20, 12, 4, 0.45);
-}
-
-/* The main plank body — wood gradient with a deep ink outline. */
-.board-svg .board-harbor-plank {
-  fill: url(#harborPlank);
-  stroke: #2a1808;
-  stroke-width: 1.4;
+/* Illustrated dock PNG — drop-shadow keeps it anchored above the ocean. */
+.board-svg .board-harbor-dock-img {
   filter: drop-shadow(0 3px 4px rgba(6, 14, 22, 0.55));
 }
 
-/* Wood-grain hairlines across the plank face. */
-.board-svg .board-harbor-grain {
-  stroke: rgba(20, 10, 2, 0.32);
-  stroke-width: 0.7;
-  stroke-linecap: round;
-}
-
-/* Iron rivets in each corner of the plank. */
-.board-svg .board-harbor-rivet {
-  fill: #1c130a;
-  stroke: rgba(255, 220, 160, 0.55);
-  stroke-width: 0.5;
+/* Small anchor accent on 3:1 generic ports. */
+.board-svg .board-harbor-accent {
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.6));
 }
 
 /* Inset wood frame around the 2:1 resource glyph. */
 .board-svg .board-harbor-glyph-frame {
-  fill: rgba(255, 232, 192, 0.18);
-  stroke: rgba(255, 220, 160, 0.55);
-  stroke-width: 1;
+  fill: rgba(28, 18, 8, 0.42);
+  stroke: rgba(255, 220, 160, 0.65);
+  stroke-width: 1.1;
 }
 
 .board-svg .board-harbor-chip-text {
@@ -3508,8 +3491,8 @@ code {
   font-family: var(--font-display, "Cinzel", serif);
   font-weight: 700;
   paint-order: stroke fill;
-  stroke: rgba(20, 10, 2, 0.65);
-  stroke-width: 0.8;
+  stroke: rgba(20, 10, 2, 0.85);
+  stroke-width: 1.1;
   letter-spacing: 0.06em;
 }
 
@@ -3517,24 +3500,19 @@ code {
   stroke: #c8d4d4;
   stroke-opacity: 0.6;
 }
-[data-theme="dark"] .board-svg .board-harbor-plank {
-  fill: url(#harborPlankDark);
-  stroke: rgba(10, 6, 4, 0.85);
+[data-theme="dark"] .board-svg .board-harbor-dock-img {
+  filter: brightness(0.72) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.75));
 }
-[data-theme="dark"] .board-svg .board-harbor-grain {
-  stroke: rgba(255, 232, 200, 0.16);
-}
-[data-theme="dark"] .board-svg .board-harbor-rivet {
-  fill: #0a0606;
-  stroke: rgba(180, 200, 200, 0.4);
+[data-theme="dark"] .board-svg .board-harbor-accent {
+  filter: brightness(0.78) drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.75));
 }
 [data-theme="dark"] .board-svg .board-harbor-chip-text {
   fill: #e8d8a8;
-  stroke: rgba(0, 0, 0, 0.7);
+  stroke: rgba(0, 0, 0, 0.85);
 }
 [data-theme="dark"] .board-svg .board-harbor-glyph-frame {
-  fill: rgba(255, 232, 200, 0.1);
-  stroke: rgba(255, 220, 160, 0.4);
+  fill: rgba(255, 232, 200, 0.08);
+  stroke: rgba(255, 220, 160, 0.45);
 }
 
 .board-svg-hex-skin {
