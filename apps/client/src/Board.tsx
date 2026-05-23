@@ -1252,15 +1252,17 @@ function Board({
             const cx = d.bx + sx * pushOut;
             const cy = d.by + sy * pushOut;
             // Resource icon sits on the ship's pennant — the red flag at the
-            // top of the mast. The painted flag is at roughly y ≈ -shipH * 0.42
-            // in the asset; we replace it with a slightly larger coloured
-            // pennant carrying the resource glyph (or anchor for 3:1).
-            const flagY = -shipH * 0.42;
+            // top of the mast. Nudge slightly down (-0.42 → -0.39) so the
+            // coloured pennant actually hugs the painted masthead instead of
+            // floating above it.
+            const flagY = -shipH * 0.39;
             const flagW = 22;
             const flagH = 18;
-            // Sail centre — the white square sail sits in the upper-middle
-            // of the ship. The 2:1 / 3:1 ratio is painted right on the cloth.
-            const sailY = -shipH * 0.16;
+            // Sail body — the painted square sail extends from roughly
+            // y = -shipH * 0.28 (top, under the yardarm) down to about
+            // y = +shipH * 0.05 (deck level). Centre the ratio on the body so
+            // it doesn't ride up into the rigging.
+            const sailY = -shipH * 0.08;
             return (
               <g key={`dock-${d.eid}`} transform={`translate(${cx},${cy})`}>
                 <title>{a11y}</title>
