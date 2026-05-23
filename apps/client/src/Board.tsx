@@ -21,6 +21,10 @@ type CoastalDock = {
   my: number;
   bx: number;
   by: number;
+  /** Vertex ids at the ends of this coastal hex edge (used for adjacency
+   *  detection — adjacent harbors share a vertex). */
+  v0: number;
+  v1: number;
   /** Settlement corners at the ends of this coastal hex edge (vertex pixels). */
   v0x: number;
   v0y: number;
@@ -75,6 +79,8 @@ function collectCoastalDocks(
       my,
       bx,
       by,
+      v0,
+      v1,
       v0x: p0.x,
       v0y: p0.y,
       v1x: p1.x,
@@ -518,6 +524,30 @@ function Board({
     const all = collectCoastalDocks(graph, HEX_SIZE, centers);
     return all.filter((d) => d.harbor);
   }, [graph, centers]);
+
+  /** Adjacent-harbor stagger — when two harbors share a coastal settlement
+   *  vertex, the higher-eid one of the pair is pushed further out to sea so
+   *  the two ships don't visually pile on top of each other. Asymmetric, but
+   *  it reads as two distinct ports moored at different distances. */
+  const dockStagger = useMemo(() => {
+    const byVertex = new Map<number, number[]>();
+    tradeDocks.forEach((d, i) => {
+      for (const v of [d.v0, d.v1]) {
+        const list = byVertex.get(v) ?? [];
+        list.push(i);
+        byVertex.set(v, list);
+      }
+    });
+    const out = new Array<boolean>(tradeDocks.length).fill(false);
+    byVertex.forEach((indices) => {
+      if (indices.length <= 1) return;
+      const sorted = [...indices].sort(
+        (a, b) => tradeDocks[a]!.eid - tradeDocks[b]!.eid,
+      );
+      for (let k = 1; k < sorted.length; k++) out[sorted[k]!] = true;
+    });
+    return out;
+  }, [tradeDocks]);
 
   const { vx0, vy0, vx1, vy1, vb, minX, minY, maxX, maxY } = useMemo(() => {
     let mnx = Infinity,
@@ -1125,7 +1155,7 @@ function Board({
             than thin lines. Endpoints are pulled in toward land to match the
             ship's pulled-in render position (see the dock render block below). */}
         <g aria-label="Dock connectors" pointerEvents="none">
-          {tradeDocks.map((d) => {
+          {tradeDocks.map((d, i) => {
             // Mirror the same pull-in math the ship uses so the piers actually
             // anchor at the ship's hull instead of pointing at empty water.
             const sx0 = d.bx - d.mx;
@@ -1134,9 +1164,9 @@ function Board({
             const sx = sx0 / sL;
             const sy = sy0 / sL;
             // Match the ship's render position (push out along seaward
-            // direction) so the piers actually meet the ship's hull instead
-            // of ending in empty water short of it.
-            const pushOut = 36;
+            // direction). Staggered harbours get an extra 28 units of push so
+            // they don't pile up on a shared coastal vertex.
+            const pushOut = dockStagger[i] ? 64 : 36;
             const cx = d.bx + sx * pushOut;
             const cy = d.by + sy * pushOut;
             return (
@@ -1228,7 +1258,7 @@ function Board({
             ratio label + either an anchor (generic) or the traded resource glyph layered
             on top in SVG so they stay sharp and theme-aware. */}
         <g aria-label="Coastal docks" pointerEvents="none">
-          {tradeDocks.map((d) => {
+          {tradeDocks.map((d, i) => {
             const hk = d.harbor!;
             const isGeneric = hk.type === "generic";
             const a11y =
@@ -1248,7 +1278,9 @@ function Board({
             const sL = Math.hypot(sx0, sy0) || 1;
             const sx = sx0 / sL;
             const sy = sy0 / sL;
-            const pushOut = 36;
+            // Staggered harbours (those sharing a coastal vertex with another
+            // harbour) get pushed further out so the two ships don't overlap.
+            const pushOut = dockStagger[i] ? 64 : 36;
             const cx = d.bx + sx * pushOut;
             const cy = d.by + sy * pushOut;
             // Resource icon sits on the ship's pennant — the red flag at the
