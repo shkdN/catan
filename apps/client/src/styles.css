@@ -3307,10 +3307,14 @@ code {
   min-height: 0;
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 22vw);
+  /* Cap the board track at 880px so the canvas itself stays compact;
+     centred so the dock track sits comfortably next to it without
+     leaving lopsided whitespace. */
+  grid-template-columns: minmax(0, 880px) minmax(220px, 22vw);
   grid-template-rows: minmax(0, 1fr);
   gap: 0.45rem;
   align-items: stretch;
+  justify-content: center;
   overflow: hidden;
 }
 
@@ -3336,13 +3340,6 @@ code {
   flex: 1 1 auto;
   width: 100%;
   height: 100%;
-  /* Aspect ~1.16, close to a standard Catan board (incl. dock margins) so
-     the SVG meet-fit fills the frame without a wide horizontal letterbox.
-     Any residual mismatch is absorbed by the viewBox aspect-fit in
-     Board.tsx (extra area filled with water, not blank space). */
-  max-width: 880px;
-  max-height: 760px;
-  margin: 0 auto;
   min-height: 0;
   min-width: 0;
   display: flex;
