@@ -275,15 +275,16 @@ export default function PlayApp() {
       setWinEndModalDismissed(false);
       return;
     }
-    // Winner exists on the very first render of this game (spectator entering
-    // an already-ended match, or page refresh post-win): the diff effect can't
-    // catch a null→non-null transition because there was no prior state, so
-    // skip the overlay and let the modal mount immediately. Live-win cases
-    // (overlay queued, or a pendingWinner awaiting animation settle) keep
-    // their gating intact.
-    setWinModalReady((ready) =>
-      ready || winOverlay !== null || pendingWinner !== null ? ready : true,
-    );
+    // Mid-game-join (no prior game state seen) — the diff effect can't catch a
+    // null→non-null transition because there is no `prev`, so skip the overlay
+    // and mount the modal immediately. Live-win cases always have a prev game
+    // state, so the pendingWinner gate (further below) drives the
+    // animations → overlay → timer → modal sequence and we must NOT flip the
+    // ready flag here. Using `prevGameRef.current` rather than reading
+    // `pendingWinner` avoids a stale-closure race where this effect was
+    // scheduled before the layout-effect latched the pendingWinner.
+    if (prevGameRef.current !== null) return;
+    setWinModalReady(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [winnerKey]);
   const yourTurnPrevRef = useRef<number | null>(null);
@@ -1441,10 +1442,11 @@ export default function PlayApp() {
     }, visualHoldMs);
   }, [game, playerIndex, isSpectator, cardFlights, lastAction]);
 
-  // Win-overlay gate — wait for any dev-card play/reveal/knight flight,
-  // award takeover, and in-flight resource cards from the winning play to
-  // finish before the "X wins!" banner takes over. The banner's own hold then
-  // gates the stats modal (see the timeout below).
+  // Win-overlay gate — wait for any dev-card play/reveal/knight flight, city
+  // sparkle (settlement→city or fresh-city fanfare), award takeover, and
+  // in-flight resource cards from the winning play to finish before the
+  // "X wins!" banner takes over. The banner's own hold then gates the stats
+  // modal (see the timeout below).
   const inflightCardCount = cardFlights.flights.length;
   useEffect(() => {
     if (!pendingWinner) return;
@@ -1452,6 +1454,7 @@ export default function PlayApp() {
     if (devCardReveal !== null) return;
     if (knightFlight !== null) return;
     if (awardTakeover !== null) return;
+    if (citySparkle !== null) return;
     if (inflightCardCount > 0) return;
 
     const { winner, viewerSeat, version } = pendingWinner;
@@ -1477,6 +1480,7 @@ export default function PlayApp() {
     devCardReveal,
     knightFlight,
     awardTakeover,
+    citySparkle,
     inflightCardCount,
     namesForRoster,
   ]);
