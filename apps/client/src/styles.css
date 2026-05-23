@@ -8018,6 +8018,17 @@ code {
   animation: bank-pulse-in 0.55s ease-out;
 }
 
+/* Bank cell depleted (count === 0) — grayscale + fade so the empty resource
+   reads as unavailable. The flash-out animation already fires on the >0→0
+   transition. */
+.bank-strip-cell--empty {
+  filter: grayscale(0.85);
+  opacity: 0.55;
+  transition:
+    filter 0.3s ease,
+    opacity 0.3s ease;
+}
+
 @keyframes bank-pulse {
   0%,
   100% {

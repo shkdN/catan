@@ -1107,6 +1107,15 @@ function Board({
                   strokeLinejoin="round"
                   pointerEvents="none"
                   opacity={0.7}
+                  style={{
+                    // Sequence the flashes radially outward from the board
+                    // centre, so the ring "sweeps" rather than blinking everywhere.
+                    animationDelay: `${Math.round(
+                      (Math.hypot(c.x - chitCentroid.cx, c.y - chitCentroid.cy) /
+                        (chitCentroid.maxDist || 1)) *
+                        260,
+                    )}ms`,
+                  }}
                 />
               ) : null}
             </g>
