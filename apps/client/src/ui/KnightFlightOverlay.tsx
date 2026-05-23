@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { BoardGraph } from "@catan/engine";
 import { hexCenterPixel } from "@catan/engine";
@@ -6,14 +6,8 @@ import { hexCenterPixel } from "@catan/engine";
 type Point = { x: number; y: number };
 
 type Props = {
-  /**
-   * Set on a fresh `playKnight` ActionHint and cleared after the animation
-   * completes. `version` is the game-state version at the play; it drives the
-   * AnimatePresence key so consecutive knight plays each re-mount the flight.
-   */
   knightFlight: { player: number; targetHex: number; version: number } | null;
   graph: BoardGraph | null;
-  /** Reference to the board SVG so we can convert hex coords to viewport pixels. */
   boardSvg: SVGSVGElement | null;
   viewerIndex: number;
   onDone: () => void;
@@ -58,12 +52,6 @@ function resolvePlayerPoint(player: number, viewerIndex: number): Point | null {
 const centerTransform = (_: unknown, generated: string) =>
   `translate(-50%, -50%) ${generated}`.trim();
 
-/**
- * Knight-play flourish: when a player plays a Knight dev card, a knight icon
- * flies from their roster card (or hand strip, if local) to the robber's
- * current hex. The existing robber slide takes it onward when MOVE_ROBBER
- * lands.
- */
 export function KnightFlightOverlay({
   knightFlight,
   graph,
@@ -76,20 +64,30 @@ export function KnightFlightOverlay({
     to: Point;
     version: number;
   } | null>(null);
+  const onDoneRef = useRef(onDone);
+  const activeVersionRef = useRef<number | null>(null);
+
+  onDoneRef.current = onDone;
 
   useEffect(() => {
-    if (!knightFlight || !graph || !boardSvg) {
+    if (!knightFlight) {
+      activeVersionRef.current = null;
       setEndpoints(null);
       return;
     }
+    if (!graph || !boardSvg) return;
+    if (activeVersionRef.current === knightFlight.version) return;
+
     const from = resolvePlayerPoint(knightFlight.player, viewerIndex);
     const to = resolveHexPoint(graph, boardSvg, knightFlight.targetHex);
     if (!from || !to) {
-      onDone();
+      onDoneRef.current();
       return;
     }
+
+    activeVersionRef.current = knightFlight.version;
     setEndpoints({ from, to, version: knightFlight.version });
-  }, [knightFlight, graph, boardSvg, viewerIndex, onDone]);
+  }, [knightFlight, graph, boardSvg, viewerIndex]);
 
   if (!endpoints) return null;
   const { from, to } = endpoints;
@@ -118,7 +116,7 @@ export function KnightFlightOverlay({
           times: [0, 0.55, 1],
         }}
         transformTemplate={centerTransform}
-        onAnimationComplete={() => onDone()}
+        onAnimationComplete={() => onDoneRef.current()}
         aria-hidden
       >
         <span className="knight-flight-icon">♞</span>

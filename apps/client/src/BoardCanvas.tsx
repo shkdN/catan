@@ -24,25 +24,9 @@ function applyTransform(el: HTMLElement | null, x: number, y: number, zoom: numb
   el.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${zoom})`;
 }
 
-/**
- * Clamp pan so the map itself anchors the drag — once any edge of the
- * (scaled) SVG reaches the opposite edge of the canvas, panning stops.
- * Past that point the map would be fully out of view, which is what the
- * user wants to prevent.
- *
- * The panlayer is canvas-sized (W×H) and scales around its centre. After
- * `translate(px, py) scale(z)`, the SVG's right edge sits at
- * `W/2 + px + W·z/2` and its left edge at `W/2 + px - W·z/2`. To keep at
- * least a sliver of the map visible:
- *   left edge ≤ W:  px ≤  W·(z + 1)/2
- *   right edge ≥ 0: px ≥ -W·(z + 1)/2
- * So `|px| ≤ W·(z + 1)/2`. This works at every zoom — when zoomed out the
- * map can still slide most of the way off; when zoomed in there's
- * proportionally more room.
- */
 function clampPan(px: number, py: number, zoom: number, w: number, h: number) {
-  const maxX = (w * (zoom + 1)) / 2;
-  const maxY = (h * (zoom + 1)) / 2;
+  const maxX = (w * (Math.abs(zoom - 1) + zoom + 1)) / 4;
+  const maxY = (h * (Math.abs(zoom - 1) + zoom + 1)) / 4;
   return {
     x: Math.max(-maxX, Math.min(maxX, px)),
     y: Math.max(-maxY, Math.min(maxY, py)),

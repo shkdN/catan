@@ -593,8 +593,8 @@ function Board({
       mny = Math.min(mny, c.y - HEX_SIZE);
       mxy = Math.max(mxy, c.y + HEX_SIZE);
     }
-    const pad = Math.round(HEX_SIZE * 1.6);
-    const dockMargin = Math.round(HEX_SIZE * 1.35);
+    const pad = Math.round(HEX_SIZE * 0.95);
+    const dockMargin = Math.round(HEX_SIZE * 1.05);
     let x0 = mnx - pad;
     let y0 = mny - pad;
     let x1 = mxx + pad;
@@ -605,13 +605,6 @@ function Board({
       y0 = Math.min(y0, d.by - dockMargin, d.v0y, d.v1y);
       y1 = Math.max(y1, d.by + dockMargin, d.v0y, d.v1y);
     }
-    // Match the viewBox aspect ratio to the container's. With the default
-    // `preserveAspectRatio="xMidYMid meet"`, an aspect mismatch letterboxes
-    // the SVG inside its container, making the map look much smaller than
-    // its allotted area. Padding the shorter axis so the viewBox aspect ==
-    // container aspect makes the meet-fit fill the container edge-to-edge
-    // (the ocean rect already extends past the board, so the extra viewBox
-    // area is filled with water — no empty gap).
     if (backing && backing.cw > 0 && backing.ch > 0) {
       const vw = x1 - x0;
       const vh = y1 - y0;
@@ -1041,20 +1034,20 @@ function Board({
             1080×760 canvas, plus generous pan slack. */}
         <rect
           className="board-svg-ocean-depth"
-          x={vx0 - 1500}
-          y={vy0 - 1500}
-          width={vx1 - vx0 + 3000}
-          height={vy1 - vy0 + 3000}
+          x={vx0 - 700}
+          y={vy0 - 700}
+          width={vx1 - vx0 + 1400}
+          height={vy1 - vy0 + 1400}
           fill={isDark ? "url(#oceanDepthNight)" : "url(#oceanDepth)"}
           pointerEvents="none"
         />
         {/* Soft warm light leak from above (sunset / torch glow) */}
         <rect
           className="board-svg-godrays"
-          x={vx0 - 1500}
-          y={vy0 - 1500}
-          width={vx1 - vx0 + 3000}
-          height={vy1 - vy0 + 3000}
+          x={vx0 - 700}
+          y={vy0 - 700}
+          width={vx1 - vx0 + 1400}
+          height={vy1 - vy0 + 1400}
           fill="url(#oceanGodRays)"
           pointerEvents="none"
         />
@@ -1064,10 +1057,10 @@ function Board({
             it lives inside the SVG it pans with the island. */}
         <rect
           className="board-svg-water"
-          x={vx0 - 1500}
-          y={vy0 - 1500}
-          width={vx1 - vx0 + 3000}
-          height={vy1 - vy0 + 3000}
+          x={vx0 - 700}
+          y={vy0 - 700}
+          width={vx1 - vx0 + 1400}
+          height={vy1 - vy0 + 1400}
           fill={isDark ? "url(#waterWavesNight)" : "url(#waterWaves)"}
           pointerEvents="none"
           opacity={0.55}
