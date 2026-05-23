@@ -645,6 +645,8 @@ function Board({
 
   const prevRobberRef = useRef<number | null>(null);
   const [robberSlide, setRobberSlide] = useState<{ x: number; y: number; id: number } | null>(null);
+  // Setup / build placement ghost — the vertex currently being hovered over.
+  const [hoverVertex, setHoverVertex] = useState<number | null>(null);
   const [robberPeek, setRobberPeek] = useState(false);
   const robberSlideId = useRef(0);
 
@@ -1359,6 +1361,10 @@ function Board({
                 stroke="none"
                 style={{ cursor: "pointer" }}
                 onClick={() => onPickVertex(v)}
+                onPointerEnter={() => setHoverVertex(v)}
+                onPointerLeave={() =>
+                  setHoverVertex((prev) => (prev === v ? null : prev))
+                }
               />
               <circle
                 className="board-hit-pulse"
@@ -1373,6 +1379,29 @@ function Board({
             </g>
           );
         })}
+        {/* Hover ghost: translucent settlement at the hovered legal vertex. */}
+        {hoverVertex != null && highlightVertices.has(hoverVertex)
+          ? (() => {
+              const p = vertexPixel(graph, hoverVertex, HEX_SIZE);
+              const slot = colorSlotForPlayer(state.activePlayer, playerColorIndices);
+              return (
+                <g
+                  key={`v-ghost-${hoverVertex}`}
+                  opacity={0.42}
+                  pointerEvents="none"
+                  aria-hidden
+                >
+                  <SettlementPiece
+                    x={p.x}
+                    y={p.y}
+                    stroke={PLAYER_STROKE[slot]!}
+                    roof={PLAYER_ROOF[slot]!}
+                    spawning={false}
+                  />
+                </g>
+              );
+            })()
+          : null}
 
         {(() => {
           const c = centers[robberHex]!;
