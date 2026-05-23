@@ -39,7 +39,10 @@ export type AnimationTriggers = {
   yourTurnFlash(): void;
   phaseSweep(label: (typeof PHASE_SWEEP_LABELS)[number]): void;
   devCardReveal(kind: DevCardKind): void;
-  devCardPlay(kind: "roadBuilding" | "yop", picks?: [Resource, Resource]): void;
+  devCardPlay(
+    kind: "roadBuilding" | "yop" | "monopoly",
+    picks?: [Resource, Resource],
+  ): void;
   monopolyLightning(player: number, lostFrom: number[]): void;
   knightFlight(player: number, targetHex: number): void;
   citySparkle(vertex: number): void;
@@ -83,7 +86,7 @@ export function DevCheatPanel({
 }: Props) {
   const [open, setOpen] = useState(false);
   const [devKind, setDevKind] = useState<DevCardKind>("knight");
-  const [playKind, setPlayKind] = useState<"roadBuilding" | "yop">("yop");
+  const [playKind, setPlayKind] = useState<"roadBuilding" | "yop" | "monopoly">("yop");
   const [sweepLabel, setSweepLabel] = useState<(typeof PHASE_SWEEP_LABELS)[number]>(
     "Robber moves",
   );
@@ -239,12 +242,15 @@ export function DevCheatPanel({
         <div className="dev-cheat-trigger-row">
           <select
             value={playKind}
-            onChange={(e) => setPlayKind(e.target.value as "roadBuilding" | "yop")}
+            onChange={(e) =>
+              setPlayKind(e.target.value as "roadBuilding" | "yop" | "monopoly")
+            }
             className="dev-cheat-select"
             aria-label="Dev card play kind"
           >
             <option value="yop">Year of Plenty</option>
             <option value="roadBuilding">Road Building</option>
+            <option value="monopoly">Monopoly</option>
           </select>
           <button
             type="button"

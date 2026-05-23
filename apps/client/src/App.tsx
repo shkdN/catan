@@ -1141,11 +1141,21 @@ export default function PlayApp() {
           kind,
           playerName: namesForRoster[playerIndex ?? 0] ?? `Player ${playerIndex ?? 0}`,
           resources: kind === "yop" ? (picks ?? ["wheat", "ore"]) : undefined,
+          resource: kind === "monopoly" ? "wheat" : undefined,
+          monopolyTotal: kind === "monopoly" ? 5 : undefined,
           version: Date.now(),
         }),
       monopolyLightning: (player, lostFrom) => {
         const stamp = Date.now();
         setMonopolyLightning({ player, lostFrom, version: stamp });
+        // Also fire the centered banner so dev triggers match real plays.
+        setDevCardPlay({
+          kind: "monopoly",
+          playerName: namesForRoster[player] ?? `Player ${player}`,
+          resource: "wheat",
+          monopolyTotal: lostFrom.length * 2,
+          version: stamp,
+        });
         // Real monopoly plays trigger both the bolts AND a card-fly per stolen
         // card (built in computeGameVisualDeltas.collectMonopolyFromHint). The
         // dev trigger needs the same — bolts alone read as broken because
@@ -1298,8 +1308,17 @@ export default function PlayApp() {
       const first = [...deltas.newCityAtVertices][0]!;
       setCitySparkle({ vertex: first, version: game.version });
     }
-    // Monopoly chain-lightning — bolts from each opponent that lost cards.
+    // Monopoly — centered "X plays Monopoly" banner (matching YoP / Road
+    // Building) PLUS the chain-lightning bolts to each opponent who lost cards.
     if (lastAction?.kind === "monopoly") {
+      const total = lastAction.perPlayerLost.reduce((s, n) => s + n, 0);
+      setDevCardPlay({
+        kind: "monopoly",
+        playerName: namesForRoster[lastAction.player] ?? `Player ${lastAction.player}`,
+        resource: lastAction.resource,
+        monopolyTotal: total,
+        version: game.version,
+      });
       const lostFrom = lastAction.perPlayerLost
         .map((n, i) => (n > 0 ? i : -1))
         .filter((i) => i >= 0);

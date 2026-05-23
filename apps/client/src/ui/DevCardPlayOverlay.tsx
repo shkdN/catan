@@ -5,11 +5,15 @@ import { SPRITES } from "./spriteAssets";
 
 export type DevCardPlayTrigger = {
   /** Which dev card was played. Each kind gets a different banner. */
-  kind: "roadBuilding" | "yop";
+  kind: "roadBuilding" | "yop" | "monopoly";
   /** Display name of the player who played the card. */
   playerName: string;
-  /** YoP picks; ignored for road building. */
+  /** YoP picks (1-2 resources). Ignored for road building. */
   resources?: Resource[];
+  /** Single monopolised resource. Ignored for road building / yop. */
+  resource?: Resource;
+  /** Total cards taken across all opponents — shown as a subtitle on monopoly. */
+  monopolyTotal?: number;
   /** Re-mount nonce so back-to-back plays of the same kind replay cleanly. */
   version: number;
 };
@@ -22,6 +26,7 @@ type Props = {
 const TITLE: Record<DevCardPlayTrigger["kind"], string> = {
   roadBuilding: "Road Building",
   yop: "Year of Plenty",
+  monopoly: "Monopoly",
 };
 
 /**
@@ -59,6 +64,19 @@ export function DevCardPlayOverlay({ trigger, onDone }: Props) {
                 <ResourceGlyph key={i} resource={r} size={44} strokeWidth={2.4} />
               ))}
             </div>
+          ) : null}
+          {trigger.kind === "monopoly" && trigger.resource ? (
+            <>
+              <div className="dev-card-play-icons">
+                <ResourceGlyph resource={trigger.resource} size={56} strokeWidth={2.6} />
+              </div>
+              {trigger.monopolyTotal && trigger.monopolyTotal > 0 ? (
+                <span className="dev-card-play-subtitle">
+                  took {trigger.monopolyTotal} card{trigger.monopolyTotal === 1 ? "" : "s"} from
+                  opponents
+                </span>
+              ) : null}
+            </>
           ) : null}
         </motion.div>
       </AnimatePresence>
