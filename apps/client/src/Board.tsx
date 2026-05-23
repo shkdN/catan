@@ -1440,7 +1440,7 @@ function Board({
                   key={`r${robberSlide.id}`}
                   initial={{ x: robberSlide.x, y: robberSlide.y }}
                   animate={{ x: 0, y: 0 }}
-                  transition={{ duration: 0.8, ease: [0.4, 0, 0.2, 1] }}
+                  transition={{ duration: 1.4, ease: [0.4, 0, 0.2, 1] }}
                   onAnimationComplete={() => {
                     if (doneId == null) return;
                     setRobberSlide((s) => (s?.id === doneId ? null : s));

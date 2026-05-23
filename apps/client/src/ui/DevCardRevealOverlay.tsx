@@ -31,8 +31,8 @@ export function DevCardRevealOverlay({ trigger, onDone }: Props) {
           className="dev-card-reveal"
           initial={{ opacity: 0, rotateY: 180, scale: 0.7 }}
           animate={{ opacity: [0, 1, 1, 0], rotateY: [180, 0, 0, 0], scale: [0.7, 1.08, 1, 0.96] }}
-          exit={{ opacity: 0, transition: { duration: 0.15 } }}
-          transition={{ duration: 1.05, times: [0, 0.32, 0.78, 1], ease: "easeOut" }}
+          exit={{ opacity: 0, transition: { duration: 0.2 } }}
+          transition={{ duration: 2.1, times: [0, 0.22, 0.82, 1], ease: "easeOut" }}
           onAnimationComplete={() => onDone()}
         >
           <span className="dev-card-reveal-eyebrow">You drew</span>

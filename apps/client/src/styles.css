@@ -7828,6 +7828,123 @@ code {
   color: #f5e3b6;
   text-shadow: 0 0 12px rgba(255, 205, 110, 0.7);
 }
+.dev-card-play-icons {
+  margin-top: 8px;
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  justify-content: center;
+}
+.dev-card-play-road {
+  filter: brightness(0) saturate(100%) invert(89%) sepia(28%) saturate(700%)
+    hue-rotate(353deg) brightness(101%) contrast(101%)
+    drop-shadow(0 0 6px rgba(255, 205, 110, 0.55));
+}
+
+/* Award takeover — Longest Road / Largest Army change-of-hands banner. */
+.award-takeover-wrap {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 57;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.award-takeover {
+  pointer-events: none;
+  padding: 22px 44px 26px;
+  background: linear-gradient(180deg, rgba(46, 30, 12, 0.94), rgba(28, 18, 8, 0.94));
+  border: 1px solid rgba(255, 205, 110, 0.7);
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1px rgba(255, 205, 110, 0.35),
+    0 14px 32px rgba(0, 0, 0, 0.55),
+    0 0 36px rgba(255, 205, 110, 0.6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.award-takeover-icon {
+  margin-bottom: 6px;
+  filter: brightness(0) saturate(100%) invert(89%) sepia(28%) saturate(700%)
+    hue-rotate(353deg) brightness(101%) contrast(101%)
+    drop-shadow(0 0 10px rgba(255, 205, 110, 0.75));
+}
+.award-takeover-eyebrow {
+  font-family: var(--font-display, "Cinzel", "DM Sans", serif);
+  font-size: 13px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: rgba(245, 227, 182, 0.85);
+}
+.award-takeover-title {
+  font-family: var(--font-display, "Cinzel", "DM Sans", serif);
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f5e3b6;
+  text-shadow: 0 0 12px rgba(255, 205, 110, 0.7);
+}
+.award-takeover-from {
+  font-family: var(--font-display, "Cinzel", "DM Sans", serif);
+  font-size: 14px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: rgba(245, 227, 182, 0.7);
+}
+
+/* Win celebration pre-modal — full-screen victory fanfare. */
+.win-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.win-overlay-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(8, 4, 0, 0.55) 0%,
+    rgba(8, 4, 0, 0.78) 60%,
+    rgba(8, 4, 0, 0.92) 100%
+  );
+}
+.win-overlay-banner {
+  position: relative;
+  padding: 36px 80px 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(180deg, rgba(46, 30, 12, 0.96), rgba(28, 18, 8, 0.96));
+  border: 1px solid rgba(255, 205, 110, 0.75);
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 1px rgba(255, 205, 110, 0.4),
+    0 22px 60px rgba(0, 0, 0, 0.6),
+    0 0 64px rgba(255, 205, 110, 0.65);
+}
+.win-overlay-eyebrow {
+  font-family: var(--font-display, "Cinzel", "DM Sans", serif);
+  font-size: 16px;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+  color: rgba(245, 227, 182, 0.85);
+}
+.win-overlay-title {
+  font-family: var(--font-display, "Cinzel", "DM Sans", serif);
+  font-size: 60px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f8e5b3;
+  text-shadow: 0 0 18px rgba(255, 205, 110, 0.85);
+}
 
 /* Knight-play flourish — icon that flies from the player to the robber hex. */
 .knight-flight {

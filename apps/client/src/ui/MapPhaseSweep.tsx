@@ -20,8 +20,8 @@ export function MapPhaseSweep({ sweep, onDone }: Props) {
           className="map-phase-sweep"
           initial={{ x: "-110%" }}
           animate={{ x: ["-110%", "0%", "110%"] }}
-          exit={{ opacity: 0, transition: { duration: 0.18 } }}
-          transition={{ duration: 0.85, ease: [0.4, 0, 0.2, 1], times: [0, 0.45, 1] }}
+          exit={{ opacity: 0, transition: { duration: 0.22 } }}
+          transition={{ duration: 1.7, ease: [0.4, 0, 0.2, 1], times: [0, 0.5, 1] }}
           onAnimationComplete={() => onDone()}
           aria-hidden
         >

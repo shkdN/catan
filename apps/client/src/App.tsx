@@ -56,6 +56,9 @@ import { MapPhaseSweep } from "./ui/MapPhaseSweep";
 import { MatchStartOverlay } from "./ui/MatchStartOverlay";
 import { CitySparklesOverlay } from "./ui/CitySparklesOverlay";
 import { MonopolyLightningOverlay } from "./ui/MonopolyLightningOverlay";
+import { DevCardPlayOverlay, type DevCardPlayTrigger } from "./ui/DevCardPlayOverlay";
+import { AwardTakeoverOverlay, type AwardTakeoverTrigger } from "./ui/AwardTakeoverOverlay";
+import { WinCelebrationOverlay } from "./ui/WinCelebrationOverlay";
 import { DevCardRevealOverlay } from "./ui/DevCardRevealOverlay";
 import type { DevCardKind } from "@catan/shared";
 import { resolveEndpoint, resolveFlightPoints } from "./ui/cardFlight/resolveFlightPoints";
@@ -241,6 +244,39 @@ export default function PlayApp() {
     devKind: DevCardKind;
     version: number;
   } | null>(null);
+  const [devCardPlay, setDevCardPlay] = useState<DevCardPlayTrigger | null>(null);
+  const [awardTakeover, setAwardTakeover] = useState<AwardTakeoverTrigger | null>(null);
+  /** Holds the "you/X wins!" pre-modal banner; cleared after the delay so the modal can take over. */
+  const [winOverlay, setWinOverlay] = useState<{
+    winnerName: string;
+    version: number;
+    youWon: boolean;
+  } | null>(null);
+  /** False until the win-overlay's hold elapses, gating when the win modal is allowed to mount. */
+  const [winModalReady, setWinModalReady] = useState(false);
+  const winOverlayTimerRef = useRef<number | null>(null);
+
+  const winnerKey = game?.winner ?? null;
+  useEffect(() => {
+    // No winner yet (or game cleared): scrub all win-related state so the next
+    // game starts fresh — the overlay/modal only matter when winner !== null.
+    if (winnerKey === null) {
+      if (winOverlayTimerRef.current != null) {
+        window.clearTimeout(winOverlayTimerRef.current);
+        winOverlayTimerRef.current = null;
+      }
+      setWinOverlay(null);
+      setWinModalReady(false);
+      setWinEndModalDismissed(false);
+      return;
+    }
+    // Winner exists on the very first render of this game (spectator entering
+    // an already-ended match, or page refresh post-win): the diff effect can't
+    // catch a null→non-null transition because there was no prior state, so
+    // skip the overlay and let the modal mount immediately.
+    setWinModalReady((ready) => (ready || winOverlay !== null ? ready : true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [winnerKey]);
   const yourTurnPrevRef = useRef<number | null>(null);
   const phaseSweepPrevRef = useRef<string | null>(null);
   const matchStartFiredRef = useRef(false);
@@ -293,6 +329,12 @@ export default function PlayApp() {
   }, [mapTheme]);
 
   const clearRoomSessionState = useCallback(() => {
+    if (winOverlayTimerRef.current != null) {
+      window.clearTimeout(winOverlayTimerRef.current);
+      winOverlayTimerRef.current = null;
+    }
+    setWinOverlay(null);
+    setWinModalReady(false);
     setRoomCode("");
     setPlayerSecret("");
     setPlayerIndex(null);
@@ -944,6 +986,10 @@ export default function PlayApp() {
 
   useEffect(() => {
     return () => {
+      if (winOverlayTimerRef.current != null) {
+        window.clearTimeout(winOverlayTimerRef.current);
+        winOverlayTimerRef.current = null;
+      }
       if (lobbyToastTimeoutRef.current != null) {
         window.clearTimeout(lobbyToastTimeoutRef.current);
         lobbyToastTimeoutRef.current = null;
@@ -1173,6 +1219,64 @@ export default function PlayApp() {
     // Dev-card buy face-flip — only the buyer learns `devKind`.
     if (lastAction?.kind === "devBuy" && lastAction.devKind !== null) {
       setDevCardReveal({ devKind: lastAction.devKind, version: game.version });
+    }
+    // Year of Plenty play — public picks, announce to everyone.
+    if (lastAction?.kind === "yop") {
+      setDevCardPlay({
+        kind: "yop",
+        playerName: namesForRoster[lastAction.player] ?? `Player ${lastAction.player}`,
+        resources: lastAction.resources,
+        version: game.version,
+      });
+    }
+    // Road Building play — engine signals it by transitioning into ROAD_BUILDING phase.
+    if (prev.phase !== "ROAD_BUILDING" && game.phase === "ROAD_BUILDING") {
+      setDevCardPlay({
+        kind: "roadBuilding",
+        playerName: namesForRoster[game.activePlayer] ?? `Player ${game.activePlayer}`,
+        version: game.version,
+      });
+    }
+    // Win celebration — show the pre-modal banner first, gate the modal behind a delay.
+    if (prev.winner === null && game.winner !== null) {
+      const winner = game.winner;
+      const winnerName = namesForRoster[winner] ?? `Player ${winner}`;
+      setWinOverlay({
+        winnerName,
+        version: game.version,
+        youWon: winner === viewerSeat,
+      });
+      setWinModalReady(false);
+      if (winOverlayTimerRef.current != null) window.clearTimeout(winOverlayTimerRef.current);
+      winOverlayTimerRef.current = window.setTimeout(() => {
+        setWinOverlay(null);
+        setWinModalReady(true);
+        winOverlayTimerRef.current = null;
+      }, 3000);
+    }
+    // Longest Road / Largest Army change-of-hands — fanfare for the new holder.
+    // Skip when the award is relinquished to no-one (rare and uninteresting).
+    if (prev.longestRoadPlayer !== game.longestRoadPlayer && game.longestRoadPlayer !== null) {
+      const to = game.longestRoadPlayer;
+      const from = prev.longestRoadPlayer;
+      setAwardTakeover({
+        award: "longestRoad",
+        toName: namesForRoster[to] ?? `Player ${to}`,
+        fromName: from === null ? null : (namesForRoster[from] ?? `Player ${from}`),
+        version: game.version,
+      });
+    } else if (
+      prev.largestArmyPlayer !== game.largestArmyPlayer &&
+      game.largestArmyPlayer !== null
+    ) {
+      const to = game.largestArmyPlayer;
+      const from = prev.largestArmyPlayer;
+      setAwardTakeover({
+        award: "largestArmy",
+        toName: namesForRoster[to] ?? `Player ${to}`,
+        fromName: from === null ? null : (namesForRoster[from] ?? `Player ${from}`),
+        version: game.version,
+      });
     }
     if (deltas.cardFlyEvents.length > 0) {
       const svg = boardSvgRef.current;
@@ -1776,6 +1880,14 @@ export default function PlayApp() {
                   trigger={devCardReveal}
                   onDone={() => setDevCardReveal(null)}
                 />
+                <DevCardPlayOverlay
+                  trigger={devCardPlay}
+                  onDone={() => setDevCardPlay(null)}
+                />
+                <AwardTakeoverOverlay
+                  trigger={awardTakeover}
+                  onDone={() => setAwardTakeover(null)}
+                />
                 <AnimatePresence>
                   {!isSpectator && game.tradeOffer ? (
                     <MapTradeOfferOverlay
@@ -1854,10 +1966,12 @@ export default function PlayApp() {
             bottomBar={!isSpectator && dockProps ? <GameDockBottomBar {...dockProps} /> : null}
           />
         )}
+        <WinCelebrationOverlay trigger={winOverlay} />
         {game &&
         (playerIndex !== null || isSpectator) &&
         game.phase === "ENDED" &&
         game.winner !== null &&
+        winModalReady &&
         !winEndModalDismissed ? (
           <WinCelebrationModal
             game={game}

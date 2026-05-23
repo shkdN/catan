@@ -65,7 +65,7 @@ export function MonopolyLightningOverlay({ trigger, onDone }: Props) {
         initial={{ opacity: 0 }}
         animate={{ opacity: [0, 1, 1, 0] }}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.9, times: [0, 0.18, 0.7, 1], ease: "easeOut" }}
+        transition={{ duration: 1.7, times: [0, 0.12, 0.8, 1], ease: "easeOut" }}
         onAnimationComplete={() => onDone()}
         aria-hidden
       >
@@ -95,10 +95,10 @@ export function MonopolyLightningOverlay({ trigger, onDone }: Props) {
               initial={{ pathLength: 0, opacity: 0 }}
               animate={{ pathLength: [0, 1, 1], opacity: [0, 1, 1] }}
               transition={{
-                duration: 0.45,
+                duration: 0.85,
                 ease: [0.4, 0, 0.2, 1],
-                delay: i * 0.04,
-                times: [0, 0.6, 1],
+                delay: i * 0.08,
+                times: [0, 0.55, 1],
               }}
             />
           );
