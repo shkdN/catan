@@ -1251,11 +1251,13 @@ function Board({
             const pushOut = 28;
             const cx = d.bx + sx * pushOut;
             const cy = d.by + sy * pushOut;
-            // Signage sits above the ship — a big resource-coloured shield
-            // with the glyph + ratio so the port type reads at any zoom.
-            // Centre of the badge relative to the ship centre.
-            const badgeCY = -shipH / 2 - 20;
-            const badgeR = 24;
+            // Resource icon sits on the ship's pennant — the red flag at the
+            // top of the mast. The painted flag is at roughly y ≈ -shipH * 0.42
+            // in the asset; we replace it with a slightly larger coloured
+            // pennant carrying the resource glyph (or anchor for 3:1).
+            const flagY = -shipH * 0.42;
+            const flagW = 22;
+            const flagH = 18;
             return (
               <g key={`dock-${d.eid}`} transform={`translate(${cx},${cy})`}>
                 <title>{a11y}</title>
@@ -1268,50 +1270,30 @@ function Board({
                   height={shipH}
                   preserveAspectRatio="xMidYMid meet"
                 />
-                {/* Banner-tail tab linking the badge to the ship's mast top. */}
-                <rect
-                  className="board-harbor-signage-tail"
-                  x={-3}
-                  y={badgeCY + badgeR - 2}
-                  width={6}
-                  height={14}
-                />
-                {/* Resource-tinted shield. */}
-                <circle
+                {/* Pennant — a small flag flying off the mast, resource-tinted
+                    so the port type reads instantly by colour. Triangular tail
+                    on the right side, mast pole on the left. */}
+                <path
                   className={
                     isGeneric
-                      ? "board-harbor-signage board-harbor-signage--generic"
-                      : `board-harbor-signage board-harbor-signage--${res}`
+                      ? "board-harbor-flag board-harbor-flag--generic"
+                      : `board-harbor-flag board-harbor-flag--${res}`
                   }
-                  cx={0}
-                  cy={badgeCY}
-                  r={badgeR}
+                  d={`M 0 ${flagY - flagH / 2} L ${flagW} ${flagY - flagH / 2} L ${flagW - 5} ${flagY} L ${flagW} ${flagY + flagH / 2} L 0 ${flagY + flagH / 2} Z`}
                 />
                 {isGeneric ? (
                   <image
-                    className="board-harbor-signage-icon"
+                    className="board-harbor-flag-icon"
                     href="/sprites/harbor-anchor.png"
-                    x={-15}
-                    y={badgeCY - 18}
-                    width={30}
-                    height={30}
+                    x={3}
+                    y={flagY - 8}
+                    width={16}
+                    height={16}
                     preserveAspectRatio="xMidYMid meet"
                   />
                 ) : (
-                  <DockResourceIcon resource={res!} cx={0} cy={badgeCY - 4} size={26} />
+                  <DockResourceIcon resource={res!} cx={9} cy={flagY} size={15} />
                 )}
-                <text
-                  className="board-harbor-signage-text"
-                  x={0}
-                  y={badgeCY + 14}
-                  textAnchor="middle"
-                  dominantBaseline="middle"
-                  fontSize={12}
-                  fontWeight={800}
-                  fontFamily='Cinzel, "DM Sans", serif'
-                >
-                  {isGeneric ? "3:1" : "2:1"}
-                </text>
               </g>
             );
           })}

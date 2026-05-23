@@ -3493,51 +3493,36 @@ code {
   filter: drop-shadow(0 3px 4px rgba(6, 14, 22, 0.55));
 }
 
-/* Harbor signage — a resource-tinted shield floating above the ship with
-   the glyph + ratio so the port type reads at any zoom. */
-.board-svg .board-harbor-signage {
+/* Harbor pennant — a small resource-tinted flag flying from the ship's
+   mast. The colour alone tells you what the port trades; the glyph inside
+   confirms it. */
+.board-svg .board-harbor-flag {
   stroke: #2a1808;
-  stroke-width: 2;
-  filter: drop-shadow(0 2px 3px rgba(6, 14, 22, 0.65));
+  stroke-width: 1.2;
+  filter: drop-shadow(0 1px 2px rgba(6, 14, 22, 0.7));
 }
-.board-svg .board-harbor-signage--wood {
+.board-svg .board-harbor-flag--wood {
   fill: #5a8a3c;
 }
-.board-svg .board-harbor-signage--brick {
+.board-svg .board-harbor-flag--brick {
   fill: #b04830;
 }
-.board-svg .board-harbor-signage--sheep {
+.board-svg .board-harbor-flag--sheep {
   fill: #a8c870;
 }
-.board-svg .board-harbor-signage--wheat {
+.board-svg .board-harbor-flag--wheat {
   fill: #e6b832;
 }
-.board-svg .board-harbor-signage--ore {
+.board-svg .board-harbor-flag--ore {
   fill: #8a90a0;
 }
-.board-svg .board-harbor-signage--generic {
+.board-svg .board-harbor-flag--generic {
   fill: #c8a366;
 }
 
-.board-svg .board-harbor-signage-tail {
-  fill: #5a3a1c;
-  stroke: #2a1808;
-  stroke-width: 1;
-}
-
-.board-svg .board-harbor-signage-text {
-  fill: #fff3d1;
-  font-family: var(--font-display, "Cinzel", serif);
-  font-weight: 800;
-  paint-order: stroke fill;
-  stroke: rgba(20, 10, 2, 0.85);
-  stroke-width: 1.4;
-  letter-spacing: 0.06em;
-}
-
-.board-svg .board-harbor-signage-icon {
+.board-svg .board-harbor-flag-icon {
   filter: brightness(0) saturate(100%) invert(96%) sepia(8%) saturate(380%)
-    hue-rotate(8deg) brightness(1.05) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6));
+    hue-rotate(8deg) brightness(1.05) drop-shadow(0 0.5px 0.5px rgba(0, 0, 0, 0.6));
 }
 
 [data-theme="dark"] .board-svg .board-harbor-dock-img {
