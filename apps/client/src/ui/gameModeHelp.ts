@@ -59,3 +59,14 @@ export const TERRAIN_MODE_HELP: HelpLine[] = [
     text: "one hand-designed layout, identical every game.",
   },
 ];
+
+/** Lobby help-tooltip copy for the "Crazy numbers" toggle. */
+
+export const CRAZY_NUMBERS_HELP: HelpLine[] = [
+  {
+    text: "Every few turns the board's number tokens jump to new hexes, so resource production keeps shifting.",
+  },
+  {
+    text: "The number sets how many player turns pass between each shuffle.",
+  },
+];

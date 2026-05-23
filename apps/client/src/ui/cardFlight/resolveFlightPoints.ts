@@ -77,6 +77,11 @@ export function resolveEndpoint(
       return resolvePlayerPoint(endpoint.player, resource, viewerIndex);
     case "bank":
       return resolveBankPoint(resource);
+    case "devDeck":
+      return (
+        elementCenter(document.querySelector('[data-fly-anchor="dev-deck"]')) ??
+        elementCenter(document.querySelector(".bank-strip"))
+      );
   }
 }
 

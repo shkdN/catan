@@ -65,6 +65,7 @@ import { RoomJoinView } from "./ui/RoomJoinView";
 import { generateRandomName } from "./randomName";
 import { useMatchDuration } from "./hooks/useMatchDuration";
 import { computeGameVisualDeltas } from "./hooks/gameVisualDeltas/computeGameVisualDeltas";
+import { computeSwapSources, pickChitAnim, type ChitAnimKind } from "./board/chitAnim";
 import {
   emptyGameVisualDeltas,
   type CardFlyEvent,
@@ -153,6 +154,8 @@ export default function PlayApp() {
   const [startCount, setStartCount] = useState<PlayerCount>(4);
   const [victoryPointsToWin, setVictoryPointsToWin] = useState<number>(10);
   const [beginnerMap, setBeginnerMap] = useState(false);
+  const [crazyNumbers, setCrazyNumbers] = useState(false);
+  const [crazyNumbersEvery, setCrazyNumbersEvery] = useState(3);
   const [gameMode, setGameMode] = useState<GameMode>("base");
   const [fogVisibility, setFogVisibility] = useState<FogVisibility>("shared");
   const [fogCoverage, setFogCoverage] = useState<FogCoverage>("rim");
@@ -207,6 +210,15 @@ export default function PlayApp() {
     cities: number;
   } | null>(null);
   const [gameVisualDeltas, setGameVisualDeltas] = useState<GameVisualDeltas>(emptyGameVisualDeltas);
+  // "Crazy numbers" reshuffle animation. Persistent (never cleared): `seq` is
+  // the game version at the last reshuffle — used as a remount nonce so the
+  // chit animation replays once per reshuffle and not on unrelated updates.
+  const [reshuffleAnim, setReshuffleAnim] = useState<{
+    seq: number;
+    kind: ChitAnimKind;
+    /** Set for the "swap" animation — sources[h] = hex this chit's number came from. */
+    sources?: number[];
+  } | null>(null);
   const cardFlights = useCardFlightManager();
   const visualDeltasTimeoutRef = useRef<number | null>(null);
 
@@ -617,6 +629,7 @@ export default function PlayApp() {
       type: "START_GAME",
       playerCount: startCount,
       beginnerMap,
+      crazyNumbersEvery: crazyNumbers ? crazyNumbersEvery : 0,
       gameMode,
       fogVisibility,
       fogCoverage,
@@ -634,6 +647,8 @@ export default function PlayApp() {
     showLobbyToast,
     send,
     beginnerMap,
+    crazyNumbers,
+    crazyNumbersEvery,
     gameMode,
     fogVisibility,
     fogCoverage,
@@ -1279,6 +1294,12 @@ export default function PlayApp() {
     if (!prev || prev.version >= game.version) return;
     const deltas = computeGameVisualDeltas(prev, game, viewerSeat, lastAction);
     setGameVisualDeltas(deltas);
+    if (lastAction?.kind === "numbersShuffled") {
+      const kind = pickChitAnim(game.version);
+      const sources =
+        kind === "swap" ? computeSwapSources(prev.number, game.number) : undefined;
+      setReshuffleAnim({ seq: game.version, kind, sources });
+    }
     if (deltas.cardFlyEvents.length > 0) {
       const svg = boardSvgRef.current;
       const graph = game.graph;
@@ -1324,10 +1345,11 @@ export default function PlayApp() {
     if (visualDeltasTimeoutRef.current != null) {
       window.clearTimeout(visualDeltasTimeoutRef.current);
     }
+    const visualHoldMs = deltas.revealingFogHexes.size > 0 ? 1200 : 900;
     visualDeltasTimeoutRef.current = window.setTimeout(() => {
       setGameVisualDeltas(emptyGameVisualDeltas());
       visualDeltasTimeoutRef.current = null;
-    }, 900);
+    }, visualHoldMs);
   }, [game, playerIndex, isSpectator, cardFlights, lastAction]);
 
   const displayedResources = useMemo(() => {
@@ -1394,6 +1416,7 @@ export default function PlayApp() {
       setDiscardDraft,
       discardNeed,
       playerNames: namesForRoster,
+      playerColorIndices,
       roomRollPhaseSecondsPerTurn,
       roomMainPhaseSecondsPerTurn,
       rollTimerDeadlineMs,
@@ -1416,6 +1439,7 @@ export default function PlayApp() {
     discardDraft,
     discardNeed,
     namesForRoster,
+    playerColorIndices,
     roomRollPhaseSecondsPerTurn,
     roomMainPhaseSecondsPerTurn,
     rollTimerDeadlineMs,
@@ -1633,6 +1657,10 @@ export default function PlayApp() {
                 setVictoryPointsToWin={handleVictoryPointsToWinChange}
                 beginnerMap={beginnerMap}
                 setBeginnerMap={setBeginnerMap}
+                crazyNumbers={crazyNumbers}
+                setCrazyNumbers={setCrazyNumbers}
+                crazyNumbersEvery={crazyNumbersEvery}
+                setCrazyNumbersEvery={setCrazyNumbersEvery}
                 gameMode={gameMode}
                 setGameMode={handleGameModeChange}
                 fogVisibility={fogVisibility}
@@ -1702,6 +1730,10 @@ export default function PlayApp() {
                 setVictoryPointsToWin={handleVictoryPointsToWinChange}
                 beginnerMap={beginnerMap}
                 setBeginnerMap={setBeginnerMap}
+                crazyNumbers={crazyNumbers}
+                setCrazyNumbers={setCrazyNumbers}
+                crazyNumbersEvery={crazyNumbersEvery}
+                setCrazyNumbersEvery={setCrazyNumbersEvery}
                 gameMode={gameMode}
                 setGameMode={handleGameModeChange}
                 fogVisibility={fogVisibility}
@@ -1770,6 +1802,7 @@ export default function PlayApp() {
                     highlightEdges={he}
                     highlightHexes={hh}
                     visualDeltas={gameVisualDeltas}
+                    reshuffleAnim={reshuffleAnim}
                     onPickVertex={handlePickVertex}
                     onPickEdge={handlePickEdge}
                     onPickHex={handlePickHex}

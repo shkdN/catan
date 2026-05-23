@@ -76,6 +76,7 @@ export function createGameState(
   fogCoverage: FogCoverage = "rim",
   mapVariant: MapVariant = "standard",
   terrainMode: TerrainMode = "random",
+  crazyNumbersEvery: number = 0,
 ): GameState {
   const rng = createRng(seed);
   const harborResourceRng = createRng((seed ^ 0x85ebca6b) >>> 0);
@@ -118,6 +119,8 @@ export function createGameState(
     fogVisibility,
     rngState: (seed ^ 0x9e3779b9) >>> 0,
     turnNumber: 1,
+    crazyNumbersEvery,
+    crazyNumbersTurnCounter: 0,
     firstPlayer,
     activePlayer: firstPlayer,
     phase: "SETUP_R1_SETTLEMENT",

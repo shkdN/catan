@@ -267,3 +267,62 @@ describe("win after largest army", () => {
     expect(r.value.state.winner).toBe(0);
   });
 });
+
+describe("crazy numbers", () => {
+  const sortedTokens = (ns: (number | null)[]) =>
+    ns.filter((n): n is number => n !== null).sort((a, b) => a - b);
+
+  it("re-shuffles the number tokens every N player turns, preserving the multiset", () => {
+    // crazyNumbersEvery = 2 → reshuffle on every 2nd END_TURN.
+    let s = createGameState(4, 123, false, 10, "base", "shared", "rim", "standard", "random", 2);
+    const original = sortedTokens(s.number);
+
+    // First END_TURN: counter → 1, not divisible by 2, no reshuffle.
+    s.phase = "MAIN";
+    let r = applyCommand(s, s.activePlayer, { type: "END_TURN" });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.lastAction).toBeUndefined();
+    expect(r.value.state.number).toEqual(s.number);
+    s = r.value.state;
+
+    // Second END_TURN: counter → 2, divisible by 2 → reshuffle.
+    const before = [...s.number];
+    s.phase = "MAIN";
+    r = applyCommand(s, s.activePlayer, { type: "END_TURN" });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    s = r.value.state;
+    expect(r.value.lastAction).toEqual({ kind: "numbersShuffled" });
+    expect(sortedTokens(s.number)).toEqual(original); // same multiset of tokens
+    expect(s.number.some((n, h) => n !== before[h])).toBe(true); // layout changed
+    // Desert hexes still carry no number.
+    s.terrain.forEach((t, h) => {
+      if (t === "desert") expect(s.number[h]).toBeNull();
+    });
+    // The reshuffle still honours the no-adjacent-6/8 rule.
+    for (let a = 0; a < s.graph.hexCount; a++) {
+      const na = s.number[a];
+      if (na !== 6 && na !== 8) continue;
+      for (const b of s.graph.neighbors[a]!) {
+        const nb = s.number[b];
+        if (na === 6) expect(nb).not.toBe(8);
+        if (na === 8) expect(nb).not.toBe(6);
+      }
+    }
+  });
+
+  it("never re-shuffles when crazyNumbersEvery is 0", () => {
+    let s = createGameState(4, 456, false, 10, "base", "shared", "rim", "standard", "random", 0);
+    const before = [...s.number];
+    for (let i = 0; i < 8; i++) {
+      s.phase = "MAIN";
+      const r = applyCommand(s, s.activePlayer, { type: "END_TURN" });
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.value.lastAction).toBeUndefined();
+      s = r.value.state;
+    }
+    expect(s.number).toEqual(before);
+  });
+});

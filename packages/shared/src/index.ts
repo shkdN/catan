@@ -126,6 +126,11 @@ export type GameCommand =
       playerCount: PlayerCount;
       boardSeed?: number;
       beginnerMap?: boolean;
+      /**
+       * Host lobby "Crazy numbers" setting; 0 (or omitted) disables. When > 0,
+       * the board's number tokens re-shuffle every N individual player turns.
+       */
+      crazyNumbersEvery?: number;
       /** Host lobby setting; defaults to 10 when omitted. */
       victoryPointsToWin?: number;
       /** Host lobby setting; null = no limit for the roll (PRE_ROLL) step. */
@@ -283,6 +288,10 @@ export type ActionHint =
       player: number;
       /** Hexes uncovered by this build; `resource` is the pioneer reward, null for desert. */
       hexes: { hexId: number; resource: Resource | null }[];
+    }
+  | {
+      /** "Crazy numbers": the board's number tokens were re-shuffled mid-game. */
+      kind: "numbersShuffled";
     };
 
 export type WireServerMessage =

@@ -25,6 +25,7 @@ import { TurnTimerPill } from "./TurnTimerPill";
 import { resolveBankTrade } from "./tradePopover/bankTrade";
 import { TradePopover } from "./tradePopover/TradePopover";
 import type { TradePartnerOption } from "./tradePopover/types";
+import { BuildPieceIcon } from "./buildPiece/BuildPieceIcon";
 import { DevPlayPanel } from "./devStrip/DevPlayPanel";
 import { devKindLabel } from "./devStrip/devKindLabel";
 
@@ -56,6 +57,7 @@ export function GameDockBottomBar({
   mainTimerDeadlineMs,
   mainTimerPausedLeftMs,
   playerNames,
+  playerColorIndices,
   tradeTo,
   setTradeTo,
   tradeGive,
@@ -691,7 +693,7 @@ export function GameDockBottomBar({
                   <span className="bottom-bar-build-limit" aria-hidden>
                     {roadsLeft}
                   </span>
-                  Road
+                  <BuildPieceIcon kind="road" playerIndex={playerIndex} playerColorIndices={playerColorIndices} />
                 </button>
               </BuildCostTooltip>
               <BuildCostTooltip
@@ -717,7 +719,7 @@ export function GameDockBottomBar({
                   <span className="bottom-bar-build-limit" aria-hidden>
                     {settlementsLeft}
                   </span>
-                  Settlement
+                  <BuildPieceIcon kind="settlement" playerIndex={playerIndex} playerColorIndices={playerColorIndices} />
                 </button>
               </BuildCostTooltip>
               <BuildCostTooltip cost={COST_CITY} hand={buildCostHand} label="City" hint={cityHint}>
@@ -738,7 +740,7 @@ export function GameDockBottomBar({
                   <span className="bottom-bar-build-limit" aria-hidden>
                     {citiesLeft}
                   </span>
-                  City
+                  <BuildPieceIcon kind="city" playerIndex={playerIndex} playerColorIndices={playerColorIndices} />
                 </button>
               </BuildCostTooltip>
               <BuildCostTooltip
@@ -758,7 +760,7 @@ export function GameDockBottomBar({
                     send({ type: "BUY_DEV_CARD" });
                   }}
                 >
-                  Dev card
+                  <BuildPieceIcon kind="dev" playerIndex={playerIndex} playerColorIndices={playerColorIndices} />
                 </button>
               </BuildCostTooltip>
             </div>

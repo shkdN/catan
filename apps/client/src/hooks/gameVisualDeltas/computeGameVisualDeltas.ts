@@ -62,6 +62,15 @@ function roadBuildFromVertex(
   return v0;
 }
 
+function collectFogReveals(prev: GameState, next: GameState, out: Set<number>): void {
+  const prevFog = prev.fogHexes;
+  if (!prevFog || prevFog.length === 0) return;
+  const nextFog = new Set(next.fogHexes ?? []);
+  for (const h of prevFog) {
+    if (!nextFog.has(h)) out.add(h);
+  }
+}
+
 function productionHexesForRoll(next: GameState, diceSum: number): Set<number> {
   const out = new Set<number>();
   for (let h = 0; h < next.graph.hexCount; h++) {
@@ -365,6 +374,18 @@ function collectDevBuyFromHint(
     `v${next.version}:dev:p${hint.player}`,
     0,
   );
+  // The dev card itself flies from the deck to the buyer. Face-down for every
+  // viewer — CardFlight already renders `SPRITES.developmentCard` (the dev-card
+  // back) for `revealed: false`. The actual kind shows up in the buyer's
+  // dev-hand UI when the flight lands.
+  out.push({
+    id: `v${next.version}:devcard:p${hint.player}`,
+    resource: "wheat", // placeholder; not displayed because revealed=false
+    from: { kind: "devDeck" },
+    to: { kind: "player", player: hint.player },
+    delayMs: 160,
+    revealed: false,
+  });
 }
 
 function collectDiscoveryFromHint(
@@ -433,6 +454,7 @@ export function computeGameVisualDeltas(
 
   // Setup R2 production reads only public state (terrain, vertex hexes).
   collectSetupR2FlyEvents(prev, next, o.cardFlyEvents);
+  collectFogReveals(prev, next, o.revealingFogHexes);
 
   // Action-hint–driven collectors. Each fires at most once per state version.
   if (lastAction) {

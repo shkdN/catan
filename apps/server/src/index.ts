@@ -1981,6 +1981,12 @@ io.on("connection", (socket) => {
         clearPhaseTimersState(room);
         room.botTradeDeadlineMs = null;
         room.botLastOfferTurnKey = null;
+        // "Crazy numbers" is host-local (like beginnerMap): taken straight from
+        // the START_GAME command, not cross-checked against a room setting.
+        const reqCrazyNumbersEvery =
+          typeof c.crazyNumbersEvery === "number" && Number.isFinite(c.crazyNumbersEvery)
+            ? Math.max(0, Math.min(20, Math.round(c.crazyNumbersEvery)))
+            : 0;
         room.game = createGameState(
           c.playerCount,
           c.boardSeed ?? Date.now() % 1_000_000_000,
@@ -1991,6 +1997,7 @@ io.on("connection", (socket) => {
           room.fogCoverage,
           room.mapVariant,
           room.terrainMode,
+          reqCrazyNumbersEvery,
         );
         room.version = 1;
         room.lastAction = null;

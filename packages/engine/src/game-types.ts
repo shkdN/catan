@@ -70,6 +70,13 @@ export type GameState = {
   /** RNG stream for steals etc. */
   rngState: number;
   turnNumber: number;
+  /**
+   * "Crazy numbers" interval — re-shuffle the board's number tokens every N
+   * individual player turns (each MAIN-phase END_TURN). 0 = disabled.
+   */
+  crazyNumbersEvery: number;
+  /** Count of MAIN-phase END_TURN commands executed; drives the reshuffle. */
+  crazyNumbersTurnCounter: number;
   firstPlayer: number;
   activePlayer: number;
   phase: GamePhase;

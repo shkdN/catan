@@ -6834,8 +6834,36 @@ code {
 .bottom-bar-build-btn {
   position: relative;
   overflow: visible;
-  padding-top: 0.42rem;
-  padding-right: 0.65rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.5rem;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.65rem;
+}
+
+.bottom-bar-build-icon {
+  display: block;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 2px rgba(59, 36, 22, 0.45));
+}
+
+.bottom-bar-build-icon--dev {
+  width: 34px;
+  height: 34px;
+  opacity: 0.95;
+}
+
+.bottom-bar-build-icon--road {
+  width: 46px;
+  height: 22px;
+}
+
+.bottom-bar-build-icon--city {
+  width: 42px;
+  height: 36px;
 }
 
 .bottom-bar-build-limit {
@@ -6862,13 +6890,15 @@ code {
 }
 
 .bottom-bar-build-btn.is-locked {
-  opacity: 0.45;
+  opacity: 0.68;
+  filter: saturate(0.72);
   cursor: not-allowed;
   pointer-events: auto;
 }
 
 .bottom-bar-build-btn.is-locked.btn-primary {
-  opacity: 0.5;
+  opacity: 0.92;
+  filter: saturate(0.78);
 }
 
 .bottom-bar-dev-buy {
@@ -7410,6 +7440,150 @@ code {
   }
 }
 
+/* --- "Crazy numbers" chit reshuffle animations (one-shot, mount-driven) --- */
+.board-chit-anim {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* flip — wind-up squash, flip through edge-on, overshoot, springy settle. */
+.board-chit-anim--flip {
+  animation: board-chit-flip 0.7s ease-in-out both;
+}
+@keyframes board-chit-flip {
+  0% {
+    transform: scaleX(1) scaleY(1);
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+  16% {
+    transform: scaleX(1.16) scaleY(0.84);
+  }
+  50% {
+    transform: scaleX(0.04) scaleY(1.08);
+  }
+  66% {
+    filter: drop-shadow(0 0 7px rgba(255, 205, 110, 0.95));
+  }
+  82% {
+    transform: scaleX(1.18) scaleY(0.94);
+  }
+  100% {
+    transform: scaleX(1) scaleY(1);
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+}
+
+/* spin — two full turns in from tiny, rotation + scale overshoot, settle. */
+.board-chit-anim--spin {
+  animation: board-chit-spin 0.85s ease-in-out both;
+}
+@keyframes board-chit-spin {
+  0% {
+    transform: rotate(-720deg) scale(0.12);
+    opacity: 0;
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+  45% {
+    opacity: 1;
+  }
+  72% {
+    transform: rotate(28deg) scale(1.22);
+    filter: drop-shadow(0 0 8px rgba(255, 205, 110, 0.95));
+  }
+  86% {
+    transform: rotate(-9deg) scale(0.95);
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+    opacity: 1;
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+}
+
+/* swap — every chit slides straight from its number's previous hex to this one,
+   all moving together, then a small overshoot + gold pulse on landing. */
+.board-chit-anim--swap {
+  animation: board-chit-swap 0.8s cubic-bezier(0.32, 0.08, 0.24, 1) both;
+}
+@keyframes board-chit-swap {
+  0% {
+    transform: translate(var(--mx, 0), var(--my, 0)) scale(0.95);
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+  82% {
+    transform: translate(0, 0) scale(1.06);
+    filter: drop-shadow(0 0 6px rgba(255, 205, 110, 0.85));
+  }
+  100% {
+    transform: translate(0, 0) scale(1);
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+}
+
+/* pop — burst from zero with a rotation kick, big overshoot + bright glow. */
+.board-chit-anim--pop {
+  animation: board-chit-pop 0.55s ease-in-out both;
+}
+@keyframes board-chit-pop {
+  0% {
+    transform: scale(0) rotate(-45deg);
+    opacity: 0;
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+  58% {
+    transform: scale(1.38) rotate(10deg);
+    filter: drop-shadow(0 0 11px rgba(255, 205, 110, 1));
+  }
+  78% {
+    transform: scale(0.9) rotate(-4deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+}
+
+/* gather — converge on the board centre, glow-pulse, then burst back out. */
+.board-chit-anim--gather {
+  animation: board-chit-gather 1.3s ease-in-out both;
+}
+@keyframes board-chit-gather {
+  0% {
+    transform: translate(0, 0) scale(1) rotate(0deg);
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+  30% {
+    transform: translate(var(--gx, 0), var(--gy, 0)) scale(0.4) rotate(var(--gr, 0deg));
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+  44% {
+    transform: translate(var(--gx, 0), var(--gy, 0)) scale(0.54) rotate(var(--gr, 0deg));
+    filter: drop-shadow(0 0 12px rgba(255, 205, 110, 0.95));
+  }
+  52% {
+    transform: translate(var(--gx, 0), var(--gy, 0)) scale(0.4) rotate(var(--gr, 0deg));
+  }
+  82% {
+    transform: translate(0, 0) scale(1.2) rotate(0deg);
+    filter: drop-shadow(0 0 6px rgba(255, 205, 110, 0.5));
+  }
+  100% {
+    transform: translate(0, 0) scale(1) rotate(0deg);
+    filter: drop-shadow(0 0 0 rgba(255, 205, 110, 0));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-chit-anim--flip,
+  .board-chit-anim--spin,
+  .board-chit-anim--swap,
+  .board-chit-anim--pop,
+  .board-chit-anim--gather {
+    animation: none;
+  }
+}
+
 .board-hit-pulse {
   animation: board-legal-pulse 1.25s ease-in-out infinite;
 }
@@ -7450,6 +7624,173 @@ code {
   }
   50% {
     stroke-opacity: 0.4;
+  }
+}
+
+.board-hex-fog-shroud {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: board-fog-shimmer 3.2s ease-in-out infinite;
+}
+
+.board-hex-fog-shroud--revealing {
+  animation: board-fog-dissolve 1s ease-out forwards;
+}
+
+.board-hex-fog-art {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.board-hex-fog-art--revealing {
+  animation: board-fog-dissolve 1s ease-out forwards;
+}
+
+.board-hex-fog-art__veil {
+  animation: board-fog-veil-breathe 4.2s ease-in-out infinite;
+}
+
+.board-hex-fog-art__layer--back {
+  animation: board-fog-wisp-drift-a 5.5s ease-in-out infinite;
+}
+
+.board-hex-fog-art__layer--mid {
+  animation: board-fog-wisp-drift-b 4.8s ease-in-out infinite;
+}
+
+.board-hex-fog-art__layer--front {
+  animation: board-fog-wisp-drift-c 3.6s ease-in-out infinite;
+}
+
+.board-hex-fog-art__layer--haze {
+  animation: board-fog-haze-pulse 3.2s ease-in-out infinite;
+}
+
+.board-svg-hex-skin--fog-reveal {
+  animation: board-fog-terrain-in 1s ease-out forwards;
+}
+
+.board-hex-chit--reveal-in {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: board-fog-chit-in 0.85s cubic-bezier(0.22, 0.9, 0.28, 1) 0.35s forwards;
+  opacity: 0;
+}
+
+@keyframes board-fog-shimmer {
+  0%,
+  100% {
+    opacity: 1;
+    filter: brightness(1);
+  }
+  50% {
+    opacity: 0.9;
+    filter: brightness(1.12);
+  }
+}
+
+@keyframes board-fog-veil-breathe {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.32;
+    transform: scale(1.02);
+  }
+}
+
+@keyframes board-fog-wisp-drift-a {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(3px, -2px) scale(1.03);
+  }
+}
+
+@keyframes board-fog-wisp-drift-b {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(-4px, 2px) scale(1.04);
+  }
+}
+
+@keyframes board-fog-wisp-drift-c {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: translate(2px, 3px) scale(1.02);
+    opacity: 0.92;
+  }
+}
+
+@keyframes board-fog-haze-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes board-fog-dissolve {
+  0% {
+    opacity: 1;
+    filter: blur(0);
+    transform: scale(1);
+  }
+  55% {
+    opacity: 0.45;
+    filter: blur(2px);
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 0;
+    filter: blur(8px);
+    transform: scale(1.08);
+    visibility: hidden;
+  }
+}
+
+@keyframes board-fog-terrain-in {
+  0% {
+    opacity: 0;
+    filter: blur(5px) brightness(1.15);
+  }
+  45% {
+    opacity: 0.75;
+    filter: blur(1.5px) brightness(1.05);
+  }
+  100% {
+    opacity: 1;
+    filter: none;
+  }
+}
+
+@keyframes board-fog-chit-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.55) translateY(8px);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.06) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
   }
 }
 

@@ -131,6 +131,11 @@ export function deriveGameLogEvents(
     }
   }
 
+  /* --- Crazy numbers: the board's number tokens were re-shuffled. --- */
+  if (lastAction?.kind === 'numbersShuffled') {
+    push([{ kind: 'text', text: 'Crazy numbers! The board has been reshuffled.' }], 'info', true)
+  }
+
   /* --- Setup --- */
   const ns = findNewSettlement(prev, next)
   if (ns) {

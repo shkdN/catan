@@ -37,6 +37,7 @@ export function BankSupplyStrip({ bank, devDeckRemaining, bankDelta, devDeckDelt
         })}
         <div
           className={`bank-strip-cell${devDeckDelta < 0 ? " bank-strip-cell--flash-out" : devDeckDelta > 0 ? " bank-strip-cell--flash-in" : ""}`}
+          data-fly-anchor="dev-deck"
           title="Development cards in deck"
         >
           <span className="bank-strip-count">{devDeckRemaining}</span>

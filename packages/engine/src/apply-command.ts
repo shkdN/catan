@@ -1,6 +1,6 @@
 import type { ActionHint, DevCardKind, GameCommand, Resource, ResourceBundle } from "@catan/shared";
 import { RESOURCES, isFogMode } from "@catan/shared";
-import { canMaritime } from "./board-gen.js";
+import { assignNumbers, canMaritime } from "./board-gen.js";
 import type { ApplyResult, GameState } from "./game-types.js";
 import type { Result } from "./game-types.js";
 import {
@@ -106,6 +106,24 @@ function beginMainTurn(s: GameState): void {
   s.devPlayedThisTurn = false;
   s.devBoughtThisTurn = false;
   s.tradeOffer = null;
+}
+
+/**
+ * "Crazy numbers": re-shuffle the board's number tokens onto new producing
+ * hexes. The token multiset is read from the current board (the non-null
+ * values of `s.number`), so it is exactly correct for any map variant. Re-runs
+ * the standard shuffle + no-adjacent-6/8 validation via `assignNumbers`,
+ * advancing `s.rngState` deterministically through `rnd`. Returns true when the
+ * board was re-shuffled; on the rare assign failure the old layout is kept.
+ */
+function reshuffleNumberTokens(s: GameState): boolean {
+  const tokens = s.number.filter((n): n is number => n !== null);
+  try {
+    s.number = assignNumbers(s.graph, () => rnd(s), s.terrain, tokens);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function afterSetupRoad(s: GameState): void {
@@ -897,7 +915,19 @@ export function applyCommand(
     s.activePlayer = (s.activePlayer + 1) % s.playerCount;
     if (s.activePlayer === 0) s.turnNumber++;
     beginMainTurn(s);
-    return { ok: true, value: { state: s } };
+    // "Crazy numbers": count this player turn and, on the configured cadence,
+    // re-shuffle the board's number tokens before the next player rolls.
+    s.crazyNumbersTurnCounter++;
+    const shuffled =
+      s.crazyNumbersEvery > 0 &&
+      s.crazyNumbersTurnCounter % s.crazyNumbersEvery === 0 &&
+      reshuffleNumberTokens(s);
+    return {
+      ok: true,
+      value: shuffled
+        ? { state: s, lastAction: { kind: "numbersShuffled" } }
+        : { state: s },
+    };
   }
 
   return { ok: false, error: "Unknown command" };
