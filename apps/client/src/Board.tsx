@@ -1255,9 +1255,9 @@ function Board({
             // top of the mast. Nudge slightly down (-0.42 → -0.39) so the
             // coloured pennant actually hugs the painted masthead instead of
             // floating above it.
-            const flagY = -shipH * 0.39;
-            const flagW = 22;
-            const flagH = 18;
+            const flagY = -shipH * 0.4;
+            const flagW = 32;
+            const flagH = 26;
             // Sail body — the painted square sail extends from roughly
             // y = -shipH * 0.28 (top, under the yardarm) down to about
             // y = +shipH * 0.05 (deck level). Centre the ratio on the body so
@@ -1290,14 +1290,14 @@ function Board({
                   <image
                     className="board-harbor-flag-icon"
                     href="/sprites/harbor-anchor.png"
-                    x={3}
-                    y={flagY - 8}
-                    width={16}
-                    height={16}
+                    x={2}
+                    y={flagY - 11}
+                    width={22}
+                    height={22}
                     preserveAspectRatio="xMidYMid meet"
                   />
                 ) : (
-                  <DockResourceIcon resource={res!} cx={9} cy={flagY} size={15} />
+                  <DockResourceIcon resource={res!} cx={13} cy={flagY} size={22} />
                 )}
                 {/* Ratio label painted on the white sail — dark sepia ink so
                     it reads against the parchment cloth like a ship name. */}
