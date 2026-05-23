@@ -1136,7 +1136,7 @@ function Board({
             // Match the ship's render position (push out along seaward
             // direction) so the piers actually meet the ship's hull instead
             // of ending in empty water short of it.
-            const pushOut = 44;
+            const pushOut = 36;
             const cx = d.bx + sx * pushOut;
             const cy = d.by + sy * pushOut;
             return (
@@ -1240,15 +1240,15 @@ function Board({
             // reads as a real harbour next to the hex tiles, but push it
             // further out into the sea so the wooden piers have visible length
             // and the ship doesn't crowd the coastline hex art.
-            const shipW = 128;
-            const shipH = Math.round((shipW * 1536) / 1024); // ~192
+            const shipW = 100;
+            const shipH = Math.round((shipW * 1536) / 1024); // ~150
             // Seaward unit vector — used to push the ship out from its anchor.
             const sx0 = d.bx - d.mx;
             const sy0 = d.by - d.my;
             const sL = Math.hypot(sx0, sy0) || 1;
             const sx = sx0 / sL;
             const sy = sy0 / sL;
-            const pushOut = 44;
+            const pushOut = 36;
             const cx = d.bx + sx * pushOut;
             const cy = d.by + sy * pushOut;
             // Resource icon sits on the ship's pennant — the red flag at the
