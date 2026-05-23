@@ -526,9 +526,13 @@ function Board({
   }, [graph, centers]);
 
   /** Adjacent-harbor stagger — when two harbors share a coastal settlement
-   *  vertex, the higher-eid one of the pair is pushed further out to sea so
-   *  the two ships don't visually pile on top of each other. Asymmetric, but
-   *  it reads as two distinct ports moored at different distances. */
+   *  vertex, the higher-eid harbour of each pair gets nudged LATERALLY along
+   *  the coast away from the shared vertex. The pier to the shared corner
+   *  ends up longer; the pier to the non-shared corner ends up shorter.
+   *  Asymmetric piers, but the two ships actually separate visually instead
+   *  of piling up on the same point. Returns a per-dock {dx, dy} offset in
+   *  board units; zero offset means "no neighbour, render at the natural
+   *  seaward anchor". */
   const dockStagger = useMemo(() => {
     const byVertex = new Map<number, number[]>();
     tradeDocks.forEach((d, i) => {
@@ -538,13 +542,34 @@ function Board({
         byVertex.set(v, list);
       }
     });
-    const out = new Array<boolean>(tradeDocks.length).fill(false);
-    byVertex.forEach((indices) => {
+    const out: { dx: number; dy: number }[] = tradeDocks.map(() => ({
+      dx: 0,
+      dy: 0,
+    }));
+    const shift = 26;
+    byVertex.forEach((indices, sharedV) => {
       if (indices.length <= 1) return;
+      // Lowest-eid dock keeps its natural anchor; every other dock sharing
+      // this vertex slides along its own edge AWAY from the shared corner.
       const sorted = [...indices].sort(
         (a, b) => tradeDocks[a]!.eid - tradeDocks[b]!.eid,
       );
-      for (let k = 1; k < sorted.length; k++) out[sorted[k]!] = true;
+      for (let k = 1; k < sorted.length; k++) {
+        const idx = sorted[k]!;
+        const dock = tradeDocks[idx]!;
+        // Unit vector along the edge, pointing AWAY from the shared vertex.
+        const awayFromX = dock.v0 === sharedV ? dock.v1x : dock.v0x;
+        const awayFromY = dock.v0 === sharedV ? dock.v1y : dock.v0y;
+        const sharedX = dock.v0 === sharedV ? dock.v0x : dock.v1x;
+        const sharedY = dock.v0 === sharedV ? dock.v0y : dock.v1y;
+        const tdx = awayFromX - sharedX;
+        const tdy = awayFromY - sharedY;
+        const tL = Math.hypot(tdx, tdy) || 1;
+        out[idx] = {
+          dx: (tdx / tL) * shift,
+          dy: (tdy / tL) * shift,
+        };
+      }
     });
     return out;
   }, [tradeDocks]);
@@ -1163,12 +1188,14 @@ function Board({
             const sL = Math.hypot(sx0, sy0) || 1;
             const sx = sx0 / sL;
             const sy = sy0 / sL;
-            // Match the ship's render position (push out along seaward
-            // direction). Staggered harbours get an extra 28 units of push so
-            // they don't pile up on a shared coastal vertex.
-            const pushOut = dockStagger[i] ? 64 : 36;
-            const cx = d.bx + sx * pushOut;
-            const cy = d.by + sy * pushOut;
+            // Match the ship's render position: push out along seaward
+            // direction + the per-harbor lateral nudge (zero for ports with
+            // no shared-vertex neighbour, non-zero for the staggered side of
+            // an adjacent-port pair).
+            const pushOut = 36;
+            const shift = dockStagger[i]!;
+            const cx = d.bx + sx * pushOut + shift.dx;
+            const cy = d.by + sy * pushOut + shift.dy;
             return (
               <g key={`dock-conn-${d.eid}`}>
                 {/* Shadow layer — thick dark stroke underneath. */}
@@ -1278,11 +1305,13 @@ function Board({
             const sL = Math.hypot(sx0, sy0) || 1;
             const sx = sx0 / sL;
             const sy = sy0 / sL;
-            // Staggered harbours (those sharing a coastal vertex with another
-            // harbour) get pushed further out so the two ships don't overlap.
-            const pushOut = dockStagger[i] ? 64 : 36;
-            const cx = d.bx + sx * pushOut;
-            const cy = d.by + sy * pushOut;
+            // Push out along the seaward direction + the per-harbor lateral
+            // shift (matches the pier-render block above) so the ship lands
+            // exactly where the piers terminate.
+            const pushOut = 36;
+            const shift = dockStagger[i]!;
+            const cx = d.bx + sx * pushOut + shift.dx;
+            const cy = d.by + sy * pushOut + shift.dy;
             // Resource icon sits on the ship's pennant — the red flag at the
             // top of the mast. Nudge slightly down (-0.42 → -0.39) so the
             // coloured pennant actually hugs the painted masthead instead of
