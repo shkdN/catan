@@ -3525,15 +3525,15 @@ code {
     hue-rotate(8deg) brightness(1.05) drop-shadow(0 0.5px 0.5px rgba(0, 0, 0, 0.6));
 }
 
-/* Ratio stamped on the ship's hull — short bold cream lettering with a
-   dark halo so it reads as painted on the wooden planks. */
-.board-svg .board-harbor-hull-text {
-  fill: #fff3d1;
+/* Ratio painted on the white sail — dark sepia ink with a soft cream halo
+   so it reads as part of the canvas weave. */
+.board-svg .board-harbor-sail-text {
+  fill: #2e1a08;
   font-family: var(--font-display, "Cinzel", serif);
   font-weight: 800;
   paint-order: stroke fill;
-  stroke: rgba(20, 10, 2, 0.92);
-  stroke-width: 1.5;
+  stroke: rgba(255, 240, 210, 0.55);
+  stroke-width: 0.8;
   letter-spacing: 0.04em;
 }
 

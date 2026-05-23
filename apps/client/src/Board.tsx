@@ -1258,6 +1258,9 @@ function Board({
             const flagY = -shipH * 0.42;
             const flagW = 22;
             const flagH = 18;
+            // Sail centre — the white square sail sits in the upper-middle
+            // of the ship. The 2:1 / 3:1 ratio is painted right on the cloth.
+            const sailY = -shipH * 0.16;
             return (
               <g key={`dock-${d.eid}`} transform={`translate(${cx},${cy})`}>
                 <title>{a11y}</title>
@@ -1294,15 +1297,15 @@ function Board({
                 ) : (
                   <DockResourceIcon resource={res!} cx={9} cy={flagY} size={15} />
                 )}
-                {/* Ratio label stamped on the hull — short, bold, cream with
-                    a dark halo so it reads as painted on the planks. */}
+                {/* Ratio label painted on the white sail — dark sepia ink so
+                    it reads against the parchment cloth like a ship name. */}
                 <text
-                  className="board-harbor-hull-text"
+                  className="board-harbor-sail-text"
                   x={0}
-                  y={shipH * 0.22}
+                  y={sailY}
                   textAnchor="middle"
                   dominantBaseline="middle"
-                  fontSize={14}
+                  fontSize={18}
                   fontWeight={800}
                   fontFamily='Cinzel, "DM Sans", serif'
                 >
