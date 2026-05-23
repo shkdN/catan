@@ -82,25 +82,41 @@ export function MonopolyLightningOverlay({ trigger, onDone }: Props) {
           const m2x = line.from.x + dx * 0.65 - nx * jag * 0.7;
           const m2y = line.from.y + dy * 0.65 - ny * jag * 0.7;
           const d = `M ${line.from.x} ${line.from.y} L ${m1x} ${m1y} L ${m2x} ${m2y} L ${line.to.x} ${line.to.y}`;
+          // Two-layer bolt: thick dark halo for contrast on parchment +
+          // bright core on top. Both follow the same path-length animation so
+          // they stroke together; theme overrides recolour each layer.
+          const transition = {
+            duration: 0.85,
+            ease: [0.4, 0, 0.2, 1] as const,
+            delay: i * 0.08,
+            times: [0, 0.55, 1],
+          };
           return (
-            <motion.path
-              key={i}
-              d={d}
-              fill="none"
-              stroke="rgba(255, 220, 130, 0.95)"
-              strokeWidth={3}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              filter="url(#monopolyLightningGlow)"
-              initial={{ pathLength: 0, opacity: 0 }}
-              animate={{ pathLength: [0, 1, 1], opacity: [0, 1, 1] }}
-              transition={{
-                duration: 0.85,
-                ease: [0.4, 0, 0.2, 1],
-                delay: i * 0.08,
-                times: [0, 0.55, 1],
-              }}
-            />
+            <g key={i}>
+              <motion.path
+                d={d}
+                fill="none"
+                className="monopoly-lightning-halo"
+                strokeWidth={9}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                initial={{ pathLength: 0, opacity: 0 }}
+                animate={{ pathLength: [0, 1, 1], opacity: [0, 0.85, 0.85] }}
+                transition={transition}
+              />
+              <motion.path
+                d={d}
+                fill="none"
+                className="monopoly-lightning-core"
+                strokeWidth={4}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                filter="url(#monopolyLightningGlow)"
+                initial={{ pathLength: 0, opacity: 0 }}
+                animate={{ pathLength: [0, 1, 1], opacity: [0, 1, 1] }}
+                transition={transition}
+              />
+            </g>
           );
         })}
         <defs>

@@ -231,13 +231,20 @@ body {
   color: var(--success);
 }
 
+/* Brick + sheep sprites ship as black-on-transparent SVGs. The Lucide icons
+   used by wood/wheat/ore inherit currentColor and end up white on dark
+   backdrops / dark on parchment — these filters keep the sprites in step. */
+.resource-glyph-img--mono {
+  filter: brightness(0);
+  opacity: 0.82;
+}
 [data-theme="dark"] .resource-stack-top .resource-glyph-img--mono,
 [data-theme="dark"] .bank-strip-dev-icon,
 [data-theme="dark"] .bank-strip-cell .resource-glyph-img--mono,
 [data-theme="dark"] .resource-stepper-row .resource-glyph-img--mono,
-[data-theme="dark"] .board-dock-res-fo-inner .resource-glyph-img--mono {
-  filter: brightness(0) saturate(100%) invert(74%) sepia(22%) saturate(380%) hue-rotate(98deg)
-    brightness(0.92) contrast(1.02);
+[data-theme="dark"] .board-dock-res-fo-inner .resource-glyph-img--mono,
+[data-theme="dark"] .resource-glyph-img--mono {
+  filter: brightness(0) invert(1);
   opacity: 0.94;
 }
 
@@ -3449,28 +3456,85 @@ code {
   fill: var(--crimson);
 }
 
+/* Coastal pier — rope-coloured connector from the open-water plank to the
+   two settlement vertices that share the harbor edge. */
 .board-svg .board-harbor-pier {
-  stroke: var(--wood-dark);
-  stroke-opacity: 0.95;
+  stroke: #5a3a1c;
+  stroke-opacity: 0.9;
 }
 
 .game-shell.map-theme-night .board-svg .board-harbor-pier {
   stroke: #d9e5e8;
-  stroke-opacity: 0.9;
+  stroke-opacity: 0.85;
   filter: drop-shadow(0 1px 1.5px rgba(3, 10, 18, 0.75));
 }
 
-.board-svg .board-harbor-chip {
-  fill: var(--parchment);
-  stroke: var(--wood-dark);
-  stroke-width: 1.5;
-  filter: drop-shadow(0 2px 3px rgba(6, 18, 28, 0.45));
+/* Plank shadow plinth — subtle dark slab under the main plank for depth. */
+.board-svg .board-harbor-plinth {
+  fill: rgba(20, 12, 4, 0.45);
+}
+
+/* The main plank body — wood gradient with a deep ink outline. */
+.board-svg .board-harbor-plank {
+  fill: url(#harborPlank);
+  stroke: #2a1808;
+  stroke-width: 1.4;
+  filter: drop-shadow(0 3px 4px rgba(6, 14, 22, 0.55));
+}
+
+/* Wood-grain hairlines across the plank face. */
+.board-svg .board-harbor-grain {
+  stroke: rgba(20, 10, 2, 0.32);
+  stroke-width: 0.7;
+  stroke-linecap: round;
+}
+
+/* Iron rivets in each corner of the plank. */
+.board-svg .board-harbor-rivet {
+  fill: #1c130a;
+  stroke: rgba(255, 220, 160, 0.55);
+  stroke-width: 0.5;
+}
+
+/* Inset wood frame around the 2:1 resource glyph. */
+.board-svg .board-harbor-glyph-frame {
+  fill: rgba(255, 232, 192, 0.18);
+  stroke: rgba(255, 220, 160, 0.55);
+  stroke-width: 1;
 }
 
 .board-svg .board-harbor-chip-text {
-  fill: var(--ink-on-parchment);
+  fill: #fbe7b8;
   font-family: var(--font-display, "Cinzel", serif);
   font-weight: 700;
+  paint-order: stroke fill;
+  stroke: rgba(20, 10, 2, 0.65);
+  stroke-width: 0.8;
+  letter-spacing: 0.06em;
+}
+
+[data-theme="dark"] .board-svg .board-harbor-pier {
+  stroke: #c8d4d4;
+  stroke-opacity: 0.6;
+}
+[data-theme="dark"] .board-svg .board-harbor-plank {
+  fill: url(#harborPlankDark);
+  stroke: rgba(10, 6, 4, 0.85);
+}
+[data-theme="dark"] .board-svg .board-harbor-grain {
+  stroke: rgba(255, 232, 200, 0.16);
+}
+[data-theme="dark"] .board-svg .board-harbor-rivet {
+  fill: #0a0606;
+  stroke: rgba(180, 200, 200, 0.4);
+}
+[data-theme="dark"] .board-svg .board-harbor-chip-text {
+  fill: #e8d8a8;
+  stroke: rgba(0, 0, 0, 0.7);
+}
+[data-theme="dark"] .board-svg .board-harbor-glyph-frame {
+  fill: rgba(255, 232, 200, 0.1);
+  stroke: rgba(255, 220, 160, 0.4);
 }
 
 .board-svg-hex-skin {
@@ -7706,7 +7770,9 @@ code {
   text-shadow: 0 0 12px rgba(255, 205, 110, 0.7);
 }
 
-/* Phase sweep — coloured bar swept across the board on a notable phase change. */
+/* Phase sweep — coloured bar swept across the board on a notable phase change.
+   Day-mode default: deep ink-on-parchment band so it reads against the light
+   board. Dark mode overrides below with the warm gold treatment. */
 .map-phase-sweep {
   position: absolute;
   top: 50%;
@@ -7715,25 +7781,42 @@ code {
   transform: translateY(-50%);
   pointer-events: none;
   z-index: 50;
-  height: 56px;
+  height: 64px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: linear-gradient(
     90deg,
-    rgba(60, 36, 10, 0) 0%,
-    rgba(255, 205, 110, 0.18) 45%,
-    rgba(255, 205, 110, 0.32) 50%,
-    rgba(255, 205, 110, 0.18) 55%,
-    rgba(60, 36, 10, 0) 100%
+    rgba(36, 18, 6, 0) 0%,
+    rgba(36, 18, 6, 0.42) 45%,
+    rgba(36, 18, 6, 0.62) 50%,
+    rgba(36, 18, 6, 0.42) 55%,
+    rgba(36, 18, 6, 0) 100%
   );
 }
 .map-phase-sweep-label {
   font-family: var(--font-display, "Cinzel", "DM Sans", serif);
-  font-size: 22px;
+  font-size: 26px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
+  color: #fff3d1;
+  text-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.6),
+    0 0 14px rgba(255, 205, 110, 0.55);
+}
+
+[data-theme="dark"] .map-phase-sweep {
+  background: linear-gradient(
+    90deg,
+    rgba(60, 36, 10, 0) 0%,
+    rgba(255, 205, 110, 0.22) 45%,
+    rgba(255, 205, 110, 0.4) 50%,
+    rgba(255, 205, 110, 0.22) 55%,
+    rgba(60, 36, 10, 0) 100%
+  );
+}
+[data-theme="dark"] .map-phase-sweep-label {
   color: #f5e3b6;
   text-shadow: 0 0 12px rgba(255, 205, 110, 0.7);
 }
@@ -7784,6 +7867,19 @@ code {
   inset: 0;
   pointer-events: none;
   z-index: 56;
+}
+/* Day-mode defaults: dark wine halo for contrast on parchment + warm cream core. */
+.monopoly-lightning-halo {
+  stroke: rgba(64, 14, 18, 0.92);
+}
+.monopoly-lightning-core {
+  stroke: rgba(255, 232, 168, 0.98);
+}
+[data-theme="dark"] .monopoly-lightning-halo {
+  stroke: rgba(10, 4, 14, 0.85);
+}
+[data-theme="dark"] .monopoly-lightning-core {
+  stroke: rgba(255, 220, 130, 0.98);
 }
 
 /* Dev-card buy face-flip — brief banner showing the card kind the buyer drew. */
