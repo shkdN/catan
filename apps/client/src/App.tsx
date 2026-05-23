@@ -52,6 +52,9 @@ import { AppToast } from "./ui/AppToast";
 import { MapGameToast, type MapToast } from "./ui/MapGameToast";
 import { CardFlyOverlay } from "./ui/CardFlyOverlay";
 import { KnightFlightOverlay } from "./ui/KnightFlightOverlay";
+import { MapYourTurnFlash } from "./ui/MapYourTurnFlash";
+import { MapPhaseSweep } from "./ui/MapPhaseSweep";
+import { MatchStartOverlay } from "./ui/MatchStartOverlay";
 import { resolveEndpoint, resolveFlightPoints } from "./ui/cardFlight/resolveFlightPoints";
 import { useCardFlightManager } from "./ui/cardFlight/useCardFlightManager";
 import { MapDiscardOverlay } from "./ui/MapDiscardOverlay";
@@ -227,6 +230,15 @@ export default function PlayApp() {
     targetHex: number;
     version: number;
   } | null>(null);
+  // One-shot overlay triggers — non-null while the overlay animates, the
+  // overlay clears via onDone. The numeric value is a re-mount nonce so
+  // back-to-back triggers replay cleanly.
+  const [yourTurnFlash, setYourTurnFlash] = useState<number | null>(null);
+  const [phaseSweep, setPhaseSweep] = useState<{ label: string; trigger: number } | null>(null);
+  const [matchStart, setMatchStart] = useState<number | null>(null);
+  const yourTurnPrevRef = useRef<number | null>(null);
+  const phaseSweepPrevRef = useRef<string | null>(null);
+  const matchStartFiredRef = useRef(false);
   const cardFlights = useCardFlightManager();
   const visualDeltasTimeoutRef = useRef<number | null>(null);
 
@@ -1367,6 +1379,65 @@ export default function PlayApp() {
     }, visualHoldMs);
   }, [game, playerIndex, isSpectator, cardFlights, lastAction]);
 
+  // "Your turn!" flash — fires when the active player transitions to the local
+  // viewer (excluding the initial mount and the ENDED phase).
+  useEffect(() => {
+    if (!game || playerIndex === null) {
+      yourTurnPrevRef.current = null;
+      return;
+    }
+    const prev = yourTurnPrevRef.current;
+    const cur = game.activePlayer;
+    yourTurnPrevRef.current = cur;
+    if (
+      prev !== null &&
+      prev !== playerIndex &&
+      cur === playerIndex &&
+      game.phase !== "ENDED"
+    ) {
+      setYourTurnFlash(game.version);
+    }
+  }, [game?.activePlayer, game?.phase, game?.version, playerIndex, game]);
+
+  // Phase sweep — fires when the game enters a notable phase (skip the
+  // ubiquitous MAIN ↔ PRE_ROLL transitions which the existing PhaseBanner covers).
+  useEffect(() => {
+    if (!game) {
+      phaseSweepPrevRef.current = null;
+      return;
+    }
+    const prev = phaseSweepPrevRef.current;
+    const cur = game.phase;
+    phaseSweepPrevRef.current = cur;
+    if (prev !== null && prev !== cur) {
+      const label =
+        cur === "DISCARD"
+          ? "Discard"
+          : cur === "ROBBER_MOVE"
+            ? "Robber moves"
+            : cur === "ROBBER_STEAL"
+              ? "Choose a victim"
+              : cur === "ROAD_BUILDING"
+                ? "Road Building"
+                : cur === "ENDED"
+                  ? "Match ended"
+                  : null;
+      if (label !== null) setPhaseSweep({ label, trigger: game.version });
+    }
+  }, [game?.phase, game?.version, game]);
+
+  // Match-start opener — fires once per session entry to a non-null game state.
+  useEffect(() => {
+    if (!game) {
+      matchStartFiredRef.current = false;
+      return;
+    }
+    if (!matchStartFiredRef.current) {
+      matchStartFiredRef.current = true;
+      setMatchStart(Date.now());
+    }
+  }, [game]);
+
   const displayedResources = useMemo(() => {
     if (!game) return null;
     // Visualize each flight as a real card movement:
@@ -1839,6 +1910,12 @@ export default function PlayApp() {
                   viewerIndex={playerIndex ?? -1}
                   onDone={() => setKnightFlight(null)}
                 />
+                <MapYourTurnFlash
+                  trigger={yourTurnFlash}
+                  onDone={() => setYourTurnFlash(null)}
+                />
+                <MapPhaseSweep sweep={phaseSweep} onDone={() => setPhaseSweep(null)} />
+                <MatchStartOverlay trigger={matchStart} onDone={() => setMatchStart(null)} />
                 <AnimatePresence>
                   {!isSpectator && game.tradeOffer ? (
                     <MapTradeOfferOverlay

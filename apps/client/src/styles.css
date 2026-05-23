@@ -7734,6 +7734,118 @@ code {
   }
 }
 
+/* Your-turn flash — fires once when the local viewer becomes the active player. */
+.map-your-turn-flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.map-your-turn-flash-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 30%,
+    rgba(255, 205, 110, 0.18) 60%,
+    rgba(255, 205, 110, 0.32) 100%
+  );
+}
+.map-your-turn-flash-banner {
+  position: relative;
+  padding: 18px 56px;
+  background: linear-gradient(180deg, rgba(46, 30, 12, 0.92), rgba(28, 18, 8, 0.92));
+  border: 1px solid rgba(255, 205, 110, 0.7);
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 1px rgba(255, 205, 110, 0.35),
+    0 12px 30px rgba(0, 0, 0, 0.45),
+    0 0 32px rgba(255, 205, 110, 0.55);
+}
+.map-your-turn-flash-text {
+  font-family: var(--font-display, "Cinzel", "DM Sans", serif);
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f5e3b6;
+  text-shadow: 0 0 12px rgba(255, 205, 110, 0.7);
+}
+
+/* Phase sweep — coloured bar swept across the board on a notable phase change. */
+.map-phase-sweep {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+  pointer-events: none;
+  z-index: 50;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(
+    90deg,
+    rgba(60, 36, 10, 0) 0%,
+    rgba(255, 205, 110, 0.18) 45%,
+    rgba(255, 205, 110, 0.32) 50%,
+    rgba(255, 205, 110, 0.18) 55%,
+    rgba(60, 36, 10, 0) 100%
+  );
+}
+.map-phase-sweep-label {
+  font-family: var(--font-display, "Cinzel", "DM Sans", serif);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #f5e3b6;
+  text-shadow: 0 0 12px rgba(255, 205, 110, 0.7);
+}
+
+/* Match-start opener — banner that pops on first render of a non-null game. */
+.match-start-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 58;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.match-start-overlay-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 28px 64px;
+  background: linear-gradient(180deg, rgba(46, 30, 12, 0.94), rgba(28, 18, 8, 0.94));
+  border: 1px solid rgba(255, 205, 110, 0.7);
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1px rgba(255, 205, 110, 0.35),
+    0 18px 50px rgba(0, 0, 0, 0.5),
+    0 0 48px rgba(255, 205, 110, 0.55);
+}
+.match-start-overlay-eyebrow {
+  font-family: var(--font-display, "Cinzel", "DM Sans", serif);
+  font-size: 14px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: rgba(245, 227, 182, 0.75);
+}
+.match-start-overlay-title {
+  font-family: var(--font-display, "Cinzel", "DM Sans", serif);
+  font-size: 44px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #f5e3b6;
+  text-shadow: 0 0 14px rgba(255, 205, 110, 0.7);
+}
+
 /* Knight-play flourish — icon that flies from the player to the robber hex. */
 .knight-flight {
   position: fixed;
@@ -7767,7 +7879,10 @@ code {
   .board-svg--mirrorFlip {
     animation: none;
   }
-  .knight-flight {
+  .knight-flight,
+  .map-your-turn-flash,
+  .map-phase-sweep,
+  .match-start-overlay {
     display: none;
   }
 }
