@@ -44,7 +44,8 @@ const PREVIEW_PLACEMENTS: Record<MapVariant, { viewer: Placement; opponent: Plac
       ],
       roads: [
         { hex: 0, side: 0 }, // E edge of hex 0 — between hex 0 and hex 1, touches corner 0
-        { hex: 2, side: 4 }, // NW edge of hex 2 — between hex 1 and hex 2, touches corner 4
+        { hex: 2, side: 4 }, // NW edge of hex 2 — coastline road off settlement 2 (corner 4)
+        { hex: 0, side: 1 }, // SE edge of hex 0 — chains off road 1, uniquely uncovers hex 4
       ],
     },
     opponent: {
@@ -155,9 +156,9 @@ function buildTimerChip(
 }
 
 /** ms between consecutive piece placements in the build animation. */
-const BUILD_STEP_MS = 600;
+const BUILD_STEP_MS = 1000;
 /** ticks the preview pauses after the last piece before resetting + looping. */
-const BUILD_HOLD_TICKS = 4;
+const BUILD_HOLD_TICKS = 3;
 
 export function LobbyMapPreview({
   mapVariant,
@@ -211,64 +212,87 @@ export function LobbyMapPreview({
     type Settlement = { x: number; y: number; stepIndex: number; touchedHexes: number[] };
     type Road = { x1: number; y1: number; x2: number; y2: number; stepIndex: number; touchedHexes: number[] };
 
-    // Assemble the build order: viewer settles + roads first (settle, road, settle, road, ...)
-    // then any trailing chain roads, then opponent settles + roads same shape.
+    // Each player gets a personal queue ordered settle, road, settle, road,
+    // ... + any trailing chain roads. Then we interleave the two queues so
+    // the animation goes viewer, opponent, viewer, opponent, ... — mirroring
+    // Catan's setup turn alternation rather than dumping all of one side's
+    // pieces before the other side starts.
+    type Pending =
+      | { kind: "settle"; piece: Omit<Settlement, "stepIndex"> }
+      | { kind: "road"; piece: Omit<Road, "stepIndex"> };
+
+    const playerQueue = (placement: typeof placements.viewer): Pending[] => {
+      const out: Pending[] = [];
+      const settleAt = (i: number): Pending | null => {
+        const sSpec = placement.settlements[i]!;
+        const sVid = graph.hexVertices[sSpec.hex]?.[sSpec.corner] ?? -1;
+        if (sVid < 0) return null;
+        const px = toVertexPx(sVid);
+        const touched = vertexTouchedHexes(sVid);
+        return { kind: "settle", piece: { x: px.x, y: px.y, touchedHexes: touched } };
+      };
+      const roadAt = (i: number): Pending | null => {
+        const rSpec = placement.roads[i]!;
+        const rEid = graph.hexEdges[rSpec.hex]?.[rSpec.side] ?? -1;
+        if (rEid < 0) return null;
+        const ends = toEdgeEnds(rEid);
+        const touched = edgeTouchedHexes(rEid);
+        return { kind: "road", piece: { ...ends, touchedHexes: touched } };
+      };
+      const sCount = placement.settlements.length;
+      const rCount = placement.roads.length;
+      const interleaved = Math.min(sCount, rCount);
+      for (let i = 0; i < interleaved; i++) {
+        const s = settleAt(i);
+        if (s) out.push(s);
+        const r = roadAt(i);
+        if (r) out.push(r);
+      }
+      for (let i = interleaved; i < sCount; i++) {
+        const s = settleAt(i);
+        if (s) out.push(s);
+      }
+      for (let i = interleaved; i < rCount; i++) {
+        const r = roadAt(i);
+        if (r) out.push(r);
+      }
+      return out;
+    };
+
     const steps: { player: "viewer" | "opponent"; touchedHexes: number[] }[] = [];
     const viewerSettlements: Settlement[] = [];
     const viewerRoads: Road[] = [];
     const opponentSettlements: Settlement[] = [];
     const opponentRoads: Road[] = [];
 
-    const queue = (
-      player: "viewer" | "opponent",
-      placement: typeof placements.viewer,
-      sList: Settlement[],
-      rList: Road[],
-    ) => {
-      const sCount = placement.settlements.length;
-      const rCount = placement.roads.length;
-      const interleaved = Math.min(sCount, rCount);
-      for (let i = 0; i < interleaved; i++) {
-        const sSpec = placement.settlements[i]!;
-        const sVid = graph.hexVertices[sSpec.hex]?.[sSpec.corner] ?? -1;
-        if (sVid >= 0) {
-          const px = toVertexPx(sVid);
-          const touched = vertexTouchedHexes(sVid);
-          sList.push({ x: px.x, y: px.y, stepIndex: steps.length, touchedHexes: touched });
-          steps.push({ player, touchedHexes: touched });
+    const viewerQueue = playerQueue(placements.viewer);
+    const opponentQueue = playerQueue(placements.opponent);
+    const lanes = [
+      { player: "viewer" as const, queue: viewerQueue, sList: viewerSettlements, rList: viewerRoads },
+      { player: "opponent" as const, queue: opponentQueue, sList: opponentSettlements, rList: opponentRoads },
+    ];
+    // Alternate by settle+road *pairs* rather than single pieces, so each
+    // round reads as "viewer drops a settlement and its road, then opponent
+    // drops theirs, then viewer's next pair, ..." — the same rhythm as a
+    // real Catan setup turn. Trailing odd pieces (e.g. the viewer's chain
+    // road on the standard map) tag onto the end of the last round.
+    const PAIR = 2;
+    const maxLen = Math.max(viewerQueue.length, opponentQueue.length);
+    for (let i = 0; i < maxLen; i += PAIR) {
+      for (const lane of lanes) {
+        for (let j = 0; j < PAIR; j++) {
+          const pending = lane.queue[i + j];
+          if (!pending) continue;
+          const stepIndex = steps.length;
+          if (pending.kind === "settle") {
+            lane.sList.push({ ...pending.piece, stepIndex });
+          } else {
+            lane.rList.push({ ...pending.piece, stepIndex });
+          }
+          steps.push({ player: lane.player, touchedHexes: pending.piece.touchedHexes });
         }
-        const rSpec = placement.roads[i]!;
-        const rEid = graph.hexEdges[rSpec.hex]?.[rSpec.side] ?? -1;
-        if (rEid >= 0) {
-          const ends = toEdgeEnds(rEid);
-          const touched = edgeTouchedHexes(rEid);
-          rList.push({ ...ends, stepIndex: steps.length, touchedHexes: touched });
-          steps.push({ player, touchedHexes: touched });
-        }
       }
-      // Extra trailing pieces (e.g. viewer chain road in Israel placements).
-      for (let i = interleaved; i < sCount; i++) {
-        const sSpec = placement.settlements[i]!;
-        const sVid = graph.hexVertices[sSpec.hex]?.[sSpec.corner] ?? -1;
-        if (sVid < 0) continue;
-        const px = toVertexPx(sVid);
-        const touched = vertexTouchedHexes(sVid);
-        sList.push({ x: px.x, y: px.y, stepIndex: steps.length, touchedHexes: touched });
-        steps.push({ player, touchedHexes: touched });
-      }
-      for (let i = interleaved; i < rCount; i++) {
-        const rSpec = placement.roads[i]!;
-        const rEid = graph.hexEdges[rSpec.hex]?.[rSpec.side] ?? -1;
-        if (rEid < 0) continue;
-        const ends = toEdgeEnds(rEid);
-        const touched = edgeTouchedHexes(rEid);
-        rList.push({ ...ends, stepIndex: steps.length, touchedHexes: touched });
-        steps.push({ player, touchedHexes: touched });
-      }
-    };
-
-    queue("viewer", placements.viewer, viewerSettlements, viewerRoads);
-    queue("opponent", placements.opponent, opponentSettlements, opponentRoads);
+    }
 
     const initial = new Set<number>();
     if (isFogMode(gameMode)) {
@@ -638,45 +662,46 @@ export function LobbyMapPreview({
             when the user zooms or pans the preview. Held off until the
             settlement it points to has actually spawned in the build loop. */}
         {youAnchorVisible ? (
+          // Outer <g> holds the SVG translate so the pill stays glued to the
+          // settlement under zoom/pan. The inner <g> carries the spawn
+          // animation — separating them avoids the CSS keyframe `transform`
+          // overriding the SVG `transform` attribute (which would snap the
+          // pill to the SVG origin mid-animation).
           <g
-            className="lobby-preview-piece-spawn"
             transform={`translate(${youAnchor!.x}, ${youAnchor!.y - 10})`}
             pointerEvents="none"
-            style={
-              {
-                transformOrigin: `${youAnchor!.x}px ${youAnchor!.y - 10}px`,
-              } as React.CSSProperties
-            }
           >
-            <rect
-              x={-9}
-              y={-9}
-              width={18}
-              height={9}
-              rx={2}
-              fill={PLAYER_STROKE[VIEWER_COLOR]}
-              stroke="#f6e8c8"
-              strokeWidth={0.6}
-            />
-            <text
-              x={0}
-              y={-2.4}
-              textAnchor="middle"
-              fontSize={6}
-              fontWeight={700}
-              fontFamily='Cinzel, "DM Sans", system-ui, serif'
-              fill="#f6e8c8"
-              letterSpacing="0.08em"
-            >
-              YOU
-            </text>
-            <polygon
-              points="-2.4,-0.4 2.4,-0.4 0,2.2"
-              fill={PLAYER_STROKE[VIEWER_COLOR]}
-              stroke="#f6e8c8"
-              strokeWidth={0.4}
-              strokeLinejoin="round"
-            />
+            <g className="lobby-preview-piece-spawn">
+              <rect
+                x={-9}
+                y={-9}
+                width={18}
+                height={9}
+                rx={2}
+                fill={PLAYER_STROKE[VIEWER_COLOR]}
+                stroke="#f6e8c8"
+                strokeWidth={0.6}
+              />
+              <text
+                x={0}
+                y={-2.4}
+                textAnchor="middle"
+                fontSize={6}
+                fontWeight={700}
+                fontFamily='Cinzel, "DM Sans", system-ui, serif'
+                fill="#f6e8c8"
+                letterSpacing="0.08em"
+              >
+                YOU
+              </text>
+              <polygon
+                points="-2.4,-0.4 2.4,-0.4 0,2.2"
+                fill={PLAYER_STROKE[VIEWER_COLOR]}
+                stroke="#f6e8c8"
+                strokeWidth={0.4}
+                strokeLinejoin="round"
+              />
+            </g>
           </g>
         ) : null}
       </svg>

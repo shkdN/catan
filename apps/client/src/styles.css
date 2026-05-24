@@ -231,25 +231,32 @@ body {
   color: var(--success);
 }
 
-/* Brick + sheep sprites ship as black-on-transparent SVGs. The Lucide icons
-   used by wood/wheat/ore inherit currentColor and end up white on dark
-   backdrops / dark on parchment — these filters keep the sprites in step. */
+/* Brick + sheep sprites are rendered as CSS masks painted with currentColor
+   (see ResourceGlyph.tsx), so they inherit the surrounding text colour the
+   same way the Lucide icons used for wood/wheat/ore do. These rules only
+   tune the visual weight — the colour is handled by `color:` on the parent
+   surface, which is also what the Lucide icons key off. The drop-shadow
+   gives the solid silhouettes a tight darker outline so they still read on
+   light surfaces (e.g. the pale-green sheep stack), where the Lucide icons
+   get away with thinner-stroked outlines. */
 .resource-glyph-img--mono {
-  filter: brightness(0);
   opacity: 0.82;
+  filter: drop-shadow(0 0 0.6px rgba(0, 0, 0, 0.7));
 }
 [data-theme="dark"] .resource-stack-top .resource-glyph-img--mono,
-[data-theme="dark"] .bank-strip-dev-icon,
 [data-theme="dark"] .bank-strip-cell .resource-glyph-img--mono,
 [data-theme="dark"] .resource-stepper-row .resource-glyph-img--mono,
 [data-theme="dark"] .board-dock-res-fo-inner .resource-glyph-img--mono,
 [data-theme="dark"] .resource-glyph-img--mono {
+  opacity: 0.94;
+}
+
+[data-theme="dark"] .bank-strip-dev-icon {
   filter: brightness(0) invert(1);
   opacity: 0.94;
 }
 
 [data-theme="dark"] .build-cost-tip-card .resource-glyph-img--mono {
-  filter: brightness(0) invert(0.22);
   opacity: 0.92;
 }
 
@@ -3581,10 +3588,9 @@ code {
   color: #fff3d1;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55));
 }
-/* Brick + sheep sprites — force solid cream to match the Lucide cream. */
+/* Brick + sheep sprites pick up the cream from the parent `color:` rule via
+   their currentColor-painted mask (see ResourceGlyph.tsx) — no filter needed. */
 .board-dock-res-fo-inner .resource-glyph-img--mono {
-  filter: brightness(0) saturate(100%) invert(96%) sepia(8%) saturate(380%)
-    hue-rotate(8deg) brightness(1.05);
   opacity: 0.95;
 }
 
@@ -9717,17 +9723,17 @@ code {
 /* ---- Build-sequence animation ---- */
 .lobby-preview-fog-layer,
 .lobby-preview-chit-layer {
-  transition: opacity 480ms ease-out;
+  transition: opacity 700ms ease-out;
 }
 
 .lobby-preview-piece-spawn {
-  animation: lobby-preview-piece-spawn 460ms ease-out both;
+  animation: lobby-preview-piece-spawn 620ms ease-out both;
   transform-box: fill-box;
   transform-origin: center;
 }
 
 .lobby-preview-piece-spawn--road {
-  animation: lobby-preview-road-spawn 380ms ease-out both;
+  animation: lobby-preview-road-spawn 520ms ease-out both;
 }
 
 @keyframes lobby-preview-piece-spawn {
