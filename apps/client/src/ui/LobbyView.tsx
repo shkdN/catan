@@ -575,6 +575,9 @@ function InRoomLobbyCard({
                 fogVisibility={fogVisibility}
                 crazyNumbers={crazyNumbers}
                 crazyNumbersEvery={crazyNumbersEvery}
+                roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
+                roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
+                roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
               />
               <LobbyPlayerRoster
                 roomVersion={version}
@@ -646,6 +649,8 @@ function InRoomLobbyCard({
                   roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
                   roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
                   roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
+                  crazyNumbers={crazyNumbers}
+                  crazyNumbersEvery={crazyNumbersEvery}
                 />
               )}
             </aside>

@@ -15,4 +15,7 @@ export type LobbyMapPreviewProps = {
   fogVisibility: FogVisibility;
   crazyNumbers: boolean;
   crazyNumbersEvery: number;
+  roomRollPhaseSecondsPerTurn: number | null;
+  roomMainPhaseSecondsPerTurn: number | null;
+  roomDiscardPhaseSecondsPerTurn: number | null;
 };

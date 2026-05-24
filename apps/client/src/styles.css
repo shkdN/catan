@@ -9705,6 +9705,15 @@ code {
   font-size: 11px;
 }
 
+.lobby-map-preview-tag--timer {
+  border-color: rgba(140, 196, 230, 0.6);
+  background: rgba(18, 40, 60, 0.82);
+  color: #d6ecff;
+  text-transform: none;
+  letter-spacing: 0.04em;
+  font-size: 11px;
+}
+
 .lobby-map-preview-zoom {
   position: absolute;
   bottom: 10px;

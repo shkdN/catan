@@ -36,6 +36,8 @@ type Placement = {
 const PREVIEW_PLACEMENTS: Record<MapVariant, { viewer: Placement; opponent: Placement }> = {
   standard: {
     // Hex IDs (row-major from top): 0-2 top, 3-6, 7-11 mid, 12-15, 16-18 bottom.
+    // Keep both players on the outermost rows so the center+ring stays
+    // shrouded under full-map fog and the rim-fog reveal is clearly different.
     viewer: {
       settlements: [
         { hex: 4, corner: 2 }, // bottom vertex of row-1 mid hex (touches hexes 4/8/9)
@@ -160,6 +162,25 @@ function RoadMark({
   );
 }
 
+function formatTimerSeconds(s: number): string {
+  if (s < 60) return `${s}s`;
+  if (s % 60 === 0) return `${s / 60}m`;
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function buildTimerChip(
+  roll: number | null,
+  main: number | null,
+  discard: number | null,
+): string | null {
+  const parts: string[] = [];
+  if (roll != null) parts.push(`Roll ${formatTimerSeconds(roll)}`);
+  if (main != null) parts.push(`Main ${formatTimerSeconds(main)}`);
+  if (discard != null) parts.push(`Discard ${formatTimerSeconds(discard)}`);
+  if (parts.length === 0) return null;
+  return parts.join(" · ");
+}
+
 /**
  * Callout label tied to a board piece by an arrow. Used by the lobby preview
  * to mark which footprint is the viewer ("You") and which is the opponent.
@@ -256,6 +277,9 @@ export function LobbyMapPreview({
   fogVisibility,
   crazyNumbers,
   crazyNumbersEvery,
+  roomRollPhaseSecondsPerTurn,
+  roomMainPhaseSecondsPerTurn,
+  roomDiscardPhaseSecondsPerTurn,
 }: LobbyMapPreviewProps) {
   const {
     centers,
@@ -651,6 +675,19 @@ export function LobbyMapPreview({
             ♺ Numbers reshuffle every {crazyNumbersEvery} {crazyNumbersEvery === 1 ? "turn" : "turns"}
           </span>
         ) : null}
+        {(() => {
+          const label = buildTimerChip(
+            roomRollPhaseSecondsPerTurn,
+            roomMainPhaseSecondsPerTurn,
+            roomDiscardPhaseSecondsPerTurn,
+          );
+          if (!label) return null;
+          return (
+            <span className="lobby-map-preview-tag lobby-map-preview-tag--timer">
+              ⏱ {label}
+            </span>
+          );
+        })()}
       </div>
       <div className="lobby-map-preview-zoom" aria-label="Zoom controls">
         <button
