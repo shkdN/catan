@@ -4,14 +4,77 @@ import {
   generateBoard,
   hexCenterPixel,
   MAP_DEFINITIONS,
+  vertexPixel,
 } from "@catan/engine";
-import { isFogMode } from "@catan/shared";
+import type { BoardGraph } from "@catan/engine";
+import { isFogMode, type MapVariant } from "@catan/shared";
+import { PLAYER_ROOF, PLAYER_STROKE } from "../playerColorTheme";
 import { TERRAIN_TILE_SPRITES } from "../tileAssets";
 import { FogHexArt } from "../board/FogHexArt";
 import type { LobbyMapPreviewProps } from "./lobbyMapPreview.types";
 
 const HEX_SIZE = 26;
 const PREVIEW_SEED = 0x5e77;
+const VIEWER_COLOR = 0;
+const OPPONENT_COLOR = 1;
+
+/**
+ * Demo placements per map: two settlements (hex + corner) and one road
+ * (hex + side, where side `c` runs between corner c and c+1) for each player.
+ * Picked by hand on each map so the viewer (north) and opponent (south)
+ * footprints don't overlap and produce a recognisable fog reveal in personal
+ * mode.
+ */
+type Placement = {
+  settlements: ReadonlyArray<{ hex: number; corner: number }>;
+  roads: ReadonlyArray<{ hex: number; side: number }>;
+};
+
+const PREVIEW_PLACEMENTS: Record<MapVariant, { viewer: Placement; opponent: Placement }> = {
+  standard: {
+    // Hex IDs (row-major from top): 0-2 top, 3-6, 7-11 mid, 12-15, 16-18 bottom.
+    viewer: {
+      settlements: [
+        { hex: 1, corner: 3 }, //  top-row hex, lower-left vertex (touches hexes 4 & 5)
+        { hex: 5, corner: 1 }, //  upper-middle hex, upper-right vertex
+      ],
+      roads: [
+        { hex: 5, side: 2 }, // edge between corners 2 & 3 of hex 5
+      ],
+    },
+    opponent: {
+      settlements: [
+        { hex: 16, corner: 0 }, // bottom-row hex, top vertex
+        { hex: 13, corner: 4 }, // lower-middle hex, lower-left vertex
+      ],
+      roads: [
+        { hex: 13, side: 4 },
+      ],
+    },
+  },
+  israel: {
+    // Hex IDs run row-major north → south. Hex 19 is the centroid; the
+    // Galilee sits roughly 4-10, the Negev 25-32.
+    viewer: {
+      settlements: [
+        { hex: 8, corner: 2 }, // Galilee
+        { hex: 4, corner: 1 },
+      ],
+      roads: [
+        { hex: 8, side: 2 },
+      ],
+    },
+    opponent: {
+      settlements: [
+        { hex: 30, corner: 0 }, // Negev
+        { hex: 26, corner: 4 },
+      ],
+      roads: [
+        { hex: 30, side: 4 },
+      ],
+    },
+  },
+};
 
 function hexPoints(cx: number, cy: number, r: number): string {
   const pts: string[] = [];
@@ -22,6 +85,72 @@ function hexPoints(cx: number, cy: number, r: number): string {
   return pts.join(" ");
 }
 
+function placementVertexIds(graph: BoardGraph, placement: Placement): number[] {
+  return placement.settlements
+    .map(({ hex, corner }) => graph.hexVertices[hex]?.[corner] ?? -1)
+    .filter((v) => v >= 0);
+}
+
+function placementEdgeIds(graph: BoardGraph, placement: Placement): number[] {
+  return placement.roads
+    .map(({ hex, side }) => graph.hexEdges[hex]?.[side] ?? -1)
+    .filter((e) => e >= 0);
+}
+
+function hexesTouchedByPlacement(graph: BoardGraph, placement: Placement): Set<number> {
+  const touched = new Set<number>();
+  for (const v of placementVertexIds(graph, placement)) {
+    for (const h of graph.vertexHexes[v] ?? []) touched.add(h);
+  }
+  for (const e of placementEdgeIds(graph, placement)) {
+    const [a, b] = graph.edgeHexes[e] ?? [-1, -1];
+    if (a >= 0) touched.add(a);
+    if (b >= 0) touched.add(b);
+  }
+  return touched;
+}
+
+function SettlementMark({ x, y, colorIndex }: { x: number; y: number; colorIndex: number }) {
+  const stroke = PLAYER_STROKE[colorIndex] ?? "#333";
+  const roof = PLAYER_ROOF[colorIndex] ?? "#ddd";
+  return (
+    <g transform={`translate(${x},${y})`} pointerEvents="none">
+      <ellipse cx={0} cy={3.4} rx={4.2} ry={1} fill="#1a120e" opacity={0.32} />
+      <rect x={-3.4} y={-0.6} width={6.8} height={4} rx={0.6} fill="#5d4037" stroke={stroke} strokeWidth={0.65} />
+      <polygon
+        points="-3.8,-0.6 0,-4.6 3.8,-0.6"
+        fill={roof}
+        stroke={stroke}
+        strokeWidth={0.7}
+        strokeLinejoin="round"
+      />
+    </g>
+  );
+}
+
+function RoadMark({
+  x1,
+  y1,
+  x2,
+  y2,
+  colorIndex,
+}: {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  colorIndex: number;
+}) {
+  const stroke = PLAYER_STROKE[colorIndex] ?? "#333";
+  const fill = PLAYER_ROOF[colorIndex] ?? "#ddd";
+  return (
+    <g pointerEvents="none">
+      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={stroke} strokeWidth={3.6} strokeLinecap="round" />
+      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={fill} strokeWidth={2.2} strokeLinecap="round" />
+    </g>
+  );
+}
+
 export function LobbyMapPreview({
   mapVariant,
   terrainMode,
@@ -29,13 +158,32 @@ export function LobbyMapPreview({
   gameMode,
   fogCoverage,
   fogVisibility,
+  crazyNumbers,
+  crazyNumbersEvery,
 }: LobbyMapPreviewProps) {
-  const { centers, terrain, numbers, fogged, viewBox } = useMemo(() => {
+  const {
+    centers,
+    terrain,
+    numbers,
+    fogged,
+    viewBox,
+    viewerPieces,
+    opponentPieces,
+  } = useMemo(() => {
     const graph = buildBoardGraph(MAP_DEFINITIONS[mapVariant]);
     const board = generateBoard(graph, PREVIEW_SEED, { mapVariant, terrainMode, beginnerMap });
     const cs = Array.from({ length: graph.hexCount }, (_, h) =>
       hexCenterPixel(graph, h, HEX_SIZE),
     );
+
+    const placements = PREVIEW_PLACEMENTS[mapVariant];
+    const viewerHexes = hexesTouchedByPlacement(graph, placements.viewer);
+    const opponentHexes = hexesTouchedByPlacement(graph, placements.opponent);
+
+    const viewerVertices = placementVertexIds(graph, placements.viewer);
+    const viewerEdges = placementEdgeIds(graph, placements.viewer);
+    const opponentVertices = placementVertexIds(graph, placements.opponent);
+    const opponentEdges = placementEdgeIds(graph, placements.opponent);
 
     const foggedSet = new Set<number>();
     if (isFogMode(gameMode)) {
@@ -46,6 +194,12 @@ export function LobbyMapPreview({
       if (fogCoverage === "rim") {
         revealed.add(graph.centerHex);
         for (const n of graph.neighbors[graph.centerHex]!) revealed.add(n);
+      }
+      // Personal fog → only the viewer's footprint reveals hexes.
+      // Shared fog → both players' footprints reveal hexes.
+      for (const h of viewerHexes) revealed.add(h);
+      if (fogVisibility !== "personal") {
+        for (const h of opponentHexes) revealed.add(h);
       }
       for (let h = 0; h < graph.hexCount; h++) {
         if (!revealed.has(h)) foggedSet.add(h);
@@ -70,17 +224,51 @@ export function LobbyMapPreview({
       h: maxY - minY + pad * 2,
     };
 
+    const toVertexPx = (v: number) => vertexPixel(graph, v, HEX_SIZE);
+    const toEdgeEnds = (e: number) => {
+      const [v0, v1] = graph.edgeVertices[e]!;
+      const p0 = vertexPixel(graph, v0, HEX_SIZE);
+      const p1 = vertexPixel(graph, v1, HEX_SIZE);
+      return { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y };
+    };
+
     return {
       centers: cs,
       terrain: board.terrain,
       numbers: board.number,
       fogged: foggedSet,
       viewBox: vb,
+      viewerPieces: {
+        settlements: viewerVertices.map(toVertexPx),
+        roads: viewerEdges.map(toEdgeEnds),
+      },
+      opponentPieces: {
+        settlements: opponentVertices.map(toVertexPx),
+        roads: opponentEdges.map(toEdgeEnds),
+      },
     };
-  }, [mapVariant, terrainMode, beginnerMap, gameMode, fogCoverage]);
+  }, [mapVariant, terrainMode, beginnerMap, gameMode, fogCoverage, fogVisibility]);
 
   const fogActive = isFogMode(gameMode);
   const personalFog = fogActive && fogVisibility === "personal";
+
+  const renderPlayerPieces = (
+    pieces: typeof viewerPieces,
+    colorIndex: number,
+    hidden: boolean,
+  ) => {
+    if (hidden) return null;
+    return (
+      <g opacity={1}>
+        {pieces.roads.map((r, i) => (
+          <RoadMark key={`r-${colorIndex}-${i}`} {...r} colorIndex={colorIndex} />
+        ))}
+        {pieces.settlements.map((s, i) => (
+          <SettlementMark key={`s-${colorIndex}-${i}`} x={s.x} y={s.y} colorIndex={colorIndex} />
+        ))}
+      </g>
+    );
+  };
 
   return (
     <div className="lobby-map-preview" aria-label="Board preview">
@@ -174,12 +362,46 @@ export function LobbyMapPreview({
             </g>
           );
         })}
+
+        {/* Opponent always rendered; in personal fog they may sit on still-shrouded
+            hexes, which is the point — you can see *your* footprint but theirs is
+            hidden inside the shroud unless you happen to share a hex. */}
+        {renderPlayerPieces(opponentPieces, OPPONENT_COLOR, personalFog)}
+        {renderPlayerPieces(viewerPieces, VIEWER_COLOR, false)}
       </svg>
+      <div className="lobby-map-preview-tags">
+        {fogActive ? (
+          <span className="lobby-map-preview-tag">
+            {fogCoverage === "full" ? "Full-map fog" : "Rim fog"}
+            {personalFog ? " · Personal" : " · Shared"}
+          </span>
+        ) : null}
+        {crazyNumbers ? (
+          <span className="lobby-map-preview-tag lobby-map-preview-tag--crazy">
+            ♺ Reshuffle every {crazyNumbersEvery} {crazyNumbersEvery === 1 ? "turn" : "turns"}
+          </span>
+        ) : null}
+      </div>
       {fogActive ? (
-        <span className="lobby-map-preview-tag">
-          {fogCoverage === "full" ? "Full-map fog" : "Rim fog"}
-          {personalFog ? " · Personal" : " · Shared"}
-        </span>
+        <div className="lobby-map-preview-legend" aria-hidden>
+          <span className="lobby-map-preview-legend-item">
+            <span
+              className="lobby-map-preview-legend-swatch"
+              style={{ background: PLAYER_ROOF[VIEWER_COLOR], borderColor: PLAYER_STROKE[VIEWER_COLOR] }}
+            />
+            You
+          </span>
+          <span className="lobby-map-preview-legend-item">
+            <span
+              className="lobby-map-preview-legend-swatch"
+              style={{
+                background: PLAYER_ROOF[OPPONENT_COLOR],
+                borderColor: PLAYER_STROKE[OPPONENT_COLOR],
+              }}
+            />
+            Opponent
+          </span>
+        </div>
       ) : null}
     </div>
   );

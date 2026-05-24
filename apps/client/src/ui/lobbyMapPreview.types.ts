@@ -13,4 +13,6 @@ export type LobbyMapPreviewProps = {
   gameMode: GameMode;
   fogCoverage: FogCoverage;
   fogVisibility: FogVisibility;
+  crazyNumbers: boolean;
+  crazyNumbersEvery: number;
 };

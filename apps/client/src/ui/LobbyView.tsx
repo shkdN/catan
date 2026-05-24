@@ -573,6 +573,8 @@ function InRoomLobbyCard({
                 gameMode={gameMode}
                 fogCoverage={fogCoverage}
                 fogVisibility={fogVisibility}
+                crazyNumbers={crazyNumbers}
+                crazyNumbersEvery={crazyNumbersEvery}
               />
               <LobbyPlayerRoster
                 roomVersion={version}
