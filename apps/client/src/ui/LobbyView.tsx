@@ -167,6 +167,40 @@ function HostLobbyControls({
         <p className="lobby-host-section-title engraved-ink">Match Rules</p>
         <div className="lobby-host-grid">
           <label className="field">
+            <span>
+              Map
+              {mapVariant === "israel" ? <InfoTooltip lines={MAP_VARIANT_HELP} /> : null}
+            </span>
+            <Select
+              value={mapVariant}
+              onChange={(e) => setMapVariant(e.target.value as MapVariant)}
+            >
+              {MAP_VARIANTS.map((m) => (
+                <option key={m} value={m}>
+                  {MAP_VARIANT_LABELS[m]} (up to {MAP_MAX_PLAYERS[m]} players)
+                </option>
+              ))}
+            </Select>
+          </label>
+          {mapVariant === "israel" ? (
+            <label className="field">
+              <span>
+                Terrain
+                <InfoTooltip lines={TERRAIN_MODE_HELP} />
+              </span>
+              <Select
+                value={terrainMode}
+                onChange={(e) => setTerrainMode(e.target.value as TerrainMode)}
+              >
+                {TERRAIN_MODES.map((t) => (
+                  <option key={t} value={t}>
+                    {TERRAIN_MODE_LABELS[t]}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          ) : null}
+          <label className="field">
             <span>Players</span>
             <Select
               value={startCount}
@@ -223,40 +257,6 @@ function HostLobbyControls({
                 </label>
               </div>
             </>
-          ) : null}
-          <label className="field">
-            <span>
-              Map
-              {mapVariant === "israel" ? <InfoTooltip lines={MAP_VARIANT_HELP} /> : null}
-            </span>
-            <Select
-              value={mapVariant}
-              onChange={(e) => setMapVariant(e.target.value as MapVariant)}
-            >
-              {MAP_VARIANTS.map((m) => (
-                <option key={m} value={m}>
-                  {MAP_VARIANT_LABELS[m]}
-                </option>
-              ))}
-            </Select>
-          </label>
-          {mapVariant === "israel" ? (
-            <label className="field">
-              <span>
-                Terrain
-                <InfoTooltip lines={TERRAIN_MODE_HELP} />
-              </span>
-              <Select
-                value={terrainMode}
-                onChange={(e) => setTerrainMode(e.target.value as TerrainMode)}
-              >
-                {TERRAIN_MODES.map((t) => (
-                  <option key={t} value={t}>
-                    {TERRAIN_MODE_LABELS[t]}
-                  </option>
-                ))}
-              </Select>
-            </label>
           ) : null}
           <label className="field">
             <span>Victory points</span>

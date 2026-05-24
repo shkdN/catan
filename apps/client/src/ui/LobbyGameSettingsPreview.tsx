@@ -32,6 +32,28 @@ export function LobbyGameSettingsPreview({
       <p className="lobby-settings-preview-title engraved-ink">Match Rules</p>
       <div className="lobby-settings-preview-grid">
         <div className="lobby-settings-preview-row">
+          <span className="lobby-settings-preview-label">Map</span>
+          <span className="lobby-settings-preview-value">
+            {MAP_VARIANT_LABELS[mapVariant]}
+            {mapVariant === "israel" ? <InfoTooltip lines={MAP_VARIANT_HELP} /> : null}
+          </span>
+        </div>
+        {mapVariant === "israel" ? (
+          <div className="lobby-settings-preview-row">
+            <span className="lobby-settings-preview-label">Terrain</span>
+            <span className="lobby-settings-preview-value">
+              {TERRAIN_MODE_LABELS[terrainMode]}
+              <InfoTooltip lines={TERRAIN_MODE_HELP} />
+            </span>
+          </div>
+        ) : null}
+        {mapVariant === "standard" && beginnerMap ? (
+          <div className="lobby-settings-preview-row">
+            <span className="lobby-settings-preview-label">Beginner board</span>
+            <span className="lobby-settings-preview-value">On</span>
+          </div>
+        ) : null}
+        <div className="lobby-settings-preview-row">
           <span className="lobby-settings-preview-label">Players</span>
           <span className="lobby-settings-preview-value">{startCount}</span>
         </div>
@@ -57,28 +79,6 @@ export function LobbyGameSettingsPreview({
             {timerLabel(roomDiscardPhaseSecondsPerTurn)}
           </span>
         </div>
-        <div className="lobby-settings-preview-row">
-          <span className="lobby-settings-preview-label">Map</span>
-          <span className="lobby-settings-preview-value">
-            {MAP_VARIANT_LABELS[mapVariant]}
-            {mapVariant === "israel" ? <InfoTooltip lines={MAP_VARIANT_HELP} /> : null}
-          </span>
-        </div>
-        {mapVariant === "israel" ? (
-          <div className="lobby-settings-preview-row">
-            <span className="lobby-settings-preview-label">Terrain</span>
-            <span className="lobby-settings-preview-value">
-              {TERRAIN_MODE_LABELS[terrainMode]}
-              <InfoTooltip lines={TERRAIN_MODE_HELP} />
-            </span>
-          </div>
-        ) : null}
-        {mapVariant === "standard" && beginnerMap ? (
-          <div className="lobby-settings-preview-row">
-            <span className="lobby-settings-preview-label">Beginner board</span>
-            <span className="lobby-settings-preview-value">On</span>
-          </div>
-        ) : null}
         <div className="lobby-settings-preview-row">
           <span className="lobby-settings-preview-label">Game mode</span>
           <span className="lobby-settings-preview-value">

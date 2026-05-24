@@ -89,17 +89,17 @@ export const MAP_VARIANT_LABELS: Record<MapVariant, string> = {
   israel: "Israel",
 };
 
-/** Players a game can seat. 5–6 are only offered on larger maps — see MAP_MAX_PLAYERS. */
-export type PlayerCount = 2 | 3 | 4 | 5 | 6;
+/** Players a game can seat. 5+ are only offered on larger maps — see MAP_MAX_PLAYERS. */
+export type PlayerCount = 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 /**
  * The largest player count each board map supports. The standard 19-hex
- * island stays 2–4; the larger Israel board seats up to 6. The minimum is
- * always 2.
+ * island stays 2–4; the larger 40-hex Israel board seats up to 8. The minimum
+ * is always 2.
  */
 export const MAP_MAX_PLAYERS: Record<MapVariant, PlayerCount> = {
   standard: 4,
-  israel: 6,
+  israel: 8,
 };
 
 /**
