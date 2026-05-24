@@ -40,23 +40,22 @@ const PREVIEW_PLACEMENTS: Record<MapVariant, { viewer: Placement; opponent: Plac
     // shrouded under full-map fog and the rim-fog reveal is clearly different.
     viewer: {
       settlements: [
-        { hex: 4, corner: 2 }, // bottom vertex of row-1 mid hex (touches hexes 4/8/9)
-        { hex: 6, corner: 2 }, // bottom vertex of row-1 right hex (touches hexes 6/10/11)
+        { hex: 0, corner: 0 }, // NE vertex of top-left hex (= NW vertex of hex 1). Touches {0, 1}
+        { hex: 2, corner: 4 }, // NW vertex of top-right hex (= NE vertex of hex 1). Touches {1, 2}
       ],
       roads: [
-        { hex: 4, side: 2 }, // LL edge of hex 4 — reveals hexes {4, 8} via the settlement
-        { hex: 6, side: 1 }, // LR edge of hex 6 — reveals hexes {6, 11} via the settlement
-        { hex: 3, side: 1 }, // LR edge of hex 3 — chains off road 1, uniquely uncovers hex 3
+        { hex: 0, side: 0 }, // E edge of hex 0 — between hex 0 and hex 1, touches corner 0
+        { hex: 2, side: 4 }, // NW edge of hex 2 — between hex 1 and hex 2, touches corner 4
       ],
     },
     opponent: {
       settlements: [
-        { hex: 13, corner: 2 }, // bottom of row-3 left-mid hex (touches 13/16/17)
-        { hex: 15, corner: 3 }, // LL of row-3 right hex (touches 14/15/18)
+        { hex: 16, corner: 1 }, // SE vertex of bottom-left hex (= shared with hex 17). Touches {16, 17}
+        { hex: 18, corner: 3 }, // SW vertex of bottom-right hex (= shared with hex 17). Touches {17, 18}
       ],
       roads: [
-        { hex: 13, side: 2 }, // LL edge of hex 13
-        { hex: 15, side: 3 }, // LEFT edge of hex 15
+        { hex: 16, side: 0 }, // E edge of hex 16 — between hex 16 and hex 17, touches corner 1
+        { hex: 18, side: 3 }, // SW edge of hex 18 — between hex 17 and hex 18, touches corner 3
       ],
     },
   },
@@ -181,93 +180,6 @@ function buildTimerChip(
   return parts.join(" · ");
 }
 
-/**
- * Callout label tied to a board piece by an arrow. Used by the lobby preview
- * to mark which footprint is the viewer ("You") and which is the opponent.
- */
-function ArrowLabel({
-  anchor,
-  label,
-  pillWidth,
-  pillHeight,
-  text,
-  colorIndex,
-}: {
-  anchor: { x: number; y: number };
-  label: { x: number; y: number };
-  pillWidth: number;
-  pillHeight: number;
-  text: string;
-  colorIndex: number;
-}) {
-  const accent = PLAYER_STROKE[colorIndex] ?? "#222";
-  // Unit vector from label center toward the anchor.
-  const dx = anchor.x - label.x;
-  const dy = anchor.y - label.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const ux = dx / len;
-  const uy = dy / len;
-  // Exit point on the pill's bounding box, approximated as a rectangle.
-  // Close enough for the stadium shape; any slight overrun is hidden by the
-  // pill, which renders on top of the line.
-  const halfW = pillWidth / 2;
-  const halfH = pillHeight / 2;
-  const tx = ux === 0 ? Infinity : halfW / Math.abs(ux);
-  const ty = uy === 0 ? Infinity : halfH / Math.abs(uy);
-  const t = Math.min(tx, ty);
-  const startX = label.x + ux * t;
-  const startY = label.y + uy * t;
-  // Tip sits a few px before the anchor so the arrowhead doesn't bury inside
-  // the settlement roof.
-  const tipGap = 7;
-  const tipX = anchor.x - ux * tipGap;
-  const tipY = anchor.y - uy * tipGap;
-  const headLen = 5;
-  const headHalfW = 3.2;
-  const baseX = tipX - ux * headLen;
-  const baseY = tipY - uy * headLen;
-  const perpX = -uy;
-  const perpY = ux;
-  const head = `${tipX},${tipY} ${baseX + perpX * headHalfW},${baseY + perpY * headHalfW} ${baseX - perpX * headHalfW},${baseY - perpY * headHalfW}`;
-  return (
-    <g pointerEvents="none">
-      <line
-        x1={startX}
-        y1={startY}
-        x2={tipX}
-        y2={tipY}
-        stroke={accent}
-        strokeWidth={1.6}
-        strokeLinecap="round"
-      />
-      <polygon points={head} fill={accent} />
-      <rect
-        x={label.x - halfW}
-        y={label.y - halfH}
-        width={pillWidth}
-        height={pillHeight}
-        rx={halfH}
-        fill="rgba(15, 22, 32, 0.85)"
-        stroke={accent}
-        strokeWidth={1}
-      />
-      <text
-        x={label.x}
-        y={label.y + 0.5}
-        textAnchor="middle"
-        dominantBaseline="middle"
-        fontSize={9}
-        fontWeight={700}
-        fontFamily='Cinzel, "DM Sans", system-ui, serif'
-        fill="#f6e8c8"
-        letterSpacing="0.1em"
-      >
-        {text}
-      </text>
-    </g>
-  );
-}
-
 export function LobbyMapPreview({
   mapVariant,
   terrainMode,
@@ -383,24 +295,9 @@ export function LobbyMapPreview({
     </g>
   );
 
-  // Callout positions. "You" tucks into the top-left sea, "Opponent" into the
-  // bottom-right — the viewer's footprint sits north and the opponent's south
-  // on both maps, so the diagonal arrows never cross. Pill widths are tuned
-  // for the longest text we render ("Opponent" ≈ 56 px at the chosen font).
-  const labelInset = 10;
-  const pillH = 14;
-  const youPillW = 32;
-  const opponentPillW = 62;
+  // Anchor for the inline "YOU" tag drawn above the viewer's first settlement.
+  // Kept in board coords so it scales with zoom.
   const youAnchor = viewerPieces.settlements[0];
-  const opponentAnchor = opponentPieces.settlements[0];
-  const youLabel = {
-    x: viewBox.x + labelInset + youPillW / 2,
-    y: viewBox.y + labelInset + pillH / 2,
-  };
-  const opponentLabel = {
-    x: viewBox.x + viewBox.w - labelInset - opponentPillW / 2,
-    y: viewBox.y + viewBox.h - labelInset - pillH / 2,
-  };
 
   // ----- Zoom + pan -----
   // The "base" viewBox above always fits the whole board. When the user zooms
@@ -642,25 +539,44 @@ export function LobbyMapPreview({
             their hex was uncovered). */}
         {renderPlayerPieces(opponentPieces, OPPONENT_COLOR)}
         {renderPlayerPieces(viewerPieces, VIEWER_COLOR)}
-        {!isZoomed && youAnchor ? (
-          <ArrowLabel
-            anchor={youAnchor}
-            label={youLabel}
-            pillWidth={youPillW}
-            pillHeight={pillH}
-            text="You"
-            colorIndex={VIEWER_COLOR}
-          />
-        ) : null}
-        {!isZoomed && opponentAnchor ? (
-          <ArrowLabel
-            anchor={opponentAnchor}
-            label={opponentLabel}
-            pillWidth={opponentPillW}
-            pillHeight={pillH}
-            text="Opponent"
-            colorIndex={OPPONENT_COLOR}
-          />
+        {/* Inline "You" tag drawn in board coords above the viewer's first
+            settlement, so it stays glued to the piece — and visible — even
+            when the user zooms or pans the preview. */}
+        {youAnchor ? (
+          <g
+            transform={`translate(${youAnchor.x}, ${youAnchor.y - 10})`}
+            pointerEvents="none"
+          >
+            <rect
+              x={-9}
+              y={-9}
+              width={18}
+              height={9}
+              rx={2}
+              fill={PLAYER_STROKE[VIEWER_COLOR]}
+              stroke="#f6e8c8"
+              strokeWidth={0.6}
+            />
+            <text
+              x={0}
+              y={-2.4}
+              textAnchor="middle"
+              fontSize={6}
+              fontWeight={700}
+              fontFamily='Cinzel, "DM Sans", system-ui, serif'
+              fill="#f6e8c8"
+              letterSpacing="0.08em"
+            >
+              YOU
+            </text>
+            <polygon
+              points="-2.4,-0.4 2.4,-0.4 0,2.2"
+              fill={PLAYER_STROKE[VIEWER_COLOR]}
+              stroke="#f6e8c8"
+              strokeWidth={0.4}
+              strokeLinejoin="round"
+            />
+          </g>
         ) : null}
       </svg>
       <div className="lobby-map-preview-tags">
