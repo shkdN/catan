@@ -326,6 +326,10 @@ export type WireServerMessage =
       roomMapVariant?: MapVariant;
       /** Lobby only: host’s selected Israel terrain layout for START_GAME. */
       roomTerrainMode?: TerrainMode;
+      /** Lobby only: host’s "Crazy numbers" toggle. */
+      roomCrazyNumbers?: boolean;
+      /** Lobby only: host’s "Crazy numbers" reshuffle interval (turns between shuffles). */
+      roomCrazyNumbersEvery?: number;
       /** Lobby and in-game: time limit for rolling (PRE_ROLL), or null for none. */
       roomRollPhaseSecondsPerTurn?: number | null;
       /** Lobby and in-game: time limit for the main phase (MAIN), or null for none. */
@@ -403,6 +407,7 @@ export type WireClientMessage =
   | { type: "SET_ROOM_FOG_VISIBILITY"; fogVisibility: FogVisibility }
   | { type: "SET_ROOM_MAP_VARIANT"; mapVariant: MapVariant }
   | { type: "SET_ROOM_TERRAIN_MODE"; terrainMode: TerrainMode }
+  | { type: "SET_ROOM_CRAZY_NUMBERS"; crazyNumbers: boolean; crazyNumbersEvery: number }
   | {
       type: "SET_ROOM_PHASE_TIMERS";
       rollPhaseSecondsPerTurn: number | null;

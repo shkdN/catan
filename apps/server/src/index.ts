@@ -92,6 +92,10 @@ type Room = {
   fogCoverage: FogCoverage;
   /** Host lobby setting; must match START_GAME fogVisibility. */
   fogVisibility: FogVisibility;
+  /** Host lobby toggle for "Crazy numbers" (board reshuffles every N turns). */
+  crazyNumbers: boolean;
+  /** Turns between Crazy-numbers reshuffles. 0 means "off" (used when crazyNumbers is false). */
+  crazyNumbersEvery: number;
   rollPhaseSecondsPerTurn: number | null;
   mainPhaseSecondsPerTurn: number | null;
   rollTimerDeadlineMs: number | null;
@@ -182,6 +186,8 @@ function snapshotRoomForPersistence(room: Room): Parameters<typeof persistence.s
     terrainMode: room.terrainMode,
     fogCoverage: room.fogCoverage,
     fogVisibility: room.fogVisibility,
+    crazyNumbers: room.crazyNumbers,
+    crazyNumbersEvery: room.crazyNumbersEvery,
     rollPhaseSecondsPerTurn: room.rollPhaseSecondsPerTurn,
     mainPhaseSecondsPerTurn: room.mainPhaseSecondsPerTurn,
     discardPhaseSecondsPerTurn: room.discardPhaseSecondsPerTurn,
@@ -227,6 +233,8 @@ function restoreRoomFromPersistence(p: PersistedRoom): Room {
     terrainMode: p.terrainMode ?? "random",
     fogCoverage: fog.fogCoverage,
     fogVisibility: p.fogVisibility ?? "shared",
+    crazyNumbers: p.crazyNumbers ?? false,
+    crazyNumbersEvery: p.crazyNumbersEvery ?? 3,
     rollPhaseSecondsPerTurn: p.rollPhaseSecondsPerTurn,
     mainPhaseSecondsPerTurn: p.mainPhaseSecondsPerTurn,
     discardPhaseSecondsPerTurn: p.discardPhaseSecondsPerTurn,
@@ -388,6 +396,8 @@ function emitRoomState(room: Room, io: Server): void {
     roomTerrainMode: room.game ? undefined : room.terrainMode,
     roomFogCoverage: room.game ? undefined : room.fogCoverage,
     roomFogVisibility: room.game ? undefined : room.fogVisibility,
+    roomCrazyNumbers: room.game ? undefined : room.crazyNumbers,
+    roomCrazyNumbersEvery: room.game ? undefined : room.crazyNumbersEvery,
     roomRollPhaseSecondsPerTurn: room.rollPhaseSecondsPerTurn,
     roomMainPhaseSecondsPerTurn: room.mainPhaseSecondsPerTurn,
     roomDiscardPhaseSecondsPerTurn: room.discardPhaseSecondsPerTurn,
@@ -886,6 +896,8 @@ io.on("connection", (socket) => {
         terrainMode: "random",
         fogCoverage: "rim",
         fogVisibility: "shared",
+        crazyNumbers: false,
+        crazyNumbersEvery: 3,
         rollPhaseSecondsPerTurn: null,
         mainPhaseSecondsPerTurn: null,
         rollTimerDeadlineMs: null,
@@ -1375,6 +1387,38 @@ io.on("connection", (socket) => {
       }
       if (!TERRAIN_MODES.includes(raw.terrainMode)) return;
       room.terrainMode = raw.terrainMode;
+      broadcastRoom(room, io);
+      return;
+    }
+
+    if (raw.type === "SET_ROOM_CRAZY_NUMBERS") {
+      const sp = socketPlayer.get(socket.id);
+      if (!sp) {
+        socket.emit("msg", { type: "ERROR", code: "NOT_IN_ROOM", message: "Join first" } satisfies WireServerMessage);
+        return;
+      }
+      const room = rooms.get(sp.roomCode);
+      if (!room) {
+        socket.emit("msg", {
+          type: "ERROR",
+          code: "ROOM_NOT_FOUND",
+          message: "That room no longer exists.",
+        } satisfies WireServerMessage);
+        return;
+      }
+      if (sp.secret !== room.hostSecret) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Host only" } satisfies WireServerMessage);
+        return;
+      }
+      if (room.game) {
+        socket.emit("msg", { type: "ERROR", code: "INVALID_COMMAND", message: "Lobby only" } satisfies WireServerMessage);
+        return;
+      }
+      const every = Number.isFinite(raw.crazyNumbersEvery)
+        ? Math.max(1, Math.min(20, Math.round(raw.crazyNumbersEvery)))
+        : room.crazyNumbersEvery;
+      room.crazyNumbers = Boolean(raw.crazyNumbers);
+      room.crazyNumbersEvery = every;
       broadcastRoom(room, io);
       return;
     }

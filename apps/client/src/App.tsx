@@ -548,6 +548,34 @@ export default function PlayApp() {
     [socket, roomCode, playerIndex, game],
   );
 
+  const handleCrazyNumbersChange = useCallback(
+    (on: boolean) => {
+      setCrazyNumbers(on);
+      if (socket && roomCode && playerIndex === 0 && !game) {
+        socket.emit("msg", {
+          type: "SET_ROOM_CRAZY_NUMBERS",
+          crazyNumbers: on,
+          crazyNumbersEvery,
+        });
+      }
+    },
+    [socket, roomCode, playerIndex, game, crazyNumbersEvery],
+  );
+
+  const handleCrazyNumbersEveryChange = useCallback(
+    (v: number) => {
+      setCrazyNumbersEvery(v);
+      if (socket && roomCode && playerIndex === 0 && !game) {
+        socket.emit("msg", {
+          type: "SET_ROOM_CRAZY_NUMBERS",
+          crazyNumbers,
+          crazyNumbersEvery: v,
+        });
+      }
+    },
+    [socket, roomCode, playerIndex, game, crazyNumbers],
+  );
+
   const emitPhaseTimers = useCallback(
     (roll: number | null, main: number | null, discard: number | null) => {
       if (socket && roomCode && playerIndex === 0 && !game) {
@@ -926,9 +954,19 @@ export default function PlayApp() {
         if (
           typeof m.roomExpectedPlayers === "number" &&
           m.roomExpectedPlayers >= 2 &&
-          m.roomExpectedPlayers <= 6
+          m.roomExpectedPlayers <= 8
         ) {
           setStartCount(m.roomExpectedPlayers);
+        }
+        if (typeof m.roomCrazyNumbers === "boolean") {
+          setCrazyNumbers(m.roomCrazyNumbers);
+        }
+        if (
+          typeof m.roomCrazyNumbersEvery === "number" &&
+          Number.isFinite(m.roomCrazyNumbersEvery) &&
+          m.roomCrazyNumbersEvery >= 1
+        ) {
+          setCrazyNumbersEvery(Math.round(m.roomCrazyNumbersEvery));
         }
         if (
           typeof m.roomVictoryPointsToWin === "number" &&
@@ -1868,9 +1906,9 @@ export default function PlayApp() {
                 beginnerMap={beginnerMap}
                 setBeginnerMap={setBeginnerMap}
                 crazyNumbers={crazyNumbers}
-                setCrazyNumbers={setCrazyNumbers}
+                setCrazyNumbers={handleCrazyNumbersChange}
                 crazyNumbersEvery={crazyNumbersEvery}
-                setCrazyNumbersEvery={setCrazyNumbersEvery}
+                setCrazyNumbersEvery={handleCrazyNumbersEveryChange}
                 gameMode={gameMode}
                 setGameMode={handleGameModeChange}
                 fogVisibility={fogVisibility}
@@ -1941,9 +1979,9 @@ export default function PlayApp() {
                 beginnerMap={beginnerMap}
                 setBeginnerMap={setBeginnerMap}
                 crazyNumbers={crazyNumbers}
-                setCrazyNumbers={setCrazyNumbers}
+                setCrazyNumbers={handleCrazyNumbersChange}
                 crazyNumbersEvery={crazyNumbersEvery}
-                setCrazyNumbersEvery={setCrazyNumbersEvery}
+                setCrazyNumbersEvery={handleCrazyNumbersEveryChange}
                 gameMode={gameMode}
                 setGameMode={handleGameModeChange}
                 fogVisibility={fogVisibility}

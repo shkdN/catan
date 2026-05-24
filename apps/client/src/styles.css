@@ -9705,34 +9705,46 @@ code {
   font-size: 11px;
 }
 
-.lobby-map-preview-legend {
+.lobby-map-preview-zoom {
   position: absolute;
   bottom: 10px;
-  left: 12px;
+  left: 10px;
   display: flex;
-  gap: 12px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: rgba(15, 22, 32, 0.72);
-  border: 1px solid rgba(230, 180, 88, 0.35);
-  pointer-events: none;
+  gap: 4px;
+  pointer-events: auto;
 }
 
-.lobby-map-preview-legend-item {
+.lobby-map-preview-zoom-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid rgba(230, 180, 88, 0.4);
+  background: rgba(15, 22, 32, 0.78);
+  color: #f6e8c8;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: #f6e8c8;
-  letter-spacing: 0.04em;
+  justify-content: center;
+  padding: 0;
+  line-height: 1;
+  user-select: none;
+  transition: background 120ms ease, border-color 120ms ease, opacity 120ms ease;
 }
 
-.lobby-map-preview-legend-swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-  border-style: solid;
-  border-width: 1px;
+.lobby-map-preview-zoom-btn:hover:not(:disabled) {
+  background: rgba(35, 50, 68, 0.92);
+  border-color: rgba(230, 180, 88, 0.65);
+}
+
+.lobby-map-preview-zoom-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.lobby-map-preview-zoom-btn--reset {
+  font-size: 14px;
 }
 
 /* ---------- Compact player chips ---------- */

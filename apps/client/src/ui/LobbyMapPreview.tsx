@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   buildBoardGraph,
   generateBoard,
@@ -19,12 +19,14 @@ const VIEWER_COLOR = 0;
 const OPPONENT_COLOR = 1;
 
 /**
- * Demo placements per map: two settlements (hex + corner) and two roads
- * (hex + side, where side `c` runs between corner c and c+1) for each player.
- * Each road sits on an edge that touches its paired settlement — side `c`
- * borders corner c and corner (c+1)%6 — so no piece floats unconnected.
- * Picked so the viewer (north) and opponent (south) footprints don't overlap
- * and produce a recognisable fog reveal in personal mode.
+ * Demo placements per map. Each player gets two settlements (hex + corner) and
+ * a chain of roads (hex + side, where side `c` runs between corner c and c+1).
+ * The viewer ("you") has a third road that extends one hex *past* the
+ * settlement-reveal footprint — so in personal-fog mode you can see a hex that
+ * is uncovered only because a road touches it, not a settlement. The viewer
+ * sits in the north and the opponent in the south on both maps, so the two
+ * footprints never overlap and the corner arrow labels point away from each
+ * other.
  */
 type Placement = {
   settlements: ReadonlyArray<{ hex: number; corner: number }>;
@@ -36,22 +38,23 @@ const PREVIEW_PLACEMENTS: Record<MapVariant, { viewer: Placement; opponent: Plac
     // Hex IDs (row-major from top): 0-2 top, 3-6, 7-11 mid, 12-15, 16-18 bottom.
     viewer: {
       settlements: [
-        { hex: 1, corner: 3 }, //  top-row hex, lower-left vertex
-        { hex: 5, corner: 0 }, //  upper-middle hex, upper-right vertex
+        { hex: 4, corner: 2 }, // bottom vertex of row-1 mid hex (touches hexes 4/8/9)
+        { hex: 6, corner: 2 }, // bottom vertex of row-1 right hex (touches hexes 6/10/11)
       ],
       roads: [
-        { hex: 1, side: 3 }, // hex 1 side 3 = edge corners 3→4 (touches corner 3)
-        { hex: 5, side: 5 }, // hex 5 side 5 = edge corners 5→0 (touches corner 0)
+        { hex: 4, side: 2 }, // LL edge of hex 4 — reveals hexes {4, 8} via the settlement
+        { hex: 6, side: 1 }, // LR edge of hex 6 — reveals hexes {6, 11} via the settlement
+        { hex: 3, side: 1 }, // LR edge of hex 3 — chains off road 1, uniquely uncovers hex 3
       ],
     },
     opponent: {
       settlements: [
-        { hex: 16, corner: 0 }, // bottom-row hex, upper-right vertex
-        { hex: 17, corner: 1 }, // bottom-row hex, lower-right vertex
+        { hex: 13, corner: 2 }, // bottom of row-3 left-mid hex (touches 13/16/17)
+        { hex: 15, corner: 3 }, // LL of row-3 right hex (touches 14/15/18)
       ],
       roads: [
-        { hex: 16, side: 0 }, // edge corners 0→1 (touches corner 0)
-        { hex: 17, side: 1 }, // edge corners 1→2 (touches corner 1)
+        { hex: 13, side: 2 }, // LL edge of hex 13
+        { hex: 15, side: 3 }, // LEFT edge of hex 15
       ],
     },
   },
@@ -60,22 +63,23 @@ const PREVIEW_PLACEMENTS: Record<MapVariant, { viewer: Placement; opponent: Plac
     // Galilee sits roughly 4-10, the Negev 25-32.
     viewer: {
       settlements: [
-        { hex: 4, corner: 1 }, // Galilee
-        { hex: 8, corner: 2 },
+        { hex: 5, corner: 2 }, // bottom of mid-Galilee hex (touches 5/8/9)
+        { hex: 6, corner: 2 }, // bottom of east-Galilee hex (touches 6/9/10)
       ],
       roads: [
-        { hex: 4, side: 0 }, // edge corners 0→1 (touches corner 1)
-        { hex: 8, side: 2 }, // edge corners 2→3 (touches corner 2)
+        { hex: 5, side: 2 }, // LL edge of hex 5 — reveals {5, 8}
+        { hex: 6, side: 1 }, // LR edge of hex 6 — reveals {6, 10}
+        { hex: 4, side: 1 }, // LR edge of hex 4 — chains off road 1, uniquely uncovers hex 4
       ],
     },
     opponent: {
       settlements: [
-        { hex: 26, corner: 4 }, // Negev
-        { hex: 30, corner: 0 },
+        { hex: 25, corner: 1 }, // northern Negev (touches 25/26/29)
+        { hex: 28, corner: 3 }, // northern Negev east (touches 27/28/31)
       ],
       roads: [
-        { hex: 26, side: 4 }, // edge corners 4→5 (touches corner 4)
-        { hex: 30, side: 5 }, // edge corners 5→0 (touches corner 0)
+        { hex: 25, side: 1 }, // LR edge of hex 25
+        { hex: 28, side: 2 }, // LL edge of hex 28
       ],
     },
   },
@@ -152,6 +156,93 @@ function RoadMark({
     <g pointerEvents="none">
       <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={stroke} strokeWidth={3.6} strokeLinecap="round" />
       <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={fill} strokeWidth={2.2} strokeLinecap="round" />
+    </g>
+  );
+}
+
+/**
+ * Callout label tied to a board piece by an arrow. Used by the lobby preview
+ * to mark which footprint is the viewer ("You") and which is the opponent.
+ */
+function ArrowLabel({
+  anchor,
+  label,
+  pillWidth,
+  pillHeight,
+  text,
+  colorIndex,
+}: {
+  anchor: { x: number; y: number };
+  label: { x: number; y: number };
+  pillWidth: number;
+  pillHeight: number;
+  text: string;
+  colorIndex: number;
+}) {
+  const accent = PLAYER_STROKE[colorIndex] ?? "#222";
+  // Unit vector from label center toward the anchor.
+  const dx = anchor.x - label.x;
+  const dy = anchor.y - label.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  // Exit point on the pill's bounding box, approximated as a rectangle.
+  // Close enough for the stadium shape; any slight overrun is hidden by the
+  // pill, which renders on top of the line.
+  const halfW = pillWidth / 2;
+  const halfH = pillHeight / 2;
+  const tx = ux === 0 ? Infinity : halfW / Math.abs(ux);
+  const ty = uy === 0 ? Infinity : halfH / Math.abs(uy);
+  const t = Math.min(tx, ty);
+  const startX = label.x + ux * t;
+  const startY = label.y + uy * t;
+  // Tip sits a few px before the anchor so the arrowhead doesn't bury inside
+  // the settlement roof.
+  const tipGap = 7;
+  const tipX = anchor.x - ux * tipGap;
+  const tipY = anchor.y - uy * tipGap;
+  const headLen = 5;
+  const headHalfW = 3.2;
+  const baseX = tipX - ux * headLen;
+  const baseY = tipY - uy * headLen;
+  const perpX = -uy;
+  const perpY = ux;
+  const head = `${tipX},${tipY} ${baseX + perpX * headHalfW},${baseY + perpY * headHalfW} ${baseX - perpX * headHalfW},${baseY - perpY * headHalfW}`;
+  return (
+    <g pointerEvents="none">
+      <line
+        x1={startX}
+        y1={startY}
+        x2={tipX}
+        y2={tipY}
+        stroke={accent}
+        strokeWidth={1.6}
+        strokeLinecap="round"
+      />
+      <polygon points={head} fill={accent} />
+      <rect
+        x={label.x - halfW}
+        y={label.y - halfH}
+        width={pillWidth}
+        height={pillHeight}
+        rx={halfH}
+        fill="rgba(15, 22, 32, 0.85)"
+        stroke={accent}
+        strokeWidth={1}
+      />
+      <text
+        x={label.x}
+        y={label.y + 0.5}
+        textAnchor="middle"
+        dominantBaseline="middle"
+        fontSize={9}
+        fontWeight={700}
+        fontFamily='Cinzel, "DM Sans", system-ui, serif'
+        fill="#f6e8c8"
+        letterSpacing="0.1em"
+      >
+        {text}
+      </text>
     </g>
   );
 }
@@ -257,32 +348,184 @@ export function LobbyMapPreview({
   const fogActive = isFogMode(gameMode);
   const personalFog = fogActive && fogVisibility === "personal";
 
-  const renderPlayerPieces = (
-    pieces: typeof viewerPieces,
-    colorIndex: number,
-    hidden: boolean,
-  ) => {
-    if (hidden) return null;
-    return (
-      <g opacity={1}>
-        {pieces.roads.map((r, i) => (
-          <RoadMark key={`r-${colorIndex}-${i}`} {...r} colorIndex={colorIndex} />
-        ))}
-        {pieces.settlements.map((s, i) => (
-          <SettlementMark key={`s-${colorIndex}-${i}`} x={s.x} y={s.y} colorIndex={colorIndex} />
-        ))}
-      </g>
-    );
+  const renderPlayerPieces = (pieces: typeof viewerPieces, colorIndex: number) => (
+    <g>
+      {pieces.roads.map((r, i) => (
+        <RoadMark key={`r-${colorIndex}-${i}`} {...r} colorIndex={colorIndex} />
+      ))}
+      {pieces.settlements.map((s, i) => (
+        <SettlementMark key={`s-${colorIndex}-${i}`} x={s.x} y={s.y} colorIndex={colorIndex} />
+      ))}
+    </g>
+  );
+
+  // Callout positions. "You" tucks into the top-left sea, "Opponent" into the
+  // bottom-right — the viewer's footprint sits north and the opponent's south
+  // on both maps, so the diagonal arrows never cross. Pill widths are tuned
+  // for the longest text we render ("Opponent" ≈ 56 px at the chosen font).
+  const labelInset = 10;
+  const pillH = 14;
+  const youPillW = 32;
+  const opponentPillW = 62;
+  const youAnchor = viewerPieces.settlements[0];
+  const opponentAnchor = opponentPieces.settlements[0];
+  const youLabel = {
+    x: viewBox.x + labelInset + youPillW / 2,
+    y: viewBox.y + labelInset + pillH / 2,
   };
+  const opponentLabel = {
+    x: viewBox.x + viewBox.w - labelInset - opponentPillW / 2,
+    y: viewBox.y + viewBox.h - labelInset - pillH / 2,
+  };
+
+  // ----- Zoom + pan -----
+  // The "base" viewBox above always fits the whole board. When the user zooms
+  // we shrink the displayed window into the base viewBox and slide it around
+  // with pan. Pan is in base-viewBox units and is clamped so the window can't
+  // leave the board. Reset whenever the user picks a different map.
+  const MIN_ZOOM = 1;
+  const MAX_ZOOM = 4;
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const dragRef = useRef<{
+    startClientX: number;
+    startClientY: number;
+    startPanX: number;
+    startPanY: number;
+  } | null>(null);
+
+  useEffect(() => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  }, [mapVariant]);
+
+  const maxPanX = (viewBox.w * (1 - 1 / zoom)) / 2;
+  const maxPanY = (viewBox.h * (1 - 1 / zoom)) / 2;
+  const clampedPan = {
+    x: Math.max(-maxPanX, Math.min(maxPanX, pan.x)),
+    y: Math.max(-maxPanY, Math.min(maxPanY, pan.y)),
+  };
+  const displayedVb = {
+    x: viewBox.x + (viewBox.w * (1 - 1 / zoom)) / 2 + clampedPan.x,
+    y: viewBox.y + (viewBox.h * (1 - 1 / zoom)) / 2 + clampedPan.y,
+    w: viewBox.w / zoom,
+    h: viewBox.h / zoom,
+  };
+  const isZoomed = zoom > 1.001;
+
+  // Apply a new zoom level while keeping the point under (cursorScreenX, Y)
+  // pinned to the same on-screen position — standard "zoom toward cursor".
+  const zoomTo = (
+    nextZoomRaw: number,
+    cursorScreenX: number,
+    cursorScreenY: number,
+  ) => {
+    if (!svgRef.current) return;
+    const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, nextZoomRaw));
+    if (Math.abs(next - zoom) < 1e-4) return;
+    const rect = svgRef.current.getBoundingClientRect();
+    const sx = (cursorScreenX - rect.left) / rect.width;
+    const sy = (cursorScreenY - rect.top) / rect.height;
+    const vx = displayedVb.x + sx * displayedVb.w;
+    const vy = displayedVb.y + sy * displayedVb.h;
+    const newW = viewBox.w / next;
+    const newH = viewBox.h / next;
+    const newVbX = vx - sx * newW;
+    const newVbY = vy - sy * newH;
+    const newPanX = newVbX - viewBox.x - (viewBox.w * (1 - 1 / next)) / 2;
+    const newPanY = newVbY - viewBox.y - (viewBox.h * (1 - 1 / next)) / 2;
+    setZoom(next);
+    setPan({ x: newPanX, y: newPanY });
+  };
+
+  // React makes wheel events passive by default, so preventDefault on the
+  // synthetic event is a no-op — attach the listener natively with
+  // `passive: false` so the page doesn't scroll behind the preview.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const handler = (e: WheelEvent) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+      zoomTo(zoom * factor, e.clientX, e.clientY);
+    };
+    svg.addEventListener("wheel", handler, { passive: false });
+    return () => svg.removeEventListener("wheel", handler);
+    // We depend on zoom + the displayedVb inputs so the closure captures
+    // current values. (React's wheel handler can't preventDefault, hence
+    // the native attachment.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zoom, clampedPan.x, clampedPan.y, viewBox.x, viewBox.y, viewBox.w, viewBox.h]);
+
+  const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!isZoomed) return;
+    dragRef.current = {
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startPanX: clampedPan.x,
+      startPanY: clampedPan.y,
+    };
+    setIsDragging(true);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!dragRef.current || !svgRef.current) return;
+    const rect = svgRef.current.getBoundingClientRect();
+    const dx = e.clientX - dragRef.current.startClientX;
+    const dy = e.clientY - dragRef.current.startClientY;
+    const dvx = (dx / rect.width) * displayedVb.w;
+    const dvy = (dy / rect.height) * displayedVb.h;
+    setPan({
+      x: dragRef.current.startPanX - dvx,
+      y: dragRef.current.startPanY - dvy,
+    });
+  };
+
+  const onPointerEnd = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!dragRef.current) return;
+    dragRef.current = null;
+    setIsDragging(false);
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const zoomFromCenter = (factor: number) => {
+    if (!svgRef.current) return;
+    const rect = svgRef.current.getBoundingClientRect();
+    zoomTo(zoom * factor, rect.left + rect.width / 2, rect.top + rect.height / 2);
+  };
+
+  const resetView = () => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  };
+
+  const svgCursor = isZoomed ? (isDragging ? "grabbing" : "grab") : "default";
 
   return (
     <div className="lobby-map-preview" aria-label="Board preview">
       <svg
+        ref={svgRef}
         className="lobby-map-preview-svg"
-        viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.w} ${viewBox.h}`}
+        viewBox={`${displayedVb.x} ${displayedVb.y} ${displayedVb.w} ${displayedVb.h}`}
         preserveAspectRatio="xMidYMid meet"
         role="img"
         aria-hidden
+        style={{ cursor: svgCursor, touchAction: isZoomed ? "none" : "auto" }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
       >
         <defs>
           <radialGradient id="lobbyPreviewFog" cx="0.5" cy="0.5" r="0.7">
@@ -368,11 +611,33 @@ export function LobbyMapPreview({
           );
         })}
 
-        {/* Opponent always rendered; in personal fog they may sit on still-shrouded
-            hexes, which is the point — you can see *your* footprint but theirs is
-            hidden inside the shroud unless you happen to share a hex. */}
-        {renderPlayerPieces(opponentPieces, OPPONENT_COLOR, personalFog)}
-        {renderPlayerPieces(viewerPieces, VIEWER_COLOR, false)}
+        {/* Both players' pieces are always drawn over the fog so the preview
+            can clearly label "you" vs. "opponent". In personal-fog mode the
+            terrain under the opponent stays shrouded, but their position is
+            visible — a fair preview of the rule (you'd see their pieces if
+            their hex was uncovered). */}
+        {renderPlayerPieces(opponentPieces, OPPONENT_COLOR)}
+        {renderPlayerPieces(viewerPieces, VIEWER_COLOR)}
+        {!isZoomed && youAnchor ? (
+          <ArrowLabel
+            anchor={youAnchor}
+            label={youLabel}
+            pillWidth={youPillW}
+            pillHeight={pillH}
+            text="You"
+            colorIndex={VIEWER_COLOR}
+          />
+        ) : null}
+        {!isZoomed && opponentAnchor ? (
+          <ArrowLabel
+            anchor={opponentAnchor}
+            label={opponentLabel}
+            pillWidth={opponentPillW}
+            pillHeight={pillH}
+            text="Opponent"
+            colorIndex={OPPONENT_COLOR}
+          />
+        ) : null}
       </svg>
       <div className="lobby-map-preview-tags">
         {fogActive ? (
@@ -383,31 +648,43 @@ export function LobbyMapPreview({
         ) : null}
         {crazyNumbers ? (
           <span className="lobby-map-preview-tag lobby-map-preview-tag--crazy">
-            ♺ Reshuffle every {crazyNumbersEvery} {crazyNumbersEvery === 1 ? "turn" : "turns"}
+            ♺ Numbers reshuffle every {crazyNumbersEvery} {crazyNumbersEvery === 1 ? "turn" : "turns"}
           </span>
         ) : null}
       </div>
-      {fogActive ? (
-        <div className="lobby-map-preview-legend" aria-hidden>
-          <span className="lobby-map-preview-legend-item">
-            <span
-              className="lobby-map-preview-legend-swatch"
-              style={{ background: PLAYER_ROOF[VIEWER_COLOR], borderColor: PLAYER_STROKE[VIEWER_COLOR] }}
-            />
-            You
-          </span>
-          <span className="lobby-map-preview-legend-item">
-            <span
-              className="lobby-map-preview-legend-swatch"
-              style={{
-                background: PLAYER_ROOF[OPPONENT_COLOR],
-                borderColor: PLAYER_STROKE[OPPONENT_COLOR],
-              }}
-            />
-            Opponent
-          </span>
-        </div>
-      ) : null}
+      <div className="lobby-map-preview-zoom" aria-label="Zoom controls">
+        <button
+          type="button"
+          className="lobby-map-preview-zoom-btn"
+          onClick={() => zoomFromCenter(1.4)}
+          disabled={zoom >= MAX_ZOOM - 1e-3}
+          aria-label="Zoom in"
+          title="Zoom in"
+        >
+          +
+        </button>
+        <button
+          type="button"
+          className="lobby-map-preview-zoom-btn"
+          onClick={() => zoomFromCenter(1 / 1.4)}
+          disabled={!isZoomed}
+          aria-label="Zoom out"
+          title="Zoom out"
+        >
+          −
+        </button>
+        {isZoomed ? (
+          <button
+            type="button"
+            className="lobby-map-preview-zoom-btn lobby-map-preview-zoom-btn--reset"
+            onClick={resetView}
+            aria-label="Reset view"
+            title="Reset view"
+          >
+            ⟳
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
