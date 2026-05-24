@@ -26,7 +26,9 @@ export function LobbyPlayerRoster({
   onAddBot,
   aiBotAvailable,
   expectedCount,
+  layout = "list",
 }: LobbyPlayerRosterProps) {
+  const isChips = layout === "chips";
   const [colorPickerTarget, setColorPickerTarget] = useState<LobbyColorPickerTarget | null>(null);
   const [addBotSeat, setAddBotSeat] = useState<number | null>(null);
   const openSeatRef = useRef<HTMLLIElement | null>(null);
@@ -140,7 +142,7 @@ export function LobbyPlayerRoster({
   const totalSlots = Math.max(expectedCount, lobbyPlayerNames.length);
 
   return (
-    <div className="lobby-crest-roster">
+    <div className={`lobby-crest-roster${isChips ? " lobby-crest-roster--chips" : ""}`}>
       <p className="lobby-crest-roster-title engraved-ink">At the Table</p>
       {colorPickerTarget ? (
         <ColorPickerDialog
@@ -151,7 +153,7 @@ export function LobbyPlayerRoster({
           onPick={handleColorPicked}
         />
       ) : null}
-      <ul className="lobby-crest-list">
+      <ul className={`lobby-crest-list${isChips ? " lobby-crest-list--chips" : ""}`}>
         {Array.from({ length: totalSlots }, (_, i) => {
           const playerName = lobbyPlayerNames[i];
           const occupied = Boolean(playerName);
@@ -164,7 +166,9 @@ export function LobbyPlayerRoster({
                 ref={isPopoverOpen ? openSeatRef : null}
                 className={`lobby-crest-item lobby-crest-item--empty${
                   canAddBot ? " lobby-crest-item--addable" : ""
-                }${isPopoverOpen ? " lobby-crest-item--popover-open" : ""}`}
+                }${isPopoverOpen ? " lobby-crest-item--popover-open" : ""}${
+                  isChips ? " lobby-crest-item--chip" : ""
+                }`}
               >
                 {canAddBot ? (
                   <button
@@ -283,9 +287,16 @@ export function LobbyPlayerRoster({
           return (
             <li
               key={`${i}-${playerName}-${roomVersion}`}
-              className={`lobby-crest-item${isViewer ? " lobby-crest-item--you" : ""}`}
+              className={`lobby-crest-item${isViewer ? " lobby-crest-item--you" : ""}${
+                isChips ? " lobby-crest-item--chip" : ""
+              }`}
             >
-              <PlayerCrest colorIndex={myColor} size="md" monogram={monogram} pulse={isHostSlot} />
+              <PlayerCrest
+                colorIndex={myColor}
+                size={isChips ? "sm" : "md"}
+                monogram={monogram}
+                pulse={isHostSlot}
+              />
               <div className="lobby-crest-item-body">
                 {hostCanEditBot ? (
                   <input

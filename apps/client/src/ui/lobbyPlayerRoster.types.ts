@@ -23,4 +23,9 @@ export type LobbyPlayerRosterProps = {
   onAddBot?: (difficulty: BotDifficulty) => void;
   aiBotAvailable?: boolean;
   expectedCount: number;
+  /**
+   * `"list"` (default) — tall cards in an auto-fill grid.
+   * `"chips"` — compact horizontal chips for the new room layout.
+   */
+  layout?: "list" | "chips";
 };
