@@ -19,11 +19,12 @@ const VIEWER_COLOR = 0;
 const OPPONENT_COLOR = 1;
 
 /**
- * Demo placements per map: two settlements (hex + corner) and one road
+ * Demo placements per map: two settlements (hex + corner) and two roads
  * (hex + side, where side `c` runs between corner c and c+1) for each player.
- * Picked by hand on each map so the viewer (north) and opponent (south)
- * footprints don't overlap and produce a recognisable fog reveal in personal
- * mode.
+ * Each road sits on an edge that touches its paired settlement — side `c`
+ * borders corner c and corner (c+1)%6 — so no piece floats unconnected.
+ * Picked so the viewer (north) and opponent (south) footprints don't overlap
+ * and produce a recognisable fog reveal in personal mode.
  */
 type Placement = {
   settlements: ReadonlyArray<{ hex: number; corner: number }>;
@@ -35,20 +36,22 @@ const PREVIEW_PLACEMENTS: Record<MapVariant, { viewer: Placement; opponent: Plac
     // Hex IDs (row-major from top): 0-2 top, 3-6, 7-11 mid, 12-15, 16-18 bottom.
     viewer: {
       settlements: [
-        { hex: 1, corner: 3 }, //  top-row hex, lower-left vertex (touches hexes 4 & 5)
-        { hex: 5, corner: 1 }, //  upper-middle hex, upper-right vertex
+        { hex: 1, corner: 3 }, //  top-row hex, lower-left vertex
+        { hex: 5, corner: 0 }, //  upper-middle hex, upper-right vertex
       ],
       roads: [
-        { hex: 5, side: 2 }, // edge between corners 2 & 3 of hex 5
+        { hex: 1, side: 3 }, // hex 1 side 3 = edge corners 3→4 (touches corner 3)
+        { hex: 5, side: 5 }, // hex 5 side 5 = edge corners 5→0 (touches corner 0)
       ],
     },
     opponent: {
       settlements: [
-        { hex: 16, corner: 0 }, // bottom-row hex, top vertex
-        { hex: 13, corner: 4 }, // lower-middle hex, lower-left vertex
+        { hex: 16, corner: 0 }, // bottom-row hex, upper-right vertex
+        { hex: 17, corner: 1 }, // bottom-row hex, lower-right vertex
       ],
       roads: [
-        { hex: 13, side: 4 },
+        { hex: 16, side: 0 }, // edge corners 0→1 (touches corner 0)
+        { hex: 17, side: 1 }, // edge corners 1→2 (touches corner 1)
       ],
     },
   },
@@ -57,20 +60,22 @@ const PREVIEW_PLACEMENTS: Record<MapVariant, { viewer: Placement; opponent: Plac
     // Galilee sits roughly 4-10, the Negev 25-32.
     viewer: {
       settlements: [
-        { hex: 8, corner: 2 }, // Galilee
-        { hex: 4, corner: 1 },
+        { hex: 4, corner: 1 }, // Galilee
+        { hex: 8, corner: 2 },
       ],
       roads: [
-        { hex: 8, side: 2 },
+        { hex: 4, side: 0 }, // edge corners 0→1 (touches corner 1)
+        { hex: 8, side: 2 }, // edge corners 2→3 (touches corner 2)
       ],
     },
     opponent: {
       settlements: [
-        { hex: 30, corner: 0 }, // Negev
-        { hex: 26, corner: 4 },
+        { hex: 26, corner: 4 }, // Negev
+        { hex: 30, corner: 0 },
       ],
       roads: [
-        { hex: 30, side: 4 },
+        { hex: 26, side: 4 }, // edge corners 4→5 (touches corner 4)
+        { hex: 30, side: 5 }, // edge corners 5→0 (touches corner 0)
       ],
     },
   },
