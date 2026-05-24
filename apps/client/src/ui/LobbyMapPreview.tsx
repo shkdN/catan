@@ -6,7 +6,6 @@ import {
   MAP_DEFINITIONS,
   vertexPixel,
 } from "@catan/engine";
-import type { BoardGraph } from "@catan/engine";
 import { isFogMode, type MapVariant } from "@catan/shared";
 import { PLAYER_ROOF, PLAYER_STROKE } from "../playerColorTheme";
 import { TERRAIN_TILE_SPRITES } from "../tileAssets";
@@ -95,31 +94,6 @@ function hexPoints(cx: number, cy: number, r: number): string {
   return pts.join(" ");
 }
 
-function placementVertexIds(graph: BoardGraph, placement: Placement): number[] {
-  return placement.settlements
-    .map(({ hex, corner }) => graph.hexVertices[hex]?.[corner] ?? -1)
-    .filter((v) => v >= 0);
-}
-
-function placementEdgeIds(graph: BoardGraph, placement: Placement): number[] {
-  return placement.roads
-    .map(({ hex, side }) => graph.hexEdges[hex]?.[side] ?? -1)
-    .filter((e) => e >= 0);
-}
-
-function hexesTouchedByPlacement(graph: BoardGraph, placement: Placement): Set<number> {
-  const touched = new Set<number>();
-  for (const v of placementVertexIds(graph, placement)) {
-    for (const h of graph.vertexHexes[v] ?? []) touched.add(h);
-  }
-  for (const e of placementEdgeIds(graph, placement)) {
-    const [a, b] = graph.edgeHexes[e] ?? [-1, -1];
-    if (a >= 0) touched.add(a);
-    if (b >= 0) touched.add(b);
-  }
-  return touched;
-}
-
 function SettlementMark({ x, y, colorIndex }: { x: number; y: number; colorIndex: number }) {
   const stroke = PLAYER_STROKE[colorIndex] ?? "#333";
   const roof = PLAYER_ROOF[colorIndex] ?? "#ddd";
@@ -171,14 +145,19 @@ function buildTimerChip(
   roll: number | null,
   main: number | null,
   discard: number | null,
-): string | null {
+): string {
   const parts: string[] = [];
   if (roll != null) parts.push(`Roll ${formatTimerSeconds(roll)}`);
   if (main != null) parts.push(`Main ${formatTimerSeconds(main)}`);
   if (discard != null) parts.push(`Discard ${formatTimerSeconds(discard)}`);
-  if (parts.length === 0) return null;
+  if (parts.length === 0) return "No limit";
   return parts.join(" · ");
 }
+
+/** ms between consecutive piece placements in the build animation. */
+const BUILD_STEP_MS = 600;
+/** ticks the preview pauses after the last piece before resetting + looping. */
+const BUILD_HOLD_TICKS = 4;
 
 export function LobbyMapPreview({
   mapVariant,
@@ -197,10 +176,11 @@ export function LobbyMapPreview({
     centers,
     terrain,
     numbers,
-    fogged,
     viewBox,
     viewerPieces,
     opponentPieces,
+    buildSteps,
+    initialRevealed,
   } = useMemo(() => {
     const graph = buildBoardGraph(MAP_DEFINITIONS[mapVariant]);
     const board = generateBoard(graph, PREVIEW_SEED, { mapVariant, terrainMode, beginnerMap });
@@ -209,32 +189,95 @@ export function LobbyMapPreview({
     );
 
     const placements = PREVIEW_PLACEMENTS[mapVariant];
-    const viewerHexes = hexesTouchedByPlacement(graph, placements.viewer);
-    const opponentHexes = hexesTouchedByPlacement(graph, placements.opponent);
+    const toVertexPx = (v: number) => vertexPixel(graph, v, HEX_SIZE);
+    const toEdgeEnds = (e: number) => {
+      const [v0, v1] = graph.edgeVertices[e]!;
+      const p0 = vertexPixel(graph, v0, HEX_SIZE);
+      const p1 = vertexPixel(graph, v1, HEX_SIZE);
+      return { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y };
+    };
 
-    const viewerVertices = placementVertexIds(graph, placements.viewer);
-    const viewerEdges = placementEdgeIds(graph, placements.viewer);
-    const opponentVertices = placementVertexIds(graph, placements.opponent);
-    const opponentEdges = placementEdgeIds(graph, placements.opponent);
+    const vertexTouchedHexes = (vid: number): number[] => [...(graph.vertexHexes[vid] ?? [])];
+    const edgeTouchedHexes = (eid: number): number[] => {
+      const [a, b] = graph.edgeHexes[eid] ?? [-1, -1];
+      const out: number[] = [];
+      if (a >= 0) out.push(a);
+      if (b >= 0) out.push(b);
+      return out;
+    };
 
-    const foggedSet = new Set<number>();
+    // Pieces tagged with their build-step index so we can fade them in
+    // sequentially during the loop.
+    type Settlement = { x: number; y: number; stepIndex: number; touchedHexes: number[] };
+    type Road = { x1: number; y1: number; x2: number; y2: number; stepIndex: number; touchedHexes: number[] };
+
+    // Assemble the build order: viewer settles + roads first (settle, road, settle, road, ...)
+    // then any trailing chain roads, then opponent settles + roads same shape.
+    const steps: { player: "viewer" | "opponent"; touchedHexes: number[] }[] = [];
+    const viewerSettlements: Settlement[] = [];
+    const viewerRoads: Road[] = [];
+    const opponentSettlements: Settlement[] = [];
+    const opponentRoads: Road[] = [];
+
+    const queue = (
+      player: "viewer" | "opponent",
+      placement: typeof placements.viewer,
+      sList: Settlement[],
+      rList: Road[],
+    ) => {
+      const sCount = placement.settlements.length;
+      const rCount = placement.roads.length;
+      const interleaved = Math.min(sCount, rCount);
+      for (let i = 0; i < interleaved; i++) {
+        const sSpec = placement.settlements[i]!;
+        const sVid = graph.hexVertices[sSpec.hex]?.[sSpec.corner] ?? -1;
+        if (sVid >= 0) {
+          const px = toVertexPx(sVid);
+          const touched = vertexTouchedHexes(sVid);
+          sList.push({ x: px.x, y: px.y, stepIndex: steps.length, touchedHexes: touched });
+          steps.push({ player, touchedHexes: touched });
+        }
+        const rSpec = placement.roads[i]!;
+        const rEid = graph.hexEdges[rSpec.hex]?.[rSpec.side] ?? -1;
+        if (rEid >= 0) {
+          const ends = toEdgeEnds(rEid);
+          const touched = edgeTouchedHexes(rEid);
+          rList.push({ ...ends, stepIndex: steps.length, touchedHexes: touched });
+          steps.push({ player, touchedHexes: touched });
+        }
+      }
+      // Extra trailing pieces (e.g. viewer chain road in Israel placements).
+      for (let i = interleaved; i < sCount; i++) {
+        const sSpec = placement.settlements[i]!;
+        const sVid = graph.hexVertices[sSpec.hex]?.[sSpec.corner] ?? -1;
+        if (sVid < 0) continue;
+        const px = toVertexPx(sVid);
+        const touched = vertexTouchedHexes(sVid);
+        sList.push({ x: px.x, y: px.y, stepIndex: steps.length, touchedHexes: touched });
+        steps.push({ player, touchedHexes: touched });
+      }
+      for (let i = interleaved; i < rCount; i++) {
+        const rSpec = placement.roads[i]!;
+        const rEid = graph.hexEdges[rSpec.hex]?.[rSpec.side] ?? -1;
+        if (rEid < 0) continue;
+        const ends = toEdgeEnds(rEid);
+        const touched = edgeTouchedHexes(rEid);
+        rList.push({ ...ends, stepIndex: steps.length, touchedHexes: touched });
+        steps.push({ player, touchedHexes: touched });
+      }
+    };
+
+    queue("viewer", placements.viewer, viewerSettlements, viewerRoads);
+    queue("opponent", placements.opponent, opponentSettlements, opponentRoads);
+
+    const initial = new Set<number>();
     if (isFogMode(gameMode)) {
-      const revealed = new Set<number>();
       board.terrain.forEach((t, h) => {
-        if (t === "desert") revealed.add(h);
+        if (t === "desert") initial.add(h);
       });
       if (fogCoverage === "rim") {
-        revealed.add(graph.centerHex);
-        for (const n of graph.neighbors[graph.centerHex]!) revealed.add(n);
-      }
-      // Personal fog → only the viewer's footprint reveals hexes.
-      // Shared fog → both players' footprints reveal hexes.
-      for (const h of viewerHexes) revealed.add(h);
-      if (fogVisibility !== "personal") {
-        for (const h of opponentHexes) revealed.add(h);
-      }
-      for (let h = 0; h < graph.hexCount; h++) {
-        if (!revealed.has(h)) foggedSet.add(h);
+        initial.add(graph.centerHex);
+        for (const n of graph.neighbors[graph.centerHex]!) initial.add(n);
       }
     }
 
@@ -256,48 +299,92 @@ export function LobbyMapPreview({
       h: maxY - minY + pad * 2,
     };
 
-    const toVertexPx = (v: number) => vertexPixel(graph, v, HEX_SIZE);
-    const toEdgeEnds = (e: number) => {
-      const [v0, v1] = graph.edgeVertices[e]!;
-      const p0 = vertexPixel(graph, v0, HEX_SIZE);
-      const p1 = vertexPixel(graph, v1, HEX_SIZE);
-      return { x1: p0.x, y1: p0.y, x2: p1.x, y2: p1.y };
-    };
-
     return {
       centers: cs,
       terrain: board.terrain,
       numbers: board.number,
-      fogged: foggedSet,
       viewBox: vb,
-      viewerPieces: {
-        settlements: viewerVertices.map(toVertexPx),
-        roads: viewerEdges.map(toEdgeEnds),
-      },
-      opponentPieces: {
-        settlements: opponentVertices.map(toVertexPx),
-        roads: opponentEdges.map(toEdgeEnds),
-      },
+      viewerPieces: { settlements: viewerSettlements, roads: viewerRoads },
+      opponentPieces: { settlements: opponentSettlements, roads: opponentRoads },
+      buildSteps: steps,
+      initialRevealed: initial,
     };
-  }, [mapVariant, terrainMode, beginnerMap, gameMode, fogCoverage, fogVisibility]);
+  }, [mapVariant, terrainMode, beginnerMap, gameMode, fogCoverage]);
 
   const fogActive = isFogMode(gameMode);
   const personalFog = fogActive && fogVisibility === "personal";
 
+  // ----- Build-sequence animation -----
+  // Drive a loop that places one piece per tick. The fog under each hex a
+  // piece touches fades out as the piece appears, so the preview demonstrates
+  // both "buildings going up" and "fog clearing" the way it does in-game.
+  const totalAnimSteps = buildSteps.length;
+  const cycleTicks = totalAnimSteps + BUILD_HOLD_TICKS + 1; // +1 for the "all hidden" reset frame
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    setTick(0);
+  }, [mapVariant, terrainMode, beginnerMap, gameMode, fogCoverage, fogVisibility]);
+
+  useEffect(() => {
+    if (cycleTicks <= 1) return;
+    const id = window.setInterval(() => {
+      setTick((t) => (t + 1) % cycleTicks);
+    }, BUILD_STEP_MS);
+    return () => window.clearInterval(id);
+  }, [cycleTicks]);
+
+  const visiblePieces = Math.min(tick, totalAnimSteps);
+  const revealedHexes = useMemo(() => {
+    if (!fogActive) return null; // null sentinel → everything visible
+    const revealed = new Set<number>(initialRevealed);
+    for (let i = 0; i < visiblePieces; i++) {
+      const s = buildSteps[i]!;
+      // In personal-fog mode the opponent's pieces don't lift the viewer's fog.
+      if (s.player === "opponent" && personalFog) continue;
+      for (const h of s.touchedHexes) revealed.add(h);
+    }
+    return revealed;
+  }, [fogActive, personalFog, initialRevealed, buildSteps, visiblePieces]);
+
+  const isHexRevealed = (h: number): boolean =>
+    revealedHexes === null || revealedHexes.has(h);
+
   const renderPlayerPieces = (pieces: typeof viewerPieces, colorIndex: number) => (
     <g>
-      {pieces.roads.map((r, i) => (
-        <RoadMark key={`r-${colorIndex}-${i}`} {...r} colorIndex={colorIndex} />
-      ))}
-      {pieces.settlements.map((s, i) => (
-        <SettlementMark key={`s-${colorIndex}-${i}`} x={s.x} y={s.y} colorIndex={colorIndex} />
-      ))}
+      {pieces.roads.map((r, i) =>
+        visiblePieces > r.stepIndex ? (
+          <g
+            key={`r-${colorIndex}-${i}-${r.stepIndex}`}
+            className="lobby-preview-piece-spawn lobby-preview-piece-spawn--road"
+          >
+            <RoadMark x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} colorIndex={colorIndex} />
+          </g>
+        ) : null,
+      )}
+      {pieces.settlements.map((s, i) =>
+        visiblePieces > s.stepIndex ? (
+          <g
+            key={`s-${colorIndex}-${i}-${s.stepIndex}`}
+            className="lobby-preview-piece-spawn"
+            style={
+              {
+                transformOrigin: `${s.x}px ${s.y}px`,
+              } as React.CSSProperties
+            }
+          >
+            <SettlementMark x={s.x} y={s.y} colorIndex={colorIndex} />
+          </g>
+        ) : null,
+      )}
     </g>
   );
 
   // Anchor for the inline "YOU" tag drawn above the viewer's first settlement.
   // Kept in board coords so it scales with zoom.
   const youAnchor = viewerPieces.settlements[0];
+  const youAnchorVisible =
+    youAnchor != null && visiblePieces > youAnchor.stepIndex;
 
   // ----- Zoom + pan -----
   // The "base" viewBox above always fits the whole board. When the user zooms
@@ -474,7 +561,7 @@ export function LobbyMapPreview({
         {centers.map((c, h) => {
           const pts = hexPoints(c.x, c.y, HEX_SIZE);
           const t = terrain[h] ?? "desert";
-          const isFogged = fogged.has(h);
+          const revealed = isHexRevealed(h);
           const num = numbers[h];
           const isHot = num === 6 || num === 8;
           return (
@@ -491,11 +578,14 @@ export function LobbyMapPreview({
                   height={HEX_SIZE * 2}
                   preserveAspectRatio="xMidYMid slice"
                 />
-                {isFogged ? (
-                  <>
+                {fogActive ? (
+                  <g
+                    className="lobby-preview-fog-layer"
+                    style={{ opacity: revealed ? 0 : 1 }}
+                  >
                     <polygon points={pts} fill="url(#lobbyPreviewFog)" />
                     <FogHexArt cx={c.x} cy={c.y} hexSize={HEX_SIZE} />
-                  </>
+                  </g>
                 ) : null}
               </g>
               <polygon
@@ -505,8 +595,12 @@ export function LobbyMapPreview({
                 strokeWidth={0.8}
                 strokeLinejoin="round"
               />
-              {!isFogged && num != null ? (
-                <g pointerEvents="none">
+              {num != null ? (
+                <g
+                  className="lobby-preview-chit-layer"
+                  style={{ opacity: revealed ? 1 : 0 }}
+                  pointerEvents="none"
+                >
                   <circle
                     cx={c.x}
                     cy={c.y}
@@ -541,11 +635,18 @@ export function LobbyMapPreview({
         {renderPlayerPieces(viewerPieces, VIEWER_COLOR)}
         {/* Inline "You" tag drawn in board coords above the viewer's first
             settlement, so it stays glued to the piece — and visible — even
-            when the user zooms or pans the preview. */}
-        {youAnchor ? (
+            when the user zooms or pans the preview. Held off until the
+            settlement it points to has actually spawned in the build loop. */}
+        {youAnchorVisible ? (
           <g
-            transform={`translate(${youAnchor.x}, ${youAnchor.y - 10})`}
+            className="lobby-preview-piece-spawn"
+            transform={`translate(${youAnchor!.x}, ${youAnchor!.y - 10})`}
             pointerEvents="none"
+            style={
+              {
+                transformOrigin: `${youAnchor!.x}px ${youAnchor!.y - 10}px`,
+              } as React.CSSProperties
+            }
           >
             <rect
               x={-9}
@@ -591,19 +692,14 @@ export function LobbyMapPreview({
             ♺ Numbers reshuffle every {crazyNumbersEvery} {crazyNumbersEvery === 1 ? "turn" : "turns"}
           </span>
         ) : null}
-        {(() => {
-          const label = buildTimerChip(
+        <span className="lobby-map-preview-tag lobby-map-preview-tag--timer">
+          ⏱{" "}
+          {buildTimerChip(
             roomRollPhaseSecondsPerTurn,
             roomMainPhaseSecondsPerTurn,
             roomDiscardPhaseSecondsPerTurn,
-          );
-          if (!label) return null;
-          return (
-            <span className="lobby-map-preview-tag lobby-map-preview-tag--timer">
-              ⏱ {label}
-            </span>
-          );
-        })()}
+          )}
+        </span>
       </div>
       <div className="lobby-map-preview-zoom" aria-label="Zoom controls">
         <button
