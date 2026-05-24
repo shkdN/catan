@@ -339,13 +339,6 @@ const ChitPiece = memo(function ChitPiece({
       setDisplayPip(pip);
       return;
     }
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    ) {
-      setDisplayPip(pip);
-      return;
-    }
     const iv = window.setInterval(() => {
       setDisplayPip(SLOT_VALUES[Math.floor(Math.random() * SLOT_VALUES.length)]!);
     }, 60);

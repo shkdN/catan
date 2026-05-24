@@ -8077,28 +8077,6 @@ code {
   display: inline-block;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .board-chit-anim--flip,
-  .board-chit-anim--spin,
-  .board-chit-anim--swap,
-  .board-chit-anim--pop,
-  .board-chit-anim--gather,
-  .board-chit-anim--wave,
-  .board-chit-anim--cascade,
-  .board-chit-anim--dissolve,
-  .board-chit-anim--slotMachine,
-  .board-chit-anim--tornado {
-    animation: none;
-  }
-  .knight-flight,
-  .map-your-turn-flash,
-  .map-phase-sweep,
-  .match-start-overlay,
-  .dev-card-reveal {
-    display: none;
-  }
-}
-
 .board-hit-pulse {
   animation: board-legal-pulse 1.25s ease-in-out infinite;
 }
