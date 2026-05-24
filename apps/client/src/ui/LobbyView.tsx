@@ -10,6 +10,8 @@ import { LobbyPlayerRoster } from "./LobbyPlayerRoster";
 import { LobbyRoomChat } from "./LobbyRoomChat";
 import { LobbyGameSettingsPreview } from "./LobbyGameSettingsPreview";
 import { LobbyMapPreview } from "./LobbyMapPreview";
+import { MapPickerDialog } from "./MapPickerDialog";
+import { MapPreviewThumb } from "./MapPreviewThumb";
 import { InfoTooltip } from "./InfoTooltip";
 import {
   CRAZY_NUMBERS_HELP,
@@ -25,12 +27,10 @@ import {
   GAME_MODE_LABELS,
   isFogMode,
   MAP_MAX_PLAYERS,
-  MAP_VARIANTS,
   MAP_VARIANT_LABELS,
   TERRAIN_MODES,
   TERRAIN_MODE_LABELS,
   type GameMode,
-  type MapVariant,
   type PlayerCount,
   type TerrainMode,
 } from "@catan/shared";
@@ -95,6 +95,7 @@ function HostLobbyControls({
   onStartGame,
 }: HostControlsProps) {
   const [vpDraft, setVpDraft] = useState(() => String(victoryPointsToWin));
+  const [mapPickerOpen, setMapPickerOpen] = useState(false);
 
   useEffect(() => {
     setVpDraft(String(victoryPointsToWin));
@@ -167,22 +168,38 @@ function HostLobbyControls({
       <div className="lobby-host-section">
         <p className="lobby-host-section-title engraved-ink">Match Rules</p>
         <div className="lobby-host-grid">
-          <label className="field">
+          <div className="field">
             <span>
               Map
               {mapVariant === "israel" ? <InfoTooltip lines={MAP_VARIANT_HELP} /> : null}
             </span>
-            <Select
-              value={mapVariant}
-              onChange={(e) => setMapVariant(e.target.value as MapVariant)}
+            <button
+              type="button"
+              className="map-picker-trigger"
+              onClick={() => setMapPickerOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={mapPickerOpen}
+              title="Choose a map"
             >
-              {MAP_VARIANTS.map((m) => (
-                <option key={m} value={m}>
-                  {MAP_VARIANT_LABELS[m]} (up to {MAP_MAX_PLAYERS[m]} players)
-                </option>
-              ))}
-            </Select>
-          </label>
+              <span className="map-picker-trigger-thumb" aria-hidden>
+                <MapPreviewThumb mapVariant={mapVariant} />
+              </span>
+              <span className="map-picker-trigger-text">
+                <span className="map-picker-trigger-name">
+                  {MAP_VARIANT_LABELS[mapVariant]}
+                </span>
+                <span className="map-picker-trigger-sub">
+                  Up to {MAP_MAX_PLAYERS[mapVariant]} players · Tap to change
+                </span>
+              </span>
+            </button>
+            <MapPickerDialog
+              open={mapPickerOpen}
+              onClose={() => setMapPickerOpen(false)}
+              currentMap={mapVariant}
+              onPick={setMapVariant}
+            />
+          </div>
           {mapVariant === "israel" ? (
             <label className="field">
               <span>

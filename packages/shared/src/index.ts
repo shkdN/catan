@@ -74,18 +74,30 @@ export type FogVisibility = "shared" | "personal";
 export const FOG_VISIBILITIES: readonly FogVisibility[] = ["shared", "personal"];
 
 /**
- * Selectable board map. `"standard"` is the classic 19-hex Catan island;
- * `"israel"` is a 40-hex board shaped like the country of Israel. Independent
- * of `GameMode` — any map can be played with or without fog of war. Extensible
- * — append new maps here.
+ * Selectable board map.
+ * - `"standard"`     — classic 19-hex Catan island (2-4 players)
+ * - `"bigStandard"`  — 30-hex extended island (2-6 players), the 5-6 player
+ *                      Catan extension shape (rows of 3,4,5,6,5,4,3)
+ * - `"hexagon"`      — pure 37-hex hexagonal island (2-8 players), rows of
+ *                      4,5,6,7,6,5,4
+ * - `"israel"`       — 40-hex board shaped like the country (2-8 players)
+ * Independent of `GameMode` — any map can be played with or without fog of war.
+ * Extensible — append new maps here.
  */
-export type MapVariant = "standard" | "israel";
+export type MapVariant = "standard" | "bigStandard" | "hexagon" | "israel";
 
-export const MAP_VARIANTS: readonly MapVariant[] = ["standard", "israel"];
+export const MAP_VARIANTS: readonly MapVariant[] = [
+  "standard",
+  "bigStandard",
+  "hexagon",
+  "israel",
+];
 
 /** Human-readable lobby label for each board map. */
 export const MAP_VARIANT_LABELS: Record<MapVariant, string> = {
   standard: "Standard",
+  bigStandard: "Standard (5–6)",
+  hexagon: "Hexagon",
   israel: "Israel",
 };
 
@@ -94,11 +106,13 @@ export type PlayerCount = 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 /**
  * The largest player count each board map supports. The standard 19-hex
- * island stays 2–4; the larger 40-hex Israel board seats up to 8. The minimum
- * is always 2.
+ * island stays 2-4; bigStandard 30 hexes seats up to 6; the 37-hex hexagon
+ * and 40-hex Israel seat up to 8. The minimum is always 2.
  */
 export const MAP_MAX_PLAYERS: Record<MapVariant, PlayerCount> = {
   standard: 4,
+  bigStandard: 6,
+  hexagon: 8,
   israel: 8,
 };
 

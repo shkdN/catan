@@ -29,6 +29,52 @@ export const STANDARD_HEX_AXIAL: readonly Axial[] = [
 ] as const
 
 /**
+ * "Big" standard geometry (30 hexes, 7 rows: 3,4,5,6,5,4,3) — the classic
+ * 5-6 player Catan extension shape. A symmetric-ish hexagonal island, the
+ * widest row holds 6 hexes (one more than the 19-hex standard's 5). hexId
+ * is row-major top-to-bottom.
+ */
+export const BIG_STANDARD_HEX_AXIAL: readonly Axial[] = [
+  // r=-3 (3 hexes)
+  { q: 0, r: -3 }, { q: 1, r: -3 }, { q: 2, r: -3 },
+  // r=-2 (4)
+  { q: -1, r: -2 }, { q: 0, r: -2 }, { q: 1, r: -2 }, { q: 2, r: -2 },
+  // r=-1 (5)
+  { q: -2, r: -1 }, { q: -1, r: -1 }, { q: 0, r: -1 }, { q: 1, r: -1 }, { q: 2, r: -1 },
+  // r=0 (6 — widest)
+  { q: -3, r: 0 }, { q: -2, r: 0 }, { q: -1, r: 0 }, { q: 0, r: 0 }, { q: 1, r: 0 }, { q: 2, r: 0 },
+  // r=1 (5)
+  { q: -3, r: 1 }, { q: -2, r: 1 }, { q: -1, r: 1 }, { q: 0, r: 1 }, { q: 1, r: 1 },
+  // r=2 (4)
+  { q: -3, r: 2 }, { q: -2, r: 2 }, { q: -1, r: 2 }, { q: 0, r: 2 },
+  // r=3 (3)
+  { q: -3, r: 3 }, { q: -2, r: 3 }, { q: -1, r: 3 },
+] as const
+
+/**
+ * 37-hex pure hexagon (7 rows: 4,5,6,7,6,5,4). Each side of the hexagonal
+ * island holds 4 hexes — totally symmetric. Larger than bigStandard but with
+ * a single geometric centre at (0,0), which makes rim-fog and the beginner-
+ * style BFS layouts behave nicely. hexId is row-major top-to-bottom.
+ */
+export const HEXAGON_HEX_AXIAL: readonly Axial[] = [
+  // r=-3 (4)
+  { q: 0, r: -3 }, { q: 1, r: -3 }, { q: 2, r: -3 }, { q: 3, r: -3 },
+  // r=-2 (5)
+  { q: -1, r: -2 }, { q: 0, r: -2 }, { q: 1, r: -2 }, { q: 2, r: -2 }, { q: 3, r: -2 },
+  // r=-1 (6)
+  { q: -2, r: -1 }, { q: -1, r: -1 }, { q: 0, r: -1 }, { q: 1, r: -1 }, { q: 2, r: -1 }, { q: 3, r: -1 },
+  // r=0 (7 — widest, centred on (0,0))
+  { q: -3, r: 0 }, { q: -2, r: 0 }, { q: -1, r: 0 }, { q: 0, r: 0 }, { q: 1, r: 0 }, { q: 2, r: 0 }, { q: 3, r: 0 },
+  // r=1 (6)
+  { q: -3, r: 1 }, { q: -2, r: 1 }, { q: -1, r: 1 }, { q: 0, r: 1 }, { q: 1, r: 1 }, { q: 2, r: 1 },
+  // r=2 (5)
+  { q: -3, r: 2 }, { q: -2, r: 2 }, { q: -1, r: 2 }, { q: 0, r: 2 }, { q: 1, r: 2 },
+  // r=3 (4)
+  { q: -3, r: 3 }, { q: -2, r: 3 }, { q: -1, r: 3 }, { q: 0, r: 3 },
+] as const
+
+/**
  * Israel map geometry (40 hexes, 16 rows) — a stylised silhouette of the
  * country, laid out north (r = 0, the Galilee panhandle tip) to south
  * (r = 15, the single-hex Eilat point). hexId is row-major. A single
@@ -165,6 +211,41 @@ export const COLONIST_HARBOR_SIDE: Readonly<Record<number, 'top' | 'bottom' | 'l
 } as const
 
 /**
+ * Big-standard 30-hex map: 9 harbours fanned around the coast (one per
+ * "side" of the elongated hex, alternating generic and resource-specific is
+ * handled by `buildBoardGraph`). Hand-spaced so no two share a settlement
+ * vertex — `validateHarbors` enforces that at graph build time.
+ */
+export const BIG_STANDARD_HARBOR_SPECS: readonly HarborSpec[] = [
+  { q: 0, r: -3, seaDir: 'NW' },  // top-left N coast
+  { q: 2, r: -3, seaDir: 'NE' },  // top-right corner
+  { q: 2, r: -2, seaDir: 'E' },   // upper-east coast
+  { q: 2, r: 0, seaDir: 'SE' },   // east corner
+  { q: 0, r: 2, seaDir: 'SE' },   // lower-east coast
+  { q: -1, r: 3, seaDir: 'SE' },  // bottom-right corner
+  { q: -3, r: 3, seaDir: 'SW' },  // bottom-left corner
+  { q: -3, r: 1, seaDir: 'W' },   // lower-west coast
+  { q: -2, r: -1, seaDir: 'NW' }, // upper-west coast
+]
+
+/**
+ * 37-hex hexagon map: 9 harbours, one near each corner of the hexagonal
+ * coastline and a few mid-edge ones. Symmetric layout: every "side" gets at
+ * least one harbour so no resource-locked region is far from open trade.
+ */
+export const HEXAGON_HARBOR_SPECS: readonly HarborSpec[] = [
+  { q: 0, r: -3, seaDir: 'NW' },  // top-left corner
+  { q: 2, r: -3, seaDir: 'NW' },  // top edge
+  { q: 3, r: -2, seaDir: 'E' },   // upper-east edge
+  { q: 3, r: 0, seaDir: 'E' },    // right corner
+  { q: 1, r: 2, seaDir: 'SE' },   // lower-east edge
+  { q: -1, r: 3, seaDir: 'SE' },  // bottom-right corner
+  { q: -3, r: 3, seaDir: 'SW' },  // bottom-left corner
+  { q: -3, r: 1, seaDir: 'W' },   // lower-west edge
+  { q: -2, r: -1, seaDir: 'NW' }, // upper-west edge
+]
+
+/**
  * Israel harbor placements — the Mediterranean (west) coast plus a single
  * harbor at Eilat on the Red Sea. The eastern side (the Jordan Rift) has no
  * ports. Resolved to edge ids by `buildBoardGraph`; verified that no two land
@@ -204,6 +285,24 @@ export const STANDARD_MAP_DEFINITION: MapDefinition = {
   harbor: { mode: 'fixedEdges', edges: COLONIST_HARBOR_EDGES_CLOCKWISE },
 }
 
+export const BIG_STANDARD_MAP_DEFINITION: MapDefinition = {
+  id: 'bigStandard',
+  hexAxial: BIG_STANDARD_HEX_AXIAL,
+  // r=0 row has 6 hexes (q in -3..2). Centroid sits halfway between q=-1 and
+  // q=0; pick the (-1, 0) hex so the centre is in the wide row, giving rim-
+  // fog a 7-hex starting reveal.
+  centerAxial: { q: -1, r: 0 },
+  harbor: { mode: 'specs', specs: BIG_STANDARD_HARBOR_SPECS },
+}
+
+export const HEXAGON_MAP_DEFINITION: MapDefinition = {
+  id: 'hexagon',
+  hexAxial: HEXAGON_HEX_AXIAL,
+  // True geometric centre of a 37-hex hexagon.
+  centerAxial: { q: 0, r: 0 },
+  harbor: { mode: 'specs', specs: HEXAGON_HARBOR_SPECS },
+}
+
 export const ISRAEL_MAP_DEFINITION: MapDefinition = {
   id: 'israel',
   hexAxial: ISRAEL_HEX_AXIAL,
@@ -214,6 +313,8 @@ export const ISRAEL_MAP_DEFINITION: MapDefinition = {
 
 export const MAP_DEFINITIONS: Record<MapVariant, MapDefinition> = {
   standard: STANDARD_MAP_DEFINITION,
+  bigStandard: BIG_STANDARD_MAP_DEFINITION,
+  hexagon: HEXAGON_MAP_DEFINITION,
   israel: ISRAEL_MAP_DEFINITION,
 }
 

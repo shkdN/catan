@@ -18,6 +18,52 @@ export function numberMultiset(): number[] {
   return [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
 }
 
+/**
+ * Big-standard 30-hex map: scaled-up base mix.
+ * 6 wood, 6 sheep, 6 wheat, 5 brick, 5 ore, 2 desert = 30.
+ */
+export function bigStandardTerrainMultiset(): Terrain[] {
+  return [
+    ...Array(6).fill("wood"),
+    ...Array(6).fill("sheep"),
+    ...Array(6).fill("wheat"),
+    ...Array(5).fill("brick"),
+    ...Array(5).fill("ore"),
+    ...Array(2).fill("desert"),
+  ] as Terrain[];
+}
+
+/** Big-standard map: 28 number tokens for its 28 producing hexes. */
+export function bigStandardNumberMultiset(): number[] {
+  return [
+    2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6,
+    8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12,
+  ];
+}
+
+/**
+ * 37-hex hexagon map: bell-shaped tile mix.
+ * 7 wood, 7 sheep, 7 wheat, 6 brick, 6 ore, 4 desert = 37.
+ */
+export function hexagonTerrainMultiset(): Terrain[] {
+  return [
+    ...Array(7).fill("wood"),
+    ...Array(7).fill("sheep"),
+    ...Array(7).fill("wheat"),
+    ...Array(6).fill("brick"),
+    ...Array(6).fill("ore"),
+    ...Array(4).fill("desert"),
+  ] as Terrain[];
+}
+
+/** Hexagon map: 33 number tokens for its 33 producing hexes. */
+export function hexagonNumberMultiset(): number[] {
+  return [
+    2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6,
+    8, 8, 8, 8, 9, 9, 9, 9, 10, 10, 10, 10, 11, 11, 11, 12, 12,
+  ];
+}
+
 /** Israel map: 40 tiles — 7 wood, 7 sheep, 8 wheat, 7 brick, 7 ore, 4 desert. */
 export function israelTerrainMultiset(): Terrain[] {
   return [
@@ -235,13 +281,29 @@ export function assignNumbers(
   return number;
 }
 
-/** Standard map: shuffle the 19-tile multiset, then place number tokens. */
-function generateStandardRandomBoard(graph: BoardGraph, rng: () => number): GeneratedBoard {
-  const tiles = terrainMultiset();
+/**
+ * Generic random-terrain board: shuffle a terrain multiset onto the hexes,
+ * then place number tokens with the no-adjacent-red-tokens rule. Used by
+ * any map that doesn't have its own themed/fixed layout (so: standard,
+ * bigStandard, hexagon — and Israel's "random" mode reuses the same shape
+ * via `israelTerrainMultiset` + `israelNumberMultiset`).
+ */
+function generateRandomBoard(
+  graph: BoardGraph,
+  rng: () => number,
+  terrainBag: readonly Terrain[],
+  numberBag: readonly number[],
+): GeneratedBoard {
+  if (terrainBag.length !== graph.hexCount) {
+    throw new Error(
+      `terrain multiset has ${terrainBag.length} tiles but map has ${graph.hexCount} hexes`,
+    );
+  }
+  const tiles = [...terrainBag];
   shuffleInPlace(tiles, rng);
   const terrain: Terrain[] = Array(graph.hexCount).fill("desert");
   for (let i = 0; i < graph.hexCount; i++) terrain[i] = tiles[i]!;
-  const number = assignNumbers(graph, rng, terrain, numberMultiset());
+  const number = assignNumbers(graph, rng, terrain, numberBag);
   return { terrain, number, robberHex: terrain.findIndex((t) => t === "desert") };
 }
 
@@ -308,10 +370,17 @@ export function generateBoard(
   if (opts.mapVariant === "israel") {
     return generateIsraelBoard(graph, rng, opts.terrainMode ?? "random");
   }
+  if (opts.mapVariant === "bigStandard") {
+    return generateRandomBoard(graph, rng, bigStandardTerrainMultiset(), bigStandardNumberMultiset());
+  }
+  if (opts.mapVariant === "hexagon") {
+    return generateRandomBoard(graph, rng, hexagonTerrainMultiset(), hexagonNumberMultiset());
+  }
+  // Standard map: only it supports the fixed "beginner" ring layout.
   if (opts.beginnerMap) {
     return generateBeginnerBoard(graph);
   }
-  return generateStandardRandomBoard(graph, rng);
+  return generateRandomBoard(graph, rng, terrainMultiset(), numberMultiset());
 }
 
 /** Harbor-only rates touching this vertex (settlements/cities count). */

@@ -59,6 +59,61 @@ const PREVIEW_PLACEMENTS: Record<MapVariant, { viewer: Placement; opponent: Plac
       ],
     },
   },
+  bigStandard: {
+    // Rows: 3 (h0-2), 4 (h3-6), 5 (h7-11), 6 (h12-17), 5 (h18-22),
+    // 4 (h23-26), 3 (h27-29). Mirror the standard placement: viewer on the
+    // top row, opponent on the bottom row — both outer rows are 3 hexes
+    // wide, same as the standard map, so the placement reuses the same
+    // corner/side indices.
+    viewer: {
+      settlements: [
+        { hex: 0, corner: 0 }, // NE vertex of top-left hex (shared with hex 1). Touches {0, 1}
+        { hex: 2, corner: 4 }, // NW vertex of top-right hex (shared with hex 1). Touches {1, 2}
+      ],
+      roads: [
+        { hex: 0, side: 0 }, // E edge of hex 0 — between hex 0 and hex 1
+        { hex: 2, side: 4 }, // NW edge of hex 2 — coastline off settlement 2
+        { hex: 0, side: 1 }, // SE edge of hex 0 — chain road, uncovers hex 4 in r=-2 row
+      ],
+    },
+    opponent: {
+      settlements: [
+        { hex: 27, corner: 1 }, // SE vertex of bottom-left hex (shared with hex 28). Touches {27, 28}
+        { hex: 29, corner: 3 }, // SW vertex of bottom-right hex (shared with hex 28). Touches {28, 29}
+      ],
+      roads: [
+        { hex: 27, side: 0 }, // E edge of hex 27 — between hex 27 and hex 28
+        { hex: 29, side: 3 }, // W edge of hex 29 — between hex 28 and hex 29
+      ],
+    },
+  },
+  hexagon: {
+    // Rows: 4 (h0-3), 5 (h4-8), 6 (h9-14), 7 (h15-21), 6 (h22-27),
+    // 5 (h28-32), 4 (h33-36). Top row is 4 hexes wide so the second viewer
+    // settlement sits on hex 3 (one further right than the standard map's
+    // hex 2). Opponent uses the symmetric bottom row.
+    viewer: {
+      settlements: [
+        { hex: 0, corner: 0 }, // NE vertex of top-left hex (shared with hex 1). Touches {0, 1}
+        { hex: 3, corner: 4 }, // NW vertex of top-right hex (shared with hex 2). Touches {2, 3}
+      ],
+      roads: [
+        { hex: 0, side: 0 }, // E edge of hex 0
+        { hex: 3, side: 4 }, // NW edge of hex 3 — coastline off settlement 2
+        { hex: 0, side: 1 }, // SE edge of hex 0 — chain, uncovers hex 5 in r=-2 row
+      ],
+    },
+    opponent: {
+      settlements: [
+        { hex: 33, corner: 1 }, // SE vertex of bottom-left hex (shared with hex 34). Touches {33, 34}
+        { hex: 36, corner: 3 }, // SW vertex of bottom-right hex (shared with hex 35). Touches {35, 36}
+      ],
+      roads: [
+        { hex: 33, side: 0 }, // E edge of hex 33
+        { hex: 36, side: 3 }, // W edge of hex 36
+      ],
+    },
+  },
   israel: {
     // Hex IDs run row-major north → south. Hex 19 is the centroid; the
     // Galilee sits roughly 4-10, the Negev 25-32.
