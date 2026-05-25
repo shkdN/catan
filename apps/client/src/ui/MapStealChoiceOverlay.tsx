@@ -10,6 +10,7 @@ type Props = {
   stealTargets: number[];
   playerNames: string[];
   playerColorIndices?: PlayerColorIndex[];
+  playerHandSizes: number[];
   send: (c: GameCommand) => void;
 };
 
@@ -19,6 +20,7 @@ export function MapStealChoiceOverlay({
   stealTargets,
   playerNames,
   playerColorIndices,
+  playerHandSizes,
   send,
 }: Props) {
   if (game.phase !== "ROBBER_STEAL" || !active || stealTargets.length === 0) return null;
@@ -49,16 +51,19 @@ export function MapStealChoiceOverlay({
           {stealTargets.map((t) => {
             const nm = playerNames[t] ?? `Player ${t}`;
             const color = PLAYER_ACCENT[colorSlotForPlayer(t, playerColorIndices)]!;
+            const hasCards = (playerHandSizes[t] ?? 0) > 0;
             return (
               <motion.button
                 key={t}
                 type="button"
                 className="map-steal-choice"
-                style={{ borderColor: color }}
+                style={{ borderColor: hasCards ? color : undefined, opacity: hasCards ? 1 : 0.4 }}
+                disabled={!hasCards}
                 onClick={() => send({ type: "CHOOSE_STEAL_TARGET", victimPlayerIndex: t })}
-                whileTap={{ scale: 0.97 }}
-                whileHover={{ scale: 1.01 }}
+                whileTap={hasCards ? { scale: 0.97 } : undefined}
+                whileHover={hasCards ? { scale: 1.01 } : undefined}
                 transition={{ duration: 0.2 }}
+                title={hasCards ? undefined : "No cards to steal"}
               >
                 <span className="map-steal-choice-avatar" style={{ backgroundColor: `${color}22`, color }} aria-hidden>
                   <User size={15} strokeWidth={2.1} />

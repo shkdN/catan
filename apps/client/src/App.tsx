@@ -2133,6 +2133,7 @@ export default function PlayApp() {
                       stealTargets={stealTargets}
                       playerNames={namesForRoster}
                       playerColorIndices={playerColorIndices}
+                      playerHandSizes={playerHandSizes}
                       send={send}
                     />
                   ) : null}
