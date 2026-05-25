@@ -452,7 +452,7 @@ export function canMaritime(
 
   const { twoForOne, threeForOne } = playerHarborPrivileges(graph, settlements, cities, playerIndex);
   if (givePerTake === 2) return twoForOne.has(give);
-  if (givePerTake === 3) return threeForOne;
-  if (givePerTake === 4) return true;
+  if (givePerTake === 3) return threeForOne && !twoForOne.has(give);
+  if (givePerTake === 4) return !threeForOne && !twoForOne.has(give);
   return false;
 }

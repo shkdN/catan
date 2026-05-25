@@ -803,13 +803,18 @@ export function applyCommand(
       };
     if (!canPay(s.resources[playerIndex], cmd.give as Record<Resource, number>))
       return { ok: false, error: "Cannot offer" };
+    const autoRejected: number[] = [];
+    for (let p = 0; p < s.playerCount; p++) {
+      if (p === playerIndex) continue;
+      if (!canPay(s.resources[p], cmd.want as Record<Resource, number>)) autoRejected.push(p);
+    }
     s.tradeOffer = {
       kind: "broadcast",
       from: playerIndex,
       give: cmd.give,
       want: cmd.want,
       accepted: [],
-      rejected: [],
+      rejected: autoRejected,
     };
     return { ok: true, value: { state: s } };
   }
