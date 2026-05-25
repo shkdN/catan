@@ -1,22 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import type { GameState } from "@catan/engine";
-import { DiceDisplay } from "./ui/DiceDisplay";
+import { memo, useCallback, useEffect, useRef, type ReactNode } from "react";
 
 type Props = {
   children: ReactNode;
-  game: GameState;
-  viewerIsActive: boolean;
-  viewerIndex: number;
-  onRollDice: () => void;
-  onKnightBeforeRoll: () => void;
+  dice: ReactNode;
+  onDragActiveChange?: (dragging: boolean) => void;
 };
 
 const ZOOM_MIN = 0.42;
 const ZOOM_MAX = 2.4;
 const ZOOM_STEP = 0.09;
-/** Pixels moved before treating pointer gesture as pan (not a map click). */
 const PAN_SLOP = 8;
-/** Ignore accidental map clicks immediately after a pan. */
 const SUPPRESS_CLICK_MS = 380;
 
 function applyTransform(el: HTMLElement | null, x: number, y: number, zoom: number) {
@@ -24,20 +17,22 @@ function applyTransform(el: HTMLElement | null, x: number, y: number, zoom: numb
   el.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${zoom})`;
 }
 
-export function BoardCanvas({
-  children,
-  game,
-  viewerIsActive,
-  viewerIndex,
-  onRollDice,
-  onKnightBeforeRoll,
-}: Props) {
+function clampPan(px: number, py: number, zoom: number, w: number, h: number) {
+  const maxX = (w * (Math.abs(zoom - 1) + zoom + 1)) / 4;
+  const maxY = (h * (Math.abs(zoom - 1) + zoom + 1)) / 4;
+  return {
+    x: Math.max(-maxX, Math.min(maxX, px)),
+    y: Math.max(-maxY, Math.min(maxY, py)),
+  };
+}
+
+function BoardCanvasInner({ children, dice, onDragActiveChange }: Props) {
   const outerRef = useRef<HTMLDivElement>(null);
   const panLayerRef = useRef<HTMLDivElement>(null);
-  const [zoom, setZoom] = useState(1);
   const panRef = useRef({ x: 0, y: 0 });
   const zoomRef = useRef(1);
   const suppressClickUntil = useRef(0);
+  const panRafRef = useRef(0);
   const panSession = useRef<{
     pointerId: number;
     startClientX: number;
@@ -45,15 +40,40 @@ export function BoardCanvas({
     origPanX: number;
     origPanY: number;
     dragging: boolean;
-    /** Only set after movement exceeds slop so simple taps reach the board SVG. */
     captureActive: boolean;
   } | null>(null);
 
-  // Re-apply transform whenever zoom (React state) changes.
-  useEffect(() => {
-    zoomRef.current = zoom;
-    applyTransform(panLayerRef.current, panRef.current.x, panRef.current.y, zoom);
-  }, [zoom]);
+  const setPanDragging = useCallback(
+    (active: boolean) => {
+      panLayerRef.current?.classList.toggle("board-canvas-panlayer--dragging", active);
+      onDragActiveChange?.(active);
+    },
+    [onDragActiveChange],
+  );
+
+  const flushPanTransform = useCallback(() => {
+    panRafRef.current = 0;
+    const { x, y } = panRef.current;
+    applyTransform(panLayerRef.current, x, y, zoomRef.current);
+  }, []);
+
+  const schedulePanTransform = useCallback(() => {
+    if (panRafRef.current) return;
+    panRafRef.current = requestAnimationFrame(flushPanTransform);
+  }, [flushPanTransform]);
+
+  const applyZoom = useCallback(
+    (nextZoom: number) => {
+      zoomRef.current = nextZoom;
+      const outer = outerRef.current;
+      const w = outer?.offsetWidth ?? 0;
+      const h = outer?.offsetHeight ?? 0;
+      const c = clampPan(panRef.current.x, panRef.current.y, nextZoom, w, h);
+      panRef.current = c;
+      applyTransform(panLayerRef.current, c.x, c.y, nextZoom);
+    },
+    [],
+  );
 
   useEffect(() => {
     const el = outerRef.current;
@@ -61,17 +81,17 @@ export function BoardCanvas({
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const dir = e.deltaY > 0 ? -1 : 1;
-      setZoom((z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z + dir * ZOOM_STEP)));
+      const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoomRef.current + dir * ZOOM_STEP));
+      applyZoom(next);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, []);
+  }, [applyZoom]);
 
   const resetView = useCallback(() => {
     panRef.current = { x: 0, y: 0 };
-    applyTransform(panLayerRef.current, 0, 0, 1);
-    setZoom(1);
-  }, []);
+    applyZoom(1);
+  }, [applyZoom]);
 
   const onPanPointerDown = useCallback((e: React.PointerEvent) => {
     if (e.button !== 0) return;
@@ -88,43 +108,59 @@ export function BoardCanvas({
     };
   }, []);
 
-  const onPanPointerMove = useCallback((e: React.PointerEvent) => {
-    const s = panSession.current;
-    if (!s || e.pointerId !== s.pointerId) return;
-    const dx = e.clientX - s.startClientX;
-    const dy = e.clientY - s.startClientY;
-    if (!s.dragging) {
-      if (dx * dx + dy * dy < PAN_SLOP * PAN_SLOP) return;
-      s.dragging = true;
-      const el = e.currentTarget as HTMLElement;
-      try {
-        el.setPointerCapture(e.pointerId);
-        s.captureActive = true;
-      } catch {
-        /* ignore */
+  const onPanPointerMove = useCallback(
+    (e: React.PointerEvent) => {
+      const s = panSession.current;
+      if (!s || e.pointerId !== s.pointerId) return;
+      const dx = e.clientX - s.startClientX;
+      const dy = e.clientY - s.startClientY;
+      if (!s.dragging) {
+        if (dx * dx + dy * dy < PAN_SLOP * PAN_SLOP) return;
+        s.dragging = true;
+        setPanDragging(true);
+        const el = e.currentTarget as HTMLElement;
+        try {
+          el.setPointerCapture(e.pointerId);
+          s.captureActive = true;
+        } catch {
+          /* ignore */
+        }
       }
-    }
-    const nx = s.origPanX + dx;
-    const ny = s.origPanY + dy;
-    panRef.current = { x: nx, y: ny };
-    applyTransform(panLayerRef.current, nx, ny, zoomRef.current);
-  }, []);
+      const outer = outerRef.current;
+      const w = outer?.offsetWidth ?? 0;
+      const h = outer?.offsetHeight ?? 0;
+      panRef.current = clampPan(s.origPanX + dx, s.origPanY + dy, zoomRef.current, w, h);
+      schedulePanTransform();
+    },
+    [schedulePanTransform, setPanDragging],
+  );
 
-  const endPanSession = useCallback((e: React.PointerEvent) => {
-    const s = panSession.current;
-    if (!s || e.pointerId !== s.pointerId) return;
-    const wasDragging = s.dragging;
-    const hadCapture = s.captureActive;
-    panSession.current = null;
-    if (hadCapture) {
-      try {
-        (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
-      } catch {
-        /* ignore */
+  const endPanSession = useCallback(
+    (e: React.PointerEvent) => {
+      const s = panSession.current;
+      if (!s || e.pointerId !== s.pointerId) return;
+      const wasDragging = s.dragging;
+      const hadCapture = s.captureActive;
+      panSession.current = null;
+      if (panRafRef.current) {
+        cancelAnimationFrame(panRafRef.current);
+        panRafRef.current = 0;
       }
-    }
-    if (wasDragging) suppressClickUntil.current = Date.now() + SUPPRESS_CLICK_MS;
-  }, []);
+      if (hadCapture) {
+        try {
+          (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+        } catch {
+          /* ignore */
+        }
+      }
+      if (wasDragging) {
+        setPanDragging(false);
+        flushPanTransform();
+        suppressClickUntil.current = Date.now() + SUPPRESS_CLICK_MS;
+      }
+    },
+    [flushPanTransform, setPanDragging],
+  );
 
   const onOuterClickCapture = useCallback((e: React.MouseEvent) => {
     if (Date.now() < suppressClickUntil.current) {
@@ -133,23 +169,21 @@ export function BoardCanvas({
     }
   }, []);
 
-  const diceA = game.dice?.[0] ?? null;
-  const diceB = game.dice?.[1] ?? null;
-  const showRoll = game.phase === "PRE_ROLL" && viewerIsActive && game.activePlayer === viewerIndex;
-  const hasKnight =
-    game.devHands[viewerIndex]?.some((c) => c.kind === "knight") ?? false;
-  const canKnightBefore =
-    showRoll && !game.devPlayedThisTurn && hasKnight;
-  const yourTurn = viewerIsActive && game.activePlayer === viewerIndex && game.phase !== "ENDED";
-  const rollGlow = yourTurn && game.phase === "PRE_ROLL";
+  const zoomIn = useCallback(() => {
+    applyZoom(Math.min(ZOOM_MAX, zoomRef.current + ZOOM_STEP));
+  }, [applyZoom]);
+
+  const zoomOut = useCallback(() => {
+    applyZoom(Math.max(ZOOM_MIN, zoomRef.current - ZOOM_STEP));
+  }, [applyZoom]);
 
   return (
     <div className="board-canvas-outer" ref={outerRef} onClickCapture={onOuterClickCapture}>
       <div className="board-canvas-toolbar">
-        <button type="button" className="board-canvas-tool" onClick={() => setZoom((z) => Math.min(ZOOM_MAX, z + ZOOM_STEP))} title="Zoom in">
+        <button type="button" className="board-canvas-tool" onClick={zoomIn} title="Zoom in">
           +
         </button>
-        <button type="button" className="board-canvas-tool" onClick={() => setZoom((z) => Math.max(ZOOM_MIN, z - ZOOM_STEP))} title="Zoom out">
+        <button type="button" className="board-canvas-tool" onClick={zoomOut} title="Zoom out">
           −
         </button>
         <button type="button" className="board-canvas-tool" onClick={resetView} title="Reset pan & zoom">
@@ -167,34 +201,9 @@ export function BoardCanvas({
       >
         <div className="board-canvas-boardslot">{children}</div>
       </div>
-
-      <div
-        className="board-dice-fixed"
-        onWheel={(e) => e.stopPropagation()}
-        onPointerDown={(e) => e.stopPropagation()}
-      >
-        <div className="board-dice-stack">
-          {canKnightBefore && (
-            <button type="button" className="btn-knight-preroll board-dice-knight" onClick={() => onKnightBeforeRoll()}>
-              Knight first
-            </button>
-          )}
-          {showRoll ? (
-            <button
-              type="button"
-              className={`board-dice-roll-hit${rollGlow ? " board-dice-roll-hit--glow" : ""}`}
-              onClick={() => onRollDice()}
-              title="Roll dice"
-            >
-              <DiceDisplay a={diceA} b={diceB} />
-            </button>
-          ) : (
-            <div className={`board-dice-static${yourTurn ? " board-dice-static--your-turn" : ""}`}>
-              <DiceDisplay a={diceA} b={diceB} />
-            </div>
-          )}
-        </div>
-      </div>
+      {dice}
     </div>
   );
 }
+
+export const BoardCanvas = memo(BoardCanvasInner);

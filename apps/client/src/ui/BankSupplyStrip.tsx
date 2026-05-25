@@ -22,8 +22,9 @@ export function BankSupplyStrip({ bank, devDeckRemaining, bankDelta, devDeckDelt
           const d = bankDelta?.[r] ?? 0;
           const cellFlash =
             d < 0 ? " bank-strip-cell--flash-out" : d > 0 ? " bank-strip-cell--flash-in" : "";
+          const emptyClass = n === 0 ? " bank-strip-cell--empty" : "";
           return (
-            <div key={r} className={`bank-strip-cell${cellFlash}`} title={r}>
+            <div key={r} className={`bank-strip-cell${cellFlash}${emptyClass}`} title={r}>
               <span className="bank-strip-count">{n}</span>
               <ResourceStack
                 resource={r}

@@ -74,32 +74,46 @@ export type FogVisibility = "shared" | "personal";
 export const FOG_VISIBILITIES: readonly FogVisibility[] = ["shared", "personal"];
 
 /**
- * Selectable board map. `"standard"` is the classic 19-hex Catan island;
- * `"israel"` is a 40-hex board shaped like the country of Israel. Independent
- * of `GameMode` — any map can be played with or without fog of war. Extensible
- * — append new maps here.
+ * Selectable board map.
+ * - `"standard"`     — classic 19-hex Catan island (2-4 players)
+ * - `"bigStandard"`  — 30-hex extended island (2-6 players), the 5-6 player
+ *                      Catan extension shape (rows of 3,4,5,6,5,4,3)
+ * - `"hexagon"`      — pure 37-hex hexagonal island (2-8 players), rows of
+ *                      4,5,6,7,6,5,4
+ * - `"israel"`       — 40-hex board shaped like the country (2-8 players)
+ * Independent of `GameMode` — any map can be played with or without fog of war.
+ * Extensible — append new maps here.
  */
-export type MapVariant = "standard" | "israel";
+export type MapVariant = "standard" | "bigStandard" | "hexagon" | "israel";
 
-export const MAP_VARIANTS: readonly MapVariant[] = ["standard", "israel"];
+export const MAP_VARIANTS: readonly MapVariant[] = [
+  "standard",
+  "bigStandard",
+  "hexagon",
+  "israel",
+];
 
 /** Human-readable lobby label for each board map. */
 export const MAP_VARIANT_LABELS: Record<MapVariant, string> = {
   standard: "Standard",
+  bigStandard: "Standard (5–6)",
+  hexagon: "Hexagon",
   israel: "Israel",
 };
 
-/** Players a game can seat. 5–6 are only offered on larger maps — see MAP_MAX_PLAYERS. */
-export type PlayerCount = 2 | 3 | 4 | 5 | 6;
+/** Players a game can seat. 5+ are only offered on larger maps — see MAP_MAX_PLAYERS. */
+export type PlayerCount = 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 /**
  * The largest player count each board map supports. The standard 19-hex
- * island stays 2–4; the larger Israel board seats up to 6. The minimum is
- * always 2.
+ * island stays 2-4; bigStandard 30 hexes seats up to 6; the 37-hex hexagon
+ * and 40-hex Israel seat up to 8. The minimum is always 2.
  */
 export const MAP_MAX_PLAYERS: Record<MapVariant, PlayerCount> = {
   standard: 4,
-  israel: 6,
+  bigStandard: 6,
+  hexagon: 8,
+  israel: 8,
 };
 
 /**
@@ -292,6 +306,17 @@ export type ActionHint =
   | {
       /** "Crazy numbers": the board's number tokens were re-shuffled mid-game. */
       kind: "numbersShuffled";
+    }
+  | {
+      /**
+       * A knight dev card was just played. Drives the knight-flight overlay:
+       * a knight icon flies from the player's roster card to `targetHex` (the
+       * robber's pre-move position); the existing robber slide carries the
+       * robber onward after MOVE_ROBBER lands.
+       */
+      kind: "playKnight";
+      player: number;
+      targetHex: number;
     };
 
 export type WireServerMessage =
@@ -315,6 +340,10 @@ export type WireServerMessage =
       roomMapVariant?: MapVariant;
       /** Lobby only: host’s selected Israel terrain layout for START_GAME. */
       roomTerrainMode?: TerrainMode;
+      /** Lobby only: host’s "Crazy numbers" toggle. */
+      roomCrazyNumbers?: boolean;
+      /** Lobby only: host’s "Crazy numbers" reshuffle interval (turns between shuffles). */
+      roomCrazyNumbersEvery?: number;
       /** Lobby and in-game: time limit for rolling (PRE_ROLL), or null for none. */
       roomRollPhaseSecondsPerTurn?: number | null;
       /** Lobby and in-game: time limit for the main phase (MAIN), or null for none. */
@@ -392,6 +421,7 @@ export type WireClientMessage =
   | { type: "SET_ROOM_FOG_VISIBILITY"; fogVisibility: FogVisibility }
   | { type: "SET_ROOM_MAP_VARIANT"; mapVariant: MapVariant }
   | { type: "SET_ROOM_TERRAIN_MODE"; terrainMode: TerrainMode }
+  | { type: "SET_ROOM_CRAZY_NUMBERS"; crazyNumbers: boolean; crazyNumbersEvery: number }
   | {
       type: "SET_ROOM_PHASE_TIMERS";
       rollPhaseSecondsPerTurn: number | null;

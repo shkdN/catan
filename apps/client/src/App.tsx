@@ -41,16 +41,26 @@ import {
 } from "@catan/engine";
 import Board from "./Board";
 import { BoardCanvas } from "./BoardCanvas";
-import { deriveGameLogEvents, logEntryToPlainText, type LogEntry } from "./gameLogEvents";
+import { BoardCanvasDice } from "./BoardCanvasDice";
+import { deriveGameLogEvents, type LogEntry } from "./gameLogEvents";
 import { emptyResourceBag } from "./tradeDraft";
 import { AppShell } from "./ui/AppShell";
 import { BankSupplyStrip } from "./ui/BankSupplyStrip";
-import { DevCheatPanel } from "./ui/DevCheatPanel";
+import { DevCheatPanel, type AnimationTriggers } from "./ui/DevCheatPanel";
 import { GameDockBottomBar } from "./ui/GameDockBottomBar";
 import { GameEventLog } from "./ui/GameEventLog";
 import { AppToast } from "./ui/AppToast";
-import { MapGameToast, type MapToast } from "./ui/MapGameToast";
 import { CardFlyOverlay } from "./ui/CardFlyOverlay";
+import { KnightFlightOverlay } from "./ui/KnightFlightOverlay";
+import { MapYourTurnFlash } from "./ui/MapYourTurnFlash";
+import { MapPhaseSweep } from "./ui/MapPhaseSweep";
+import { MatchStartOverlay } from "./ui/MatchStartOverlay";
+import { CitySparklesOverlay } from "./ui/CitySparklesOverlay";
+import { DevCardPlayOverlay, type DevCardPlayTrigger } from "./ui/DevCardPlayOverlay";
+import { AwardTakeoverOverlay, type AwardTakeoverTrigger } from "./ui/AwardTakeoverOverlay";
+import { WinCelebrationOverlay } from "./ui/WinCelebrationOverlay";
+import { DevCardRevealOverlay } from "./ui/DevCardRevealOverlay";
+import type { DevCardKind } from "@catan/shared";
 import { resolveEndpoint, resolveFlightPoints } from "./ui/cardFlight/resolveFlightPoints";
 import { useCardFlightManager } from "./ui/cardFlight/useCardFlightManager";
 import { MapDiscardOverlay } from "./ui/MapDiscardOverlay";
@@ -85,14 +95,6 @@ const SOCKET_URL =
 
 const PLAYER_NAME_STORAGE_KEY = "islandMatchPlayerName";
 const MAP_THEME_STORAGE_KEY = "islandMatchMapTheme";
-
-const MAP_TOAST_STICKY_DISCARD_WAIT_ID = "map-toast-discard-wait";
-const MAP_TOAST_STICKY_ROBBER_WAIT_ID = "map-toast-robber-wait";
-
-const MAP_TOAST_STICKY_IDS = new Set([
-  MAP_TOAST_STICKY_DISCARD_WAIT_ID,
-  MAP_TOAST_STICKY_ROBBER_WAIT_ID,
-]);
 
 function readStoredPlayerName(): string | null {
   try {
@@ -196,12 +198,12 @@ export default function PlayApp() {
   const [yop, setYop] = useState<[Resource, Resource]>(["wheat", "wheat"]);
   const [gameLog, setGameLog] = useState<LogEntry[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatEntry[]>([]);
-  const [mapToasts, setMapToasts] = useState<MapToast[]>([]);
   const [winEndModalDismissed, setWinEndModalDismissed] = useState(false);
-  const mapToastTimersRef = useRef<Map<string, number>>(new Map());
   const prevGameRef = useRef<GameState | null>(null);
   const gameRef = useRef<GameState | null>(null);
   const boardSvgRef = useRef<SVGSVGElement>(null);
+  const boardDraggingRef = useRef(false);
+  const pendingGameRef = useRef<GameState | null>(null);
   gameRef.current = game;
   const prevBuildCountsRef = useRef<{
     v: number;
@@ -219,119 +221,80 @@ export default function PlayApp() {
     /** Set for the "swap" animation — sources[h] = hex this chit's number came from. */
     sources?: number[];
   } | null>(null);
+  // Knight-play flourish trigger — set when a `playKnight` ActionHint arrives,
+  // cleared when the overlay finishes its flight.
+  const [knightFlight, setKnightFlight] = useState<{
+    player: number;
+    targetHex: number;
+    version: number;
+  } | null>(null);
+  // One-shot overlay triggers — non-null while the overlay animates, the
+  // overlay clears via onDone. The numeric value is a re-mount nonce so
+  // back-to-back triggers replay cleanly.
+  const [yourTurnFlash, setYourTurnFlash] = useState<number | null>(null);
+  const [phaseSweep, setPhaseSweep] = useState<{ label: string; trigger: number } | null>(null);
+  const [matchStart, setMatchStart] = useState<number | null>(null);
+  const [citySparkle, setCitySparkle] = useState<{ vertex: number; version: number } | null>(
+    null,
+  );
+  const [devCardReveal, setDevCardReveal] = useState<{
+    devKind: DevCardKind;
+    version: number;
+  } | null>(null);
+  const [devCardPlay, setDevCardPlay] = useState<DevCardPlayTrigger | null>(null);
+  const [awardTakeover, setAwardTakeover] = useState<AwardTakeoverTrigger | null>(null);
+  /** Holds the "you/X wins!" pre-modal banner; cleared after the delay so the modal can take over. */
+  const [winOverlay, setWinOverlay] = useState<{
+    winnerName: string;
+    version: number;
+    youWon: boolean;
+  } | null>(null);
+  /**
+   * Latched at the moment we detect a winner so the win banner can wait for any
+   * dev-card / award / card-flight animations from the winning play to finish
+   * before the banner (and the modal that follows it) takes over the screen.
+   */
+  const [pendingWinner, setPendingWinner] = useState<{
+    winner: number;
+    viewerSeat: number;
+    version: number;
+  } | null>(null);
+  /** False until the win-overlay's hold elapses, gating when the win modal is allowed to mount. */
+  const [winModalReady, setWinModalReady] = useState(false);
+  const winOverlayTimerRef = useRef<number | null>(null);
+
+  const winnerKey = game?.winner ?? null;
+  useEffect(() => {
+    // No winner yet (or game cleared): scrub all win-related state so the next
+    // game starts fresh — the overlay/modal only matter when winner !== null.
+    if (winnerKey === null) {
+      if (winOverlayTimerRef.current != null) {
+        window.clearTimeout(winOverlayTimerRef.current);
+        winOverlayTimerRef.current = null;
+      }
+      setWinOverlay(null);
+      setPendingWinner(null);
+      setWinModalReady(false);
+      setWinEndModalDismissed(false);
+      return;
+    }
+    // Mid-game-join (no prior game state seen) — the diff effect can't catch a
+    // null→non-null transition because there is no `prev`, so skip the overlay
+    // and mount the modal immediately. Live-win cases always have a prev game
+    // state, so the pendingWinner gate (further below) drives the
+    // animations → overlay → timer → modal sequence and we must NOT flip the
+    // ready flag here. Using `prevGameRef.current` rather than reading
+    // `pendingWinner` avoids a stale-closure race where this effect was
+    // scheduled before the layout-effect latched the pendingWinner.
+    if (prevGameRef.current !== null) return;
+    setWinModalReady(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [winnerKey]);
+  const yourTurnPrevRef = useRef<number | null>(null);
+  const phaseSweepPrevRef = useRef<string | null>(null);
+  const matchStartFiredRef = useRef(false);
   const cardFlights = useCardFlightManager();
   const visualDeltasTimeoutRef = useRef<number | null>(null);
-
-  const dismissMapToast = useCallback(() => {
-    mapToastTimersRef.current.forEach((t) => window.clearTimeout(t));
-    mapToastTimersRef.current.clear();
-    setMapToasts([]);
-  }, []);
-
-  const showMapToast = useCallback(
-    (
-      text: string,
-      tone: "steal" | "error" | "info",
-      opts?: { stickyUntilDiscardPhaseEnds?: boolean; stickyUntilRobberMoved?: boolean },
-    ) => {
-      if (opts?.stickyUntilDiscardPhaseEnds) {
-        const id = MAP_TOAST_STICKY_DISCARD_WAIT_ID;
-        const existing = mapToastTimersRef.current.get(id);
-        if (existing != null) {
-          window.clearTimeout(existing);
-          mapToastTimersRef.current.delete(id);
-        }
-        const toast: MapToast = { id, text, tone };
-        setMapToasts((prev) => {
-          const rest = prev.filter((t) => t.id !== id);
-          return [...rest, toast].slice(-3);
-        });
-        return;
-      }
-      if (opts?.stickyUntilRobberMoved) {
-        const id = MAP_TOAST_STICKY_ROBBER_WAIT_ID;
-        const existing = mapToastTimersRef.current.get(id);
-        if (existing != null) {
-          window.clearTimeout(existing);
-          mapToastTimersRef.current.delete(id);
-        }
-        const toast: MapToast = { id, text, tone };
-        setMapToasts((prev) => {
-          const rest = prev.filter((t) => t.id !== id);
-          return [...rest, toast].slice(-3);
-        });
-        return;
-      }
-      const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-      const toast: MapToast = { id, text, tone };
-      setMapToasts((prev) => {
-        const sticky = prev.filter((t) => MAP_TOAST_STICKY_IDS.has(t.id));
-        const rest = prev.filter((t) => !MAP_TOAST_STICKY_IDS.has(t.id));
-        const cap = Math.max(0, 3 - sticky.length);
-        return [...rest, toast].slice(-cap).concat(sticky);
-      });
-      const timer = window.setTimeout(() => {
-        setMapToasts((prev) => prev.filter((t) => t.id !== id));
-        const h = mapToastTimersRef.current.get(id);
-        if (h != null) window.clearTimeout(h);
-        mapToastTimersRef.current.delete(id);
-      }, 4500);
-      mapToastTimersRef.current.set(id, timer);
-    },
-    [],
-  );
-
-  const showMapToastRef = useRef(showMapToast);
-  showMapToastRef.current = showMapToast;
-
-  useEffect(() => {
-    if (!game) {
-      setMapToasts((prev) => prev.filter((t) => !MAP_TOAST_STICKY_IDS.has(t.id)));
-      for (const sid of MAP_TOAST_STICKY_IDS) {
-        const h = mapToastTimersRef.current.get(sid);
-        if (h != null) {
-          window.clearTimeout(h);
-          mapToastTimersRef.current.delete(sid);
-        }
-      }
-      return;
-    }
-    if (game.phase === "DISCARD") return;
-    setMapToasts((prev) => prev.filter((t) => t.id !== MAP_TOAST_STICKY_DISCARD_WAIT_ID));
-    const t = mapToastTimersRef.current.get(MAP_TOAST_STICKY_DISCARD_WAIT_ID);
-    if (t != null) {
-      window.clearTimeout(t);
-      mapToastTimersRef.current.delete(MAP_TOAST_STICKY_DISCARD_WAIT_ID);
-    }
-  }, [game, game?.phase]);
-
-  const hasGame = game != null;
-  const robberWaitPhase = game?.phase;
-  const robberWaitActive = game?.activePlayer;
-  useEffect(() => {
-    if (!hasGame) {
-      setMapToasts((prev) => prev.filter((t) => t.id !== MAP_TOAST_STICKY_ROBBER_WAIT_ID));
-      const h = mapToastTimersRef.current.get(MAP_TOAST_STICKY_ROBBER_WAIT_ID);
-      if (h != null) {
-        window.clearTimeout(h);
-        mapToastTimersRef.current.delete(MAP_TOAST_STICKY_ROBBER_WAIT_ID);
-      }
-      return;
-    }
-    if (robberWaitPhase === "ROBBER_MOVE" && robberWaitActive != null) {
-      const playerName = playerNames[robberWaitActive] ?? `Player ${robberWaitActive}`;
-      showMapToastRef.current(`waiting for ${playerName} to move the robber`, "info", {
-        stickyUntilRobberMoved: true,
-      });
-      return;
-    }
-    setMapToasts((prev) => prev.filter((t) => t.id !== MAP_TOAST_STICKY_ROBBER_WAIT_ID));
-    const rt = mapToastTimersRef.current.get(MAP_TOAST_STICKY_ROBBER_WAIT_ID);
-    if (rt != null) {
-      window.clearTimeout(rt);
-      mapToastTimersRef.current.delete(MAP_TOAST_STICKY_ROBBER_WAIT_ID);
-    }
-  }, [hasGame, robberWaitPhase, robberWaitActive, playerNames]);
 
   const [lobbyToast, setLobbyToast] = useState<{
     text: string;
@@ -379,7 +342,13 @@ export default function PlayApp() {
   }, [mapTheme]);
 
   const clearRoomSessionState = useCallback(() => {
-    dismissMapToast();
+    if (winOverlayTimerRef.current != null) {
+      window.clearTimeout(winOverlayTimerRef.current);
+      winOverlayTimerRef.current = null;
+    }
+    setWinOverlay(null);
+    setPendingWinner(null);
+    setWinModalReady(false);
     setRoomCode("");
     setPlayerSecret("");
     setPlayerIndex(null);
@@ -409,7 +378,7 @@ export default function PlayApp() {
     setChatMessages([]);
     setActionMode(null);
     setLobbyError(null);
-  }, [dismissMapToast]);
+  }, []);
 
   const resetConnectionFromRoom = useCallback(() => {
     localStorage.removeItem("catanSession");
@@ -577,6 +546,34 @@ export default function PlayApp() {
       }
     },
     [socket, roomCode, playerIndex, game],
+  );
+
+  const handleCrazyNumbersChange = useCallback(
+    (on: boolean) => {
+      setCrazyNumbers(on);
+      if (socket && roomCode && playerIndex === 0 && !game) {
+        socket.emit("msg", {
+          type: "SET_ROOM_CRAZY_NUMBERS",
+          crazyNumbers: on,
+          crazyNumbersEvery,
+        });
+      }
+    },
+    [socket, roomCode, playerIndex, game, crazyNumbersEvery],
+  );
+
+  const handleCrazyNumbersEveryChange = useCallback(
+    (v: number) => {
+      setCrazyNumbersEvery(v);
+      if (socket && roomCode && playerIndex === 0 && !game) {
+        socket.emit("msg", {
+          type: "SET_ROOM_CRAZY_NUMBERS",
+          crazyNumbers,
+          crazyNumbersEvery: v,
+        });
+      }
+    },
+    [socket, roomCode, playerIndex, game, crazyNumbers],
   );
 
   const emitPhaseTimers = useCallback(
@@ -815,7 +812,6 @@ export default function PlayApp() {
               tone: "info",
             },
           ]);
-          showMapToastRef.current(line, "info");
         } else if (roomCodeRef.current) {
           showLobbyToastRef.current(line, "info");
         }
@@ -844,9 +840,6 @@ export default function PlayApp() {
           showLobbyToastRef.current(m.message, "error");
           navigateRef.current("/", { replace: true });
           return;
-        }
-        if (gameRef.current && m.code === "ILLEGAL_MOVE") {
-          showMapToastRef.current(`${m.code}: ${m.message}`, "error");
         }
         if (!gameRef.current) setLobbyError(`${m.code}: ${m.message}`);
         else pushServerErrorLogRef.current(`${m.code}: ${m.message}`);
@@ -961,9 +954,19 @@ export default function PlayApp() {
         if (
           typeof m.roomExpectedPlayers === "number" &&
           m.roomExpectedPlayers >= 2 &&
-          m.roomExpectedPlayers <= 6
+          m.roomExpectedPlayers <= 8
         ) {
           setStartCount(m.roomExpectedPlayers);
+        }
+        if (typeof m.roomCrazyNumbers === "boolean") {
+          setCrazyNumbers(m.roomCrazyNumbers);
+        }
+        if (
+          typeof m.roomCrazyNumbersEvery === "number" &&
+          Number.isFinite(m.roomCrazyNumbersEvery) &&
+          m.roomCrazyNumbersEvery >= 1
+        ) {
+          setCrazyNumbersEvery(Math.round(m.roomCrazyNumbersEvery));
         }
         if (
           typeof m.roomVictoryPointsToWin === "number" &&
@@ -997,7 +1000,11 @@ export default function PlayApp() {
         }
         if (m.state) {
           const nextGame = gameStateFromJson(m.state as SerializedGameState);
-          setGame(nextGame);
+          if (boardDraggingRef.current) {
+            pendingGameRef.current = nextGame;
+          } else {
+            setGame(nextGame);
+          }
           const rollOn = m.roomRollPhaseSecondsPerTurn != null && m.roomRollPhaseSecondsPerTurn > 0;
           const mainOn = m.roomMainPhaseSecondsPerTurn != null && m.roomMainPhaseSecondsPerTurn > 0;
           const discardOn =
@@ -1035,8 +1042,10 @@ export default function PlayApp() {
 
   useEffect(() => {
     return () => {
-      mapToastTimersRef.current.forEach((t) => window.clearTimeout(t));
-      mapToastTimersRef.current.clear();
+      if (winOverlayTimerRef.current != null) {
+        window.clearTimeout(winOverlayTimerRef.current);
+        winOverlayTimerRef.current = null;
+      }
       if (lobbyToastTimeoutRef.current != null) {
         window.clearTimeout(lobbyToastTimeoutRef.current);
         lobbyToastTimeoutRef.current = null;
@@ -1173,6 +1182,104 @@ export default function PlayApp() {
     return Array.from({ length: game.playerCount }, (_, i) => playerNames[i] ?? `Player ${i}`);
   }, [game, playerNames]);
 
+  /** Manual overlay triggers wired into the DEV panel — bypass the game state
+   *  entirely and just push synthetic data into the same setters the diff
+   *  effect already uses, so we can QA every animation without engineering
+   *  the matching real-game condition. */
+  const animationTriggers = useMemo<AnimationTriggers>(
+    () => ({
+      matchStart: () => setMatchStart(Date.now()),
+      yourTurnFlash: () => setYourTurnFlash(Date.now()),
+      phaseSweep: (label) => setPhaseSweep({ label, trigger: Date.now() }),
+      devCardReveal: (devKind) => setDevCardReveal({ devKind, version: Date.now() }),
+      devCardPlay: (kind, picks) =>
+        setDevCardPlay({
+          kind,
+          playerName: namesForRoster[playerIndex ?? 0] ?? `Player ${playerIndex ?? 0}`,
+          resources: kind === "yop" ? (picks ?? ["wheat", "ore"]) : undefined,
+          resource: kind === "monopoly" ? "wheat" : undefined,
+          monopolyTotal: kind === "monopoly" ? 5 : undefined,
+          version: Date.now(),
+        }),
+      monopolyPlay: (player, lostFrom) => {
+        const stamp = Date.now();
+        setDevCardPlay({
+          kind: "monopoly",
+          playerName: namesForRoster[player] ?? `Player ${player}`,
+          resource: "wheat",
+          monopolyTotal: lostFrom.length * 2,
+          version: stamp,
+        });
+        // Match real monopoly plays — flight one card per opponent so the
+        // banner is backed by actual card motion (computeGameVisualDeltas
+        // collectMonopolyFromHint does the same on `lastAction.kind === "monopoly"`).
+        const svg = boardSvgRef.current;
+        const graph = game?.graph;
+        if (!svg || !graph) return;
+        const viewer = playerIndex ?? 0;
+        const events: CardFlyEvent[] = lostFrom.flatMap((from, fi) =>
+          [0, 1].map((k) => ({
+            id: `dev-mono-${stamp}-${from}-${k}`,
+            resource: "wheat" as const,
+            from: { kind: "player" as const, player: from },
+            to: { kind: "player" as const, player },
+            delayMs: fi * 120 + k * 60,
+            revealed: true,
+          })),
+        );
+        cardFlights.enqueue(events, (ev) =>
+          resolveFlightPoints(ev, { graph, svg, viewerIndex: viewer }),
+        );
+      },
+      knightFlight: (player, targetHex) =>
+        setKnightFlight({ player, targetHex, version: Date.now() }),
+      citySparkle: (vertex) => setCitySparkle({ vertex, version: Date.now() }),
+      awardTakeover: (award, to, from) =>
+        setAwardTakeover({
+          award,
+          toName: namesForRoster[to] ?? `Player ${to}`,
+          fromName: from === null ? null : (namesForRoster[from] ?? `Player ${from}`),
+          version: Date.now(),
+        }),
+      winOverlay: (winner) => {
+        setWinOverlay({
+          winnerName: namesForRoster[winner] ?? `Player ${winner}`,
+          version: Date.now(),
+          youWon: winner === playerIndex,
+        });
+        // Dev-only: clear the overlay after the hold without flipping
+        // `winModalReady`, so the stats modal doesn't pop on top of a live game.
+        if (winOverlayTimerRef.current != null) {
+          window.clearTimeout(winOverlayTimerRef.current);
+        }
+        winOverlayTimerRef.current = window.setTimeout(() => {
+          setWinOverlay(null);
+          winOverlayTimerRef.current = null;
+        }, 3000);
+      },
+      reshuffleChits: (kind) => setReshuffleAnim({ seq: Date.now(), kind }),
+      cardFlyDemo: () => {
+        const seat = playerIndex ?? 0;
+        const svg = boardSvgRef.current;
+        const graph = game?.graph;
+        if (!svg || !graph) return;
+        const stamp = Date.now();
+        const events: CardFlyEvent[] = RESOURCES.map((r, i) => ({
+          id: `dev-fly-${stamp}-${r}`,
+          resource: r,
+          from: { kind: "bank" },
+          to: { kind: "player", player: seat },
+          delayMs: i * 90,
+          revealed: true,
+        }));
+        cardFlights.enqueue(events, (ev) =>
+          resolveFlightPoints(ev, { graph, svg, viewerIndex: seat }),
+        );
+      },
+    }),
+    [namesForRoster, playerIndex, cardFlights, game],
+  );
+
   const lobbyPlayerIsBotPadded = useMemo(
     () => playerNames.map((_, i) => playerIsBot[i] ?? false),
     [playerNames, playerIsBot],
@@ -1222,66 +1329,6 @@ export default function PlayApp() {
     if (prev.version < game.version) {
       const newEntries = deriveGameLogEvents(prev, game, namesForRoster, viewerSeat, lastAction);
       appendLogEntries(newEntries);
-      const mapToastEntries = newEntries.filter((e) => e.mapToast);
-      for (const line of mapToastEntries) {
-        const kind =
-          line.tone === "you-lose" ||
-          (line.tone === "you-gain" && /stole/i.test(logEntryToPlainText(line)))
-            ? "steal"
-            : "info";
-        showMapToastRef.current(
-          logEntryToPlainText(line),
-          kind,
-          line.mapToastStickyUntilDiscardDone ? { stickyUntilDiscardPhaseEnds: true } : undefined,
-        );
-      }
-
-      // Toast only when a trade actually completes (cards switch hands).
-      // Driven by the lastAction hint — public for both parties.
-      if (lastAction && lastAction.kind === "trade") {
-        const { from, partner, give, want } = lastAction;
-        const resKeys = ["wood", "brick", "sheep", "wheat", "ore"] as const;
-        const fmtBundle = (b: Partial<Record<(typeof resKeys)[number], number>>) => {
-          const items = resKeys.flatMap((r) => {
-            const n = b[r] ?? 0;
-            return n > 0 ? [`${n} ${r}`] : [];
-          });
-          return items.length === 0 ? "nothing" : items.join(", ");
-        };
-        const fromName = namesForRoster[from] ?? `Player ${from}`;
-        const partnerName = namesForRoster[partner] ?? `Player ${partner}`;
-        const viewerInvolved = from === playerIndex || partner === playerIndex;
-        if (viewerInvolved) {
-          const youAreFrom = playerIndex === from;
-          const other = youAreFrom ? partnerName : fromName;
-          const gave = youAreFrom ? fmtBundle(give) : fmtBundle(want);
-          const got = youAreFrom ? fmtBundle(want) : fmtBundle(give);
-          showMapToastRef.current(`You traded ${gave} for ${got} with ${other}.`, "info");
-        } else {
-          showMapToastRef.current(
-            `${fromName} traded ${fmtBundle(give)} for ${fmtBundle(want)} with ${partnerName}.`,
-            "info",
-          );
-        }
-      }
-
-      // Toast when a maritime (bank) trade completes — also driven by lastAction.
-      if (lastAction && lastAction.kind === "maritime") {
-        const { player, give, take } = lastAction;
-        const resKeys = ["wood", "brick", "sheep", "wheat", "ore"] as const;
-        const fmtBundle = (b: Partial<Record<(typeof resKeys)[number], number>>) => {
-          const items = resKeys.flatMap((r) => {
-            const n = b[r] ?? 0;
-            return n > 0 ? [`${n} ${r}`] : [];
-          });
-          return items.length === 0 ? "nothing" : items.join(", ");
-        };
-        const who = player === playerIndex ? "You" : (namesForRoster[player] ?? `Player ${player}`);
-        showMapToastRef.current(
-          `${who} traded ${fmtBundle(give)} for ${fmtBundle(take)} with the bank.`,
-          "info",
-        );
-      }
     }
     prevGameRef.current = game;
   }, [game, playerIndex, isSpectator, namesForRoster, appendLogEntries, lastAction]);
@@ -1299,6 +1346,94 @@ export default function PlayApp() {
       const sources =
         kind === "swap" ? computeSwapSources(prev.number, game.number) : undefined;
       setReshuffleAnim({ seq: game.version, kind, sources });
+    }
+    if (lastAction?.kind === "playKnight") {
+      setKnightFlight({
+        player: lastAction.player,
+        targetHex: lastAction.targetHex,
+        version: game.version,
+      });
+    }
+    // City placed or upgraded → spark burst at the vertex.
+    if (deltas.cityUpgradedAtVertex !== null) {
+      setCitySparkle({ vertex: deltas.cityUpgradedAtVertex, version: game.version });
+    } else if (deltas.newCityAtVertices.size > 0) {
+      const first = [...deltas.newCityAtVertices][0]!;
+      setCitySparkle({ vertex: first, version: game.version });
+    }
+    // Monopoly — centered "X plays Monopoly" banner (matching YoP / Road
+    // Building). The accompanying card flights are still emitted by
+    // computeGameVisualDeltas.collectMonopolyFromHint.
+    if (lastAction?.kind === "monopoly") {
+      const total = lastAction.perPlayerLost.reduce((s, n) => s + n, 0);
+      setDevCardPlay({
+        kind: "monopoly",
+        playerName: namesForRoster[lastAction.player] ?? `Player ${lastAction.player}`,
+        resource: lastAction.resource,
+        monopolyTotal: total,
+        version: game.version,
+      });
+    }
+    // Dev-card buy face-flip — only the buyer learns `devKind`.
+    if (lastAction?.kind === "devBuy" && lastAction.devKind !== null) {
+      setDevCardReveal({ devKind: lastAction.devKind, version: game.version });
+    }
+    // Year of Plenty play — public picks, announce to everyone.
+    if (lastAction?.kind === "yop") {
+      setDevCardPlay({
+        kind: "yop",
+        playerName: namesForRoster[lastAction.player] ?? `Player ${lastAction.player}`,
+        resources: lastAction.resources,
+        version: game.version,
+      });
+    }
+    // Road Building play — engine signals it by transitioning into ROAD_BUILDING phase.
+    if (prev.phase !== "ROAD_BUILDING" && game.phase === "ROAD_BUILDING") {
+      setDevCardPlay({
+        kind: "roadBuilding",
+        playerName: namesForRoster[game.activePlayer] ?? `Player ${game.activePlayer}`,
+        version: game.version,
+      });
+    }
+    // Win celebration — latch the winner, but let the win-overlay gate (below)
+    // wait for any dev-card / award / card-flight animations from the winning
+    // play to finish before the banner takes over and the modal mounts.
+    if (prev.winner === null && game.winner !== null) {
+      setPendingWinner({
+        winner: game.winner,
+        viewerSeat,
+        version: game.version,
+      });
+      setWinOverlay(null);
+      setWinModalReady(false);
+      if (winOverlayTimerRef.current != null) {
+        window.clearTimeout(winOverlayTimerRef.current);
+        winOverlayTimerRef.current = null;
+      }
+    }
+    // Longest Road / Largest Army change-of-hands — fanfare for the new holder.
+    // Skip when the award is relinquished to no-one (rare and uninteresting).
+    if (prev.longestRoadPlayer !== game.longestRoadPlayer && game.longestRoadPlayer !== null) {
+      const to = game.longestRoadPlayer;
+      const from = prev.longestRoadPlayer;
+      setAwardTakeover({
+        award: "longestRoad",
+        toName: namesForRoster[to] ?? `Player ${to}`,
+        fromName: from === null ? null : (namesForRoster[from] ?? `Player ${from}`),
+        version: game.version,
+      });
+    } else if (
+      prev.largestArmyPlayer !== game.largestArmyPlayer &&
+      game.largestArmyPlayer !== null
+    ) {
+      const to = game.largestArmyPlayer;
+      const from = prev.largestArmyPlayer;
+      setAwardTakeover({
+        award: "largestArmy",
+        toName: namesForRoster[to] ?? `Player ${to}`,
+        fromName: from === null ? null : (namesForRoster[from] ?? `Player ${from}`),
+        version: game.version,
+      });
     }
     if (deltas.cardFlyEvents.length > 0) {
       const svg = boardSvgRef.current;
@@ -1351,6 +1486,108 @@ export default function PlayApp() {
       visualDeltasTimeoutRef.current = null;
     }, visualHoldMs);
   }, [game, playerIndex, isSpectator, cardFlights, lastAction]);
+
+  // Win-overlay gate — wait for any dev-card play/reveal/knight flight, city
+  // sparkle (settlement→city or fresh-city fanfare), award takeover, and
+  // in-flight resource cards from the winning play to finish before the
+  // "X wins!" banner takes over. The banner's own hold then gates the stats
+  // modal (see the timeout below).
+  const inflightCardCount = cardFlights.flights.length;
+  useEffect(() => {
+    if (!pendingWinner) return;
+    if (devCardPlay !== null) return;
+    if (devCardReveal !== null) return;
+    if (knightFlight !== null) return;
+    if (awardTakeover !== null) return;
+    if (citySparkle !== null) return;
+    if (inflightCardCount > 0) return;
+
+    const { winner, viewerSeat, version } = pendingWinner;
+    const winnerName = namesForRoster[winner] ?? `Player ${winner}`;
+    setPendingWinner(null);
+    setWinOverlay({
+      winnerName,
+      version,
+      youWon: winner === viewerSeat,
+    });
+    setWinModalReady(false);
+    if (winOverlayTimerRef.current != null) {
+      window.clearTimeout(winOverlayTimerRef.current);
+    }
+    winOverlayTimerRef.current = window.setTimeout(() => {
+      setWinOverlay(null);
+      setWinModalReady(true);
+      winOverlayTimerRef.current = null;
+    }, 3000);
+  }, [
+    pendingWinner,
+    devCardPlay,
+    devCardReveal,
+    knightFlight,
+    awardTakeover,
+    citySparkle,
+    inflightCardCount,
+    namesForRoster,
+  ]);
+
+  // "Your turn!" flash — fires when the active player transitions to the local
+  // viewer (excluding the initial mount and the ENDED phase).
+  useEffect(() => {
+    if (!game || playerIndex === null) {
+      yourTurnPrevRef.current = null;
+      return;
+    }
+    const prev = yourTurnPrevRef.current;
+    const cur = game.activePlayer;
+    yourTurnPrevRef.current = cur;
+    if (
+      prev !== null &&
+      prev !== playerIndex &&
+      cur === playerIndex &&
+      game.phase !== "ENDED"
+    ) {
+      setYourTurnFlash(game.version);
+    }
+  }, [game?.activePlayer, game?.phase, game?.version, playerIndex, game]);
+
+  // Phase sweep — fires when the game enters a notable phase (skip the
+  // ubiquitous MAIN ↔ PRE_ROLL transitions which the existing PhaseBanner covers).
+  useEffect(() => {
+    if (!game) {
+      phaseSweepPrevRef.current = null;
+      return;
+    }
+    const prev = phaseSweepPrevRef.current;
+    const cur = game.phase;
+    phaseSweepPrevRef.current = cur;
+    if (prev !== null && prev !== cur) {
+      const label =
+        cur === "DISCARD"
+          ? "Discard"
+          : cur === "ROBBER_MOVE"
+            ? "Robber moves"
+            : cur === "ROBBER_STEAL"
+              ? "Choose a victim"
+              : cur === "ROAD_BUILDING"
+                ? "Road Building"
+                : cur === "ENDED"
+                  ? "Match ended"
+                  : null;
+      if (label !== null) setPhaseSweep({ label, trigger: game.version });
+    }
+  }, [game?.phase, game?.version, game]);
+
+  // Match-start opener — fires once per session entry to a non-null game state.
+  useEffect(() => {
+    if (!game) {
+      matchStartFiredRef.current = false;
+      return;
+    }
+    if (!matchStartFiredRef.current) {
+      matchStartFiredRef.current = true;
+      setMatchStart(Date.now());
+    }
+  }, [game]);
 
   const displayedResources = useMemo(() => {
     if (!game) return null;
@@ -1476,6 +1713,17 @@ export default function PlayApp() {
       send({ type: "MOVE_ROBBER", hexId });
     },
     [send],
+  );
+
+  const onBoardDragActiveChange = useCallback(
+    (dragging: boolean) => {
+      boardDraggingRef.current = dragging;
+      if (!dragging && pendingGameRef.current) {
+        setGame(pendingGameRef.current);
+        pendingGameRef.current = null;
+      }
+    },
+    [],
   );
 
   const handleRollDice = useCallback(() => {
@@ -1658,9 +1906,9 @@ export default function PlayApp() {
                 beginnerMap={beginnerMap}
                 setBeginnerMap={setBeginnerMap}
                 crazyNumbers={crazyNumbers}
-                setCrazyNumbers={setCrazyNumbers}
+                setCrazyNumbers={handleCrazyNumbersChange}
                 crazyNumbersEvery={crazyNumbersEvery}
-                setCrazyNumbersEvery={setCrazyNumbersEvery}
+                setCrazyNumbersEvery={handleCrazyNumbersEveryChange}
                 gameMode={gameMode}
                 setGameMode={handleGameModeChange}
                 fogVisibility={fogVisibility}
@@ -1731,9 +1979,9 @@ export default function PlayApp() {
                 beginnerMap={beginnerMap}
                 setBeginnerMap={setBeginnerMap}
                 crazyNumbers={crazyNumbers}
-                setCrazyNumbers={setCrazyNumbers}
+                setCrazyNumbers={handleCrazyNumbersChange}
                 crazyNumbersEvery={crazyNumbersEvery}
-                setCrazyNumbersEvery={setCrazyNumbersEvery}
+                setCrazyNumbersEvery={handleCrazyNumbersEveryChange}
                 gameMode={gameMode}
                 setGameMode={handleGameModeChange}
                 fogVisibility={fogVisibility}
@@ -1788,11 +2036,16 @@ export default function PlayApp() {
             board={
               <div className={`board-frame map-theme-${mapTheme}`}>
                 <BoardCanvas
-                  game={game}
-                  viewerIsActive={Boolean(active)}
-                  viewerIndex={playerIndex ?? -1}
-                  onRollDice={handleRollDice}
-                  onKnightBeforeRoll={handleKnightBeforeRoll}
+                  onDragActiveChange={onBoardDragActiveChange}
+                  dice={
+                    <BoardCanvasDice
+                      game={game}
+                      viewerIsActive={Boolean(active)}
+                      viewerIndex={playerIndex ?? -1}
+                      onRollDice={handleRollDice}
+                      onKnightBeforeRoll={handleKnightBeforeRoll}
+                    />
+                  }
                 >
                   <Board
                     state={game}
@@ -1809,13 +2062,43 @@ export default function PlayApp() {
                     svgRef={boardSvgRef}
                   />
                 </BoardCanvas>
-                <MapGameToast toasts={mapToasts} />
                 <CardFlyOverlay
                   flights={cardFlights.flights}
                   viewerIndex={playerIndex ?? -1}
                   onCardTakeoff={cardFlights.markTakeoff}
                   onCardLanded={cardFlights.markLanded}
                   onCardPosition={cardFlights.reportPosition}
+                />
+                <KnightFlightOverlay
+                  knightFlight={knightFlight}
+                  graph={game.graph}
+                  boardSvg={boardSvgRef.current}
+                  viewerIndex={playerIndex ?? -1}
+                  onDone={() => setKnightFlight(null)}
+                />
+                <MapYourTurnFlash
+                  trigger={yourTurnFlash}
+                  onDone={() => setYourTurnFlash(null)}
+                />
+                <MapPhaseSweep sweep={phaseSweep} onDone={() => setPhaseSweep(null)} />
+                <MatchStartOverlay trigger={matchStart} onDone={() => setMatchStart(null)} />
+                <CitySparklesOverlay
+                  trigger={citySparkle}
+                  graph={game.graph}
+                  boardSvg={boardSvgRef.current}
+                  onDone={() => setCitySparkle(null)}
+                />
+                <DevCardRevealOverlay
+                  trigger={devCardReveal}
+                  onDone={() => setDevCardReveal(null)}
+                />
+                <DevCardPlayOverlay
+                  trigger={devCardPlay}
+                  onDone={() => setDevCardPlay(null)}
+                />
+                <AwardTakeoverOverlay
+                  trigger={awardTakeover}
+                  onDone={() => setAwardTakeover(null)}
                 />
                 <AnimatePresence>
                   {!isSpectator && game.tradeOffer ? (
@@ -1895,10 +2178,12 @@ export default function PlayApp() {
             bottomBar={!isSpectator && dockProps ? <GameDockBottomBar {...dockProps} /> : null}
           />
         )}
+        <WinCelebrationOverlay trigger={winOverlay} />
         {game &&
         (playerIndex !== null || isSpectator) &&
         game.phase === "ENDED" &&
         game.winner !== null &&
+        winModalReady &&
         !winEndModalDismissed ? (
           <WinCelebrationModal
             game={game}
@@ -1927,7 +2212,13 @@ export default function PlayApp() {
       </AppShell>
       <AppToast toast={lobbyToast} />
       {import.meta.env.DEV && game && playerIndex !== null ? (
-        <DevCheatPanel socket={socket} />
+        <DevCheatPanel
+          socket={socket}
+          triggers={animationTriggers}
+          playerIndex={playerIndex}
+          playerNames={namesForRoster}
+          game={game}
+        />
       ) : null}
     </>
   );

@@ -38,7 +38,7 @@ export const FOG_VISIBILITY_HELP: HelpLine[] = [
 
 export const MAP_VARIANT_HELP: HelpLine[] = [
   {
-    text: "Israel — a 30-hex board shaped like the country, from the Galilee in the north down to Eilat.",
+    text: "Israel — a 40-hex board shaped like the country, from the Galilee in the north down to Eilat. Seats up to 8 settlers.",
   },
   {
     text: "Harbors line the Mediterranean coast and the Red Sea at Eilat.",

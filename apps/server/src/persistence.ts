@@ -40,6 +40,10 @@ export type PersistedRoom = {
   mapVariant?: MapVariant;
   /** Optional for back-compat with snapshots written before selectable maps. */
   terrainMode?: TerrainMode;
+  /** Optional for back-compat with snapshots written before Crazy-numbers was room-shared. */
+  crazyNumbers?: boolean;
+  /** Optional for back-compat with snapshots written before Crazy-numbers was room-shared. */
+  crazyNumbersEvery?: number;
   rollPhaseSecondsPerTurn: number | null;
   mainPhaseSecondsPerTurn: number | null;
   discardPhaseSecondsPerTurn: number | null;

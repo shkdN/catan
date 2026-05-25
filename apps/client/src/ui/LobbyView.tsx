@@ -9,6 +9,9 @@ import { WaxSealChip } from "./menu/WaxSealChip";
 import { LobbyPlayerRoster } from "./LobbyPlayerRoster";
 import { LobbyRoomChat } from "./LobbyRoomChat";
 import { LobbyGameSettingsPreview } from "./LobbyGameSettingsPreview";
+import { LobbyMapPreview } from "./LobbyMapPreview";
+import { MapPickerDialog } from "./MapPickerDialog";
+import { MapPreviewThumb } from "./MapPreviewThumb";
 import { InfoTooltip } from "./InfoTooltip";
 import {
   CRAZY_NUMBERS_HELP,
@@ -24,12 +27,10 @@ import {
   GAME_MODE_LABELS,
   isFogMode,
   MAP_MAX_PLAYERS,
-  MAP_VARIANTS,
   MAP_VARIANT_LABELS,
   TERRAIN_MODES,
   TERRAIN_MODE_LABELS,
   type GameMode,
-  type MapVariant,
   type PlayerCount,
   type TerrainMode,
 } from "@catan/shared";
@@ -94,6 +95,7 @@ function HostLobbyControls({
   onStartGame,
 }: HostControlsProps) {
   const [vpDraft, setVpDraft] = useState(() => String(victoryPointsToWin));
+  const [mapPickerOpen, setMapPickerOpen] = useState(false);
 
   useEffect(() => {
     setVpDraft(String(victoryPointsToWin));
@@ -166,6 +168,56 @@ function HostLobbyControls({
       <div className="lobby-host-section">
         <p className="lobby-host-section-title engraved-ink">Match Rules</p>
         <div className="lobby-host-grid">
+          <div className="field">
+            <span>
+              Map
+              {mapVariant === "israel" ? <InfoTooltip lines={MAP_VARIANT_HELP} /> : null}
+            </span>
+            <button
+              type="button"
+              className="map-picker-trigger"
+              onClick={() => setMapPickerOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={mapPickerOpen}
+              title="Choose a map"
+            >
+              <span className="map-picker-trigger-thumb" aria-hidden>
+                <MapPreviewThumb mapVariant={mapVariant} />
+              </span>
+              <span className="map-picker-trigger-text">
+                <span className="map-picker-trigger-name">
+                  {MAP_VARIANT_LABELS[mapVariant]}
+                </span>
+                <span className="map-picker-trigger-sub">
+                  Up to {MAP_MAX_PLAYERS[mapVariant]} players · Tap to change
+                </span>
+              </span>
+            </button>
+            <MapPickerDialog
+              open={mapPickerOpen}
+              onClose={() => setMapPickerOpen(false)}
+              currentMap={mapVariant}
+              onPick={setMapVariant}
+            />
+          </div>
+          {mapVariant === "israel" ? (
+            <label className="field">
+              <span>
+                Terrain
+                <InfoTooltip lines={TERRAIN_MODE_HELP} />
+              </span>
+              <Select
+                value={terrainMode}
+                onChange={(e) => setTerrainMode(e.target.value as TerrainMode)}
+              >
+                {TERRAIN_MODES.map((t) => (
+                  <option key={t} value={t}>
+                    {TERRAIN_MODE_LABELS[t]}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          ) : null}
           <label className="field">
             <span>Players</span>
             <Select
@@ -223,40 +275,6 @@ function HostLobbyControls({
                 </label>
               </div>
             </>
-          ) : null}
-          <label className="field">
-            <span>
-              Map
-              {mapVariant === "israel" ? <InfoTooltip lines={MAP_VARIANT_HELP} /> : null}
-            </span>
-            <Select
-              value={mapVariant}
-              onChange={(e) => setMapVariant(e.target.value as MapVariant)}
-            >
-              {MAP_VARIANTS.map((m) => (
-                <option key={m} value={m}>
-                  {MAP_VARIANT_LABELS[m]}
-                </option>
-              ))}
-            </Select>
-          </label>
-          {mapVariant === "israel" ? (
-            <label className="field">
-              <span>
-                Terrain
-                <InfoTooltip lines={TERRAIN_MODE_HELP} />
-              </span>
-              <Select
-                value={terrainMode}
-                onChange={(e) => setTerrainMode(e.target.value as TerrainMode)}
-              >
-                {TERRAIN_MODES.map((t) => (
-                  <option key={t} value={t}>
-                    {TERRAIN_MODE_LABELS[t]}
-                  </option>
-                ))}
-              </Select>
-            </label>
           ) : null}
           <label className="field">
             <span>Victory points</span>
@@ -562,97 +580,104 @@ function InRoomLobbyCard({
         <p className="lobby-scroll-lead">
           Share the code or link with your group. The match begins when the host raises the banner.
         </p>
-        <div className={`lobby-scroll-main${isHost ? "" : " lobby-scroll-main--solo"}`}>
-          <section className="lobby-scroll-main-left">
-            <LobbyPlayerRoster
-              roomVersion={version}
-              lobbyPlayerNames={lobbyPlayerNames}
-              lobbyPlayerColorIndices={lobbyPlayerColorIndices}
-              lobbyPlayerIsBot={lobbyPlayerIsBot}
-              lobbyPlayerBotDifficulty={lobbyPlayerBotDifficulty}
-              viewerPlayerIndex={viewerPlayerIndex}
-              isHost={isHost}
-              onKickPlayer={onKickPlayer}
-              onSetPlayerColor={onSetPlayerColor}
-              onSetBotLobby={onSetBotLobby}
-              onAddBot={onAddBot}
-              aiBotAvailable={aiBotAvailable}
-              expectedCount={startCount}
-            />
-            {isHost ? (
-              <LobbyRoomChat
-                messages={chatMessages}
-                viewerIndex={viewerPlayerIndex}
-                playerColorIndices={lobbyPlayerColorIndices}
-                onSend={onSendChat}
-              />
-            ) : null}
-            {!isHost ? (
-              <LobbyGameSettingsPreview
-                startCount={startCount}
-                victoryPointsToWin={victoryPointsToWin}
+        <div className={`lobby-room-layout${isHost ? "" : " lobby-room-layout--solo"}`}>
+          <div className="lobby-room-layout-top">
+            <section className="lobby-room-layout-stage">
+              <LobbyMapPreview
+                mapVariant={mapVariant}
+                terrainMode={terrainMode}
                 beginnerMap={beginnerMap}
                 gameMode={gameMode}
                 fogCoverage={fogCoverage}
                 fogVisibility={fogVisibility}
-                mapVariant={mapVariant}
-                terrainMode={terrainMode}
-                roomPublic={roomPublic}
-                roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
-                roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
-                roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
-              />
-            ) : null}
-          </section>
-          <aside className="lobby-scroll-main-right">
-            {!isHost && (
-              <p className="lobby-wait-note">
-                You're at the table. The host will sound the horn to begin.
-              </p>
-            )}
-            {!isHost ? (
-              <LobbyRoomChat
-                messages={chatMessages}
-                viewerIndex={viewerPlayerIndex}
-                playerColorIndices={lobbyPlayerColorIndices}
-                onSend={onSendChat}
-              />
-            ) : null}
-            {isHost ? (
-              <HostLobbyControls
-                idPrefix={ids}
-                roomPublic={roomPublic}
-                onSetRoomPublic={onSetRoomPublic}
-                startCount={startCount}
-                setStartCount={setStartCount}
-                victoryPointsToWin={victoryPointsToWin}
-                setVictoryPointsToWin={setVictoryPointsToWin}
-                beginnerMap={beginnerMap}
-                setBeginnerMap={setBeginnerMap}
                 crazyNumbers={crazyNumbers}
-                setCrazyNumbers={setCrazyNumbers}
                 crazyNumbersEvery={crazyNumbersEvery}
-                setCrazyNumbersEvery={setCrazyNumbersEvery}
-                gameMode={gameMode}
-                setGameMode={setGameMode}
-                fogCoverage={fogCoverage}
-                setFogCoverage={setFogCoverage}
-                fogVisibility={fogVisibility}
-                setFogVisibility={setFogVisibility}
-                mapVariant={mapVariant}
-                setMapVariant={setMapVariant}
-                terrainMode={terrainMode}
-                setTerrainMode={setTerrainMode}
                 roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
                 roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
                 roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
-                onRoomRollPhaseSecondsPerTurn={onRoomRollPhaseSecondsPerTurn}
-                onRoomMainPhaseSecondsPerTurn={onRoomMainPhaseSecondsPerTurn}
-                onRoomDiscardPhaseSecondsPerTurn={onRoomDiscardPhaseSecondsPerTurn}
-                onStartGame={onStartGame}
               />
-            ) : null}
-          </aside>
+              <LobbyPlayerRoster
+                roomVersion={version}
+                lobbyPlayerNames={lobbyPlayerNames}
+                lobbyPlayerColorIndices={lobbyPlayerColorIndices}
+                lobbyPlayerIsBot={lobbyPlayerIsBot}
+                lobbyPlayerBotDifficulty={lobbyPlayerBotDifficulty}
+                viewerPlayerIndex={viewerPlayerIndex}
+                isHost={isHost}
+                onKickPlayer={onKickPlayer}
+                onSetPlayerColor={onSetPlayerColor}
+                onSetBotLobby={onSetBotLobby}
+                onAddBot={onAddBot}
+                aiBotAvailable={aiBotAvailable}
+                expectedCount={startCount}
+                layout="chips"
+              />
+            </section>
+            <aside className="lobby-room-layout-side">
+              {!isHost ? (
+                <p className="lobby-wait-note">
+                  You're at the table. The host will sound the horn to begin.
+                </p>
+              ) : null}
+              {isHost ? (
+                <HostLobbyControls
+                  idPrefix={ids}
+                  roomPublic={roomPublic}
+                  onSetRoomPublic={onSetRoomPublic}
+                  startCount={startCount}
+                  setStartCount={setStartCount}
+                  victoryPointsToWin={victoryPointsToWin}
+                  setVictoryPointsToWin={setVictoryPointsToWin}
+                  beginnerMap={beginnerMap}
+                  setBeginnerMap={setBeginnerMap}
+                  crazyNumbers={crazyNumbers}
+                  setCrazyNumbers={setCrazyNumbers}
+                  crazyNumbersEvery={crazyNumbersEvery}
+                  setCrazyNumbersEvery={setCrazyNumbersEvery}
+                  gameMode={gameMode}
+                  setGameMode={setGameMode}
+                  fogCoverage={fogCoverage}
+                  setFogCoverage={setFogCoverage}
+                  fogVisibility={fogVisibility}
+                  setFogVisibility={setFogVisibility}
+                  mapVariant={mapVariant}
+                  setMapVariant={setMapVariant}
+                  terrainMode={terrainMode}
+                  setTerrainMode={setTerrainMode}
+                  roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
+                  roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
+                  roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
+                  onRoomRollPhaseSecondsPerTurn={onRoomRollPhaseSecondsPerTurn}
+                  onRoomMainPhaseSecondsPerTurn={onRoomMainPhaseSecondsPerTurn}
+                  onRoomDiscardPhaseSecondsPerTurn={onRoomDiscardPhaseSecondsPerTurn}
+                  onStartGame={onStartGame}
+                />
+              ) : (
+                <LobbyGameSettingsPreview
+                  startCount={startCount}
+                  victoryPointsToWin={victoryPointsToWin}
+                  beginnerMap={beginnerMap}
+                  gameMode={gameMode}
+                  fogCoverage={fogCoverage}
+                  fogVisibility={fogVisibility}
+                  mapVariant={mapVariant}
+                  terrainMode={terrainMode}
+                  roomPublic={roomPublic}
+                  roomRollPhaseSecondsPerTurn={roomRollPhaseSecondsPerTurn}
+                  roomMainPhaseSecondsPerTurn={roomMainPhaseSecondsPerTurn}
+                  roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
+                  crazyNumbers={crazyNumbers}
+                  crazyNumbersEvery={crazyNumbersEvery}
+                />
+              )}
+            </aside>
+          </div>
+          <LobbyRoomChat
+            messages={chatMessages}
+            viewerIndex={viewerPlayerIndex}
+            playerColorIndices={lobbyPlayerColorIndices}
+            onSend={onSendChat}
+          />
         </div>
       </div>
     </div>

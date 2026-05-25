@@ -81,13 +81,23 @@ export function computeLongestRoadHolder(
   return { holder: null, length: max };
 }
 
-export function computeLargestArmyHolder(playedKnights: readonly number[]): {
+export function computeLargestArmyHolder(
+  playedKnights: readonly number[],
+  currentHolder: number | null,
+): {
   holder: number | null;
   size: number;
 } {
   const max = Math.max(0, ...playedKnights);
   if (max < 3) return { holder: null, size: max };
   const ties = playedKnights.map((k, i) => (k === max ? i : -1)).filter((i) => i >= 0);
-  if (ties.length !== 1) return { holder: null, size: max };
-  return { holder: ties[0]!, size: max };
+  if (ties.length === 1) return { holder: ties[0]!, size: max };
+  // Tie at the top: the player who reached this count first keeps the award.
+  // Since this helper is called after every knight play, that player is the
+  // current holder — preserve them when they're in the tie. (Mirrors the
+  // longest-road rule above; previously the award was incorrectly cleared
+  // on tie, so neither player got Largest Army.)
+  if (currentHolder !== null && ties.includes(currentHolder))
+    return { holder: currentHolder, size: max };
+  return { holder: null, size: max };
 }

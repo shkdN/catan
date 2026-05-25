@@ -22,17 +22,22 @@ function emptyDevPlayedRow(): DevPlayedByKind {
 
 /**
  * Development-card deck. The 25-card base deck (≤4 players) scales to a
- * 34-card deck for 5–6-player games so it does not run dry, mirroring
- * Catan's 5–6 player extension.
+ * 34-card deck for 5–6-player games (Catan's 5–6 extension) and a 45-card
+ * deck for 7–8 players on the Israel map, so it does not run dry.
  */
 function buildDevDeck(rng: () => number, playerCount: PlayerCount): DevCardKind[] {
-  const big = playerCount >= 5;
+  const tier = playerCount >= 7 ? 2 : playerCount >= 5 ? 1 : 0;
+  const knights = [14, 20, 26][tier];
+  const vps = [5, 6, 8][tier];
+  const monos = [2, 3, 4][tier];
+  const yops = [2, 3, 4][tier];
+  const roads = [2, 2, 3][tier];
   const deck: DevCardKind[] = [
-    ...Array(big ? 20 : 14).fill("knight"),
-    ...Array(big ? 6 : 5).fill("vp"),
-    ...Array(big ? 3 : 2).fill("monopoly"),
-    ...Array(big ? 3 : 2).fill("year_of_plenty"),
-    ...Array(2).fill("road_building"),
+    ...Array(knights).fill("knight"),
+    ...Array(vps).fill("vp"),
+    ...Array(monos).fill("monopoly"),
+    ...Array(yops).fill("year_of_plenty"),
+    ...Array(roads).fill("road_building"),
   ] as DevCardKind[];
   shuffleInPlace(deck, rng);
   return deck;
@@ -89,8 +94,9 @@ export function createGameState(
     isFogMode(gameMode) && fogVisibility === "personal"
       ? Array.from({ length: playerCount }, () => [...revealedHexes])
       : undefined;
-  // 19 cards per resource for ≤4 players; 24 for 5–6 (Catan 5–6 extension).
-  const perResource = playerCount >= 5 ? 24 : 19;
+  // 19 per resource for ≤4 players; 24 for 5–6 (Catan 5–6 extension); 30 for
+  // 7–8 (Israel map only — keeps the bank from draining on the bigger board).
+  const perResource = playerCount >= 7 ? 30 : playerCount >= 5 ? 24 : 19;
   const bank: Record<Resource, number> = {
     wood: perResource,
     brick: perResource,

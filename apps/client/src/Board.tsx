@@ -1,4 +1,4 @@
-import { createElement, memo, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createElement, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, RefObject } from "react";
 import { motion } from "framer-motion";
 import type { PlayerColorIndex, Resource } from "@catan/shared";
@@ -95,16 +95,32 @@ function hexTileImageRect(cx: number, cy: number, R: number) {
   return { x: cx - w / 2, y: cy - h / 2, width: w, height: h };
 }
 
-function DockResourceIcon({ resource }: { resource: Resource }) {
+function DockResourceIcon({
+  resource,
+  cx = -16,
+  cy = 0,
+  size = 20,
+}: {
+  resource: Resource;
+  cx?: number;
+  cy?: number;
+  size?: number;
+}) {
   return (
-    <foreignObject x={-28} y={-12} width={24} height={24} pointerEvents="none">
+    <foreignObject
+      x={cx - size / 2}
+      y={cy - size / 2}
+      width={size}
+      height={size}
+      pointerEvents="none"
+    >
       {createElement(
         "div",
         {
           xmlns: "http://www.w3.org/1999/xhtml",
           className: "board-dock-res-fo-inner",
         },
-        <ResourceGlyph resource={resource} size={22} strokeWidth={2.2} />,
+        <ResourceGlyph resource={resource} size={size - 2} strokeWidth={2.2} />,
       )}
     </foreignObject>
   );
@@ -289,6 +305,9 @@ const CityPiece = memo(function CityPiece({
   );
 });
 
+/** Slot-machine reshuffle: digits cycled through these values before settling. */
+const SLOT_VALUES = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12];
+
 const ChitPiece = memo(function ChitPiece({
   x,
   y,
@@ -308,7 +327,31 @@ const ChitPiece = memo(function ChitPiece({
   animVars?: Record<string, string>;
   revealing?: boolean;
 }) {
-  const isHot = pip === 6 || pip === 8;
+  // Slot-machine: cycle the displayed digit through random values for ~0.5s
+  // after mount, then settle on the real pip. Other animations show the real
+  // pip from frame 1, so displayPip === pip.
+  const wantsSlot = shuffleAnim === "slotMachine";
+  const [displayPip, setDisplayPip] = useState<number>(
+    wantsSlot ? SLOT_VALUES[Math.floor(Math.random() * SLOT_VALUES.length)]! : pip,
+  );
+  useEffect(() => {
+    if (!wantsSlot) {
+      setDisplayPip(pip);
+      return;
+    }
+    const iv = window.setInterval(() => {
+      setDisplayPip(SLOT_VALUES[Math.floor(Math.random() * SLOT_VALUES.length)]!);
+    }, 60);
+    const settle = window.setTimeout(() => {
+      window.clearInterval(iv);
+      setDisplayPip(pip);
+    }, 500);
+    return () => {
+      window.clearInterval(iv);
+      window.clearTimeout(settle);
+    };
+  }, [wantsSlot, pip]);
+  const isHot = displayPip === 6 || displayPip === 8;
   const fontSize = isHot ? Math.round(HEX_SIZE * 0.36) : Math.round(HEX_SIZE * 0.31);
   // On a reshuffle the chit remounts (its key changes); this one-shot CSS class
   // then plays once. `animationDelay` and scatter's --sx/--sy/--sr ride inline.
@@ -371,7 +414,7 @@ const ChitPiece = memo(function ChitPiece({
           letterSpacing: "0.02em",
         }}
       >
-        {pip}
+        {displayPip}
       </text>
     </g>
   );
@@ -469,6 +512,69 @@ function Board({
     return all.filter((d) => d.harbor);
   }, [graph, centers]);
 
+  /** Adjacent-harbor stagger — proximity-based: any two harbours whose
+   *  natural seaward positions land within `threshold` board units get
+   *  pushed apart along their own edge tangents. Catches both shared-vertex
+   *  pairs (adjacent edges of the same hex) AND non-shared pairs that just
+   *  happen to point seaward in the same direction (e.g. two south-facing
+   *  bottom-row hexes whose ports land on top of each other). Returns a
+   *  per-dock {dx, dy} board-unit offset. */
+  const dockStagger = useMemo(() => {
+    const out: { dx: number; dy: number }[] = tradeDocks.map(() => ({
+      dx: 0,
+      dy: 0,
+    }));
+    if (tradeDocks.length === 0) return out;
+    const naturalPushOut = 36;
+    // Natural seaward positions (the centres we'd render at without staggering).
+    const pos = tradeDocks.map((d) => {
+      const sx0 = d.bx - d.mx;
+      const sy0 = d.by - d.my;
+      const sL = Math.hypot(sx0, sy0) || 1;
+      return {
+        x: d.bx + (sx0 / sL) * naturalPushOut,
+        y: d.by + (sy0 / sL) * naturalPushOut,
+      };
+    });
+    // Edge tangent unit vector per dock — the direction along the coast.
+    const tangent = tradeDocks.map((d) => {
+      const tdx = d.v1x - d.v0x;
+      const tdy = d.v1y - d.v0y;
+      const tL = Math.hypot(tdx, tdy) || 1;
+      return { x: tdx / tL, y: tdy / tL };
+    });
+    // Threshold = roughly ship width — anything closer overlaps visually.
+    const threshold = 110;
+    const shift = 48;
+    for (let i = 0; i < tradeDocks.length; i++) {
+      for (let j = i + 1; j < tradeDocks.length; j++) {
+        const dx = pos[j]!.x - pos[i]!.x;
+        const dy = pos[j]!.y - pos[i]!.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist >= threshold) continue;
+        // Push dock i along its tangent in the direction AWAY from j; project
+        // (-dx, -dy) onto tangent and take its sign.
+        const ti = tangent[i]!;
+        const tj = tangent[j]!;
+        const dirI = -dx * ti.x + -dy * ti.y >= 0 ? 1 : -1;
+        const dirJ = dx * tj.x + dy * tj.y >= 0 ? 1 : -1;
+        out[i]!.dx += ti.x * shift * dirI;
+        out[i]!.dy += ti.y * shift * dirI;
+        out[j]!.dx += tj.x * shift * dirJ;
+        out[j]!.dy += tj.y * shift * dirJ;
+      }
+    }
+    return out;
+  }, [tradeDocks]);
+
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [backing, setBacking] = useState<{
+    rw: number;
+    rh: number;
+    cw: number;
+    ch: number;
+  } | null>(null);
+
   const { vx0, vy0, vx1, vy1, vb, minX, minY, maxX, maxY } = useMemo(() => {
     let mnx = Infinity,
       mny = Infinity,
@@ -480,8 +586,8 @@ function Board({
       mny = Math.min(mny, c.y - HEX_SIZE);
       mxy = Math.max(mxy, c.y + HEX_SIZE);
     }
-    const pad = Math.round(HEX_SIZE * 1.6);
-    const dockMargin = Math.round(HEX_SIZE * 1.35);
+    const pad = Math.round(HEX_SIZE * 0.95);
+    const dockMargin = Math.round(HEX_SIZE * 1.05);
     let x0 = mnx - pad;
     let y0 = mny - pad;
     let x1 = mxx + pad;
@@ -491,6 +597,21 @@ function Board({
       x1 = Math.max(x1, d.bx + dockMargin, d.v0x, d.v1x);
       y0 = Math.min(y0, d.by - dockMargin, d.v0y, d.v1y);
       y1 = Math.max(y1, d.by + dockMargin, d.v0y, d.v1y);
+    }
+    if (backing && backing.cw > 0 && backing.ch > 0) {
+      const vw = x1 - x0;
+      const vh = y1 - y0;
+      const containerAspect = backing.cw / backing.ch;
+      const viewAspect = vw / vh;
+      if (containerAspect > viewAspect) {
+        const extra = (vh * containerAspect - vw) / 2;
+        x0 -= extra;
+        x1 += extra;
+      } else if (containerAspect < viewAspect) {
+        const extra = (vw / containerAspect - vh) / 2;
+        y0 -= extra;
+        y1 += extra;
+      }
     }
     return {
       vx0: x0,
@@ -503,7 +624,7 @@ function Board({
       maxX: mxx,
       maxY: mxy,
     };
-  }, [centers, tradeDocks]);
+  }, [centers, tradeDocks, backing]);
 
   const hexPolygons = useMemo(() => {
     const make = (cx: number, cy: number, radius: number) => {
@@ -590,6 +711,8 @@ function Board({
 
   const prevRobberRef = useRef<number | null>(null);
   const [robberSlide, setRobberSlide] = useState<{ x: number; y: number; id: number } | null>(null);
+  // Setup / build placement ghost — the vertex currently being hovered over.
+  const [hoverVertex, setHoverVertex] = useState<number | null>(null);
   const [robberPeek, setRobberPeek] = useState(false);
   const robberSlideId = useRef(0);
 
@@ -613,14 +736,6 @@ function Board({
     robberSlideId.current += 1;
     setRobberSlide({ x, y, id: robberSlideId.current });
   }, [state.graph, robberHex]);
-
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const [backing, setBacking] = useState<{
-    rw: number;
-    rh: number;
-    cw: number;
-    ch: number;
-  } | null>(null);
 
   useLayoutEffect(() => {
     const el = wrapRef.current;
@@ -907,23 +1022,25 @@ function Board({
 
         {/* Deep-sea radial gradient behind the waves — gives the ocean
             painterly depth (brighter teal near the island, fading to
-            near-black at the edges). */}
+            near-black at the edges). The 1500-unit padding amply covers the
+            worst-case visible area at minimum zoom (0.42) on the capped
+            1080×760 canvas, plus generous pan slack. */}
         <rect
           className="board-svg-ocean-depth"
-          x={vx0 - 4000}
-          y={vy0 - 4000}
-          width={vx1 - vx0 + 8000}
-          height={vy1 - vy0 + 8000}
+          x={vx0 - 700}
+          y={vy0 - 700}
+          width={vx1 - vx0 + 1400}
+          height={vy1 - vy0 + 1400}
           fill={isDark ? "url(#oceanDepthNight)" : "url(#oceanDepth)"}
           pointerEvents="none"
         />
         {/* Soft warm light leak from above (sunset / torch glow) */}
         <rect
           className="board-svg-godrays"
-          x={vx0 - 4000}
-          y={vy0 - 4000}
-          width={vx1 - vx0 + 8000}
-          height={vy1 - vy0 + 8000}
+          x={vx0 - 700}
+          y={vy0 - 700}
+          width={vx1 - vx0 + 1400}
+          height={vy1 - vy0 + 1400}
           fill="url(#oceanGodRays)"
           pointerEvents="none"
         />
@@ -933,10 +1050,10 @@ function Board({
             it lives inside the SVG it pans with the island. */}
         <rect
           className="board-svg-water"
-          x={vx0 - 4000}
-          y={vy0 - 4000}
-          width={vx1 - vx0 + 8000}
-          height={vy1 - vy0 + 8000}
+          x={vx0 - 700}
+          y={vy0 - 700}
+          width={vx1 - vx0 + 1400}
+          height={vy1 - vy0 + 1400}
           fill={isDark ? "url(#waterWavesNight)" : "url(#waterWaves)"}
           pointerEvents="none"
           opacity={0.55}
@@ -1052,41 +1169,133 @@ function Board({
                   strokeLinejoin="round"
                   pointerEvents="none"
                   opacity={0.7}
+                  style={{
+                    // Sequence the flashes radially outward from the board
+                    // centre, so the ring "sweeps" rather than blinking everywhere.
+                    animationDelay: `${Math.round(
+                      (Math.hypot(c.x - chitCentroid.cx, c.y - chitCentroid.cy) /
+                        (chitCentroid.maxDist || 1)) *
+                        260,
+                    )}ms`,
+                  }}
                 />
               ) : null}
             </g>
           );
         })}
 
-        {/* Pier lines from open water to both settlement corners of the coastal hex edge */}
+        {/* Wooden pier walkways from the harbor ship out to both settlement
+            corners of the coastal hex edge. Drawn as a layered stroke pair
+            (dark shadow + warm wood top) so they read as actual planks rather
+            than thin lines. Endpoints are pulled in toward land to match the
+            ship's pulled-in render position (see the dock render block below). */}
         <g aria-label="Dock connectors" pointerEvents="none">
-          {tradeDocks.map((d) => (
-            <g key={`dock-conn-${d.eid}`}>
-              <line
-                className="board-harbor-pier"
-                x1={d.bx}
-                y1={d.by}
-                x2={d.v0x}
-                y2={d.v0y}
-                strokeWidth={HEX_SIZE * 0.046}
-                strokeLinecap="round"
-              />
-              <line
-                className="board-harbor-pier"
-                x1={d.bx}
-                y1={d.by}
-                x2={d.v1x}
-                y2={d.v1y}
-                strokeWidth={HEX_SIZE * 0.046}
-                strokeLinecap="round"
-              />
-            </g>
-          ))}
+          {tradeDocks.map((d, i) => {
+            // Mirror the same pull-in math the ship uses so the piers actually
+            // anchor at the ship's hull instead of pointing at empty water.
+            const sx0 = d.bx - d.mx;
+            const sy0 = d.by - d.my;
+            const sL = Math.hypot(sx0, sy0) || 1;
+            const sx = sx0 / sL;
+            const sy = sy0 / sL;
+            // Match the ship's render position: push out along seaward
+            // direction + the per-harbor lateral nudge from dockStagger
+            // (zero when the dock has no close neighbour, non-zero when it
+            // needs to slide along its edge to clear an overlapping pair).
+            const pushOut = 36;
+            const shift = dockStagger[i]!;
+            const cx = d.bx + sx * pushOut + shift.dx;
+            const cy = d.by + sy * pushOut + shift.dy;
+            return (
+              <g key={`dock-conn-${d.eid}`}>
+                {/* Shadow layer — thick dark stroke underneath. */}
+                <line
+                  className="board-harbor-pier board-harbor-pier-shadow"
+                  x1={cx}
+                  y1={cy}
+                  x2={d.v0x}
+                  y2={d.v0y}
+                  strokeWidth={12}
+                  strokeLinecap="round"
+                />
+                <line
+                  className="board-harbor-pier board-harbor-pier-shadow"
+                  x1={cx}
+                  y1={cy}
+                  x2={d.v1x}
+                  y2={d.v1y}
+                  strokeWidth={12}
+                  strokeLinecap="round"
+                />
+                {/* Wood plank layer — warm brown on top. */}
+                <line
+                  className="board-harbor-pier board-harbor-pier-plank"
+                  x1={cx}
+                  y1={cy}
+                  x2={d.v0x}
+                  y2={d.v0y}
+                  strokeWidth={8}
+                  strokeLinecap="round"
+                />
+                <line
+                  className="board-harbor-pier board-harbor-pier-plank"
+                  x1={cx}
+                  y1={cy}
+                  x2={d.v1x}
+                  y2={d.v1y}
+                  strokeWidth={8}
+                  strokeLinecap="round"
+                />
+                {/* Plank divider hairlines — short perpendicular ticks every
+                    ~14 units along the walkway to suggest individual planks. */}
+                {[0, 1].map((side) => {
+                  const [vx, vy] = side === 0 ? [d.v0x, d.v0y] : [d.v1x, d.v1y];
+                  const dx = vx - cx;
+                  const dy = vy - cy;
+                  const L = Math.hypot(dx, dy);
+                  if (L < 1) return null;
+                  const ux = dx / L;
+                  const uy = dy / L;
+                  const nx = -uy;
+                  const ny = ux;
+                  const tickHalf = 4;
+                  const planks = Math.max(1, Math.floor(L / 14));
+                  const ticks: { id: number; x1: number; y1: number; x2: number; y2: number }[] = [];
+                  for (let i = 1; i < planks; i++) {
+                    const t = (i / planks) * L;
+                    const px = cx + ux * t;
+                    const py = cy + uy * t;
+                    ticks.push({
+                      id: i,
+                      x1: px - nx * tickHalf,
+                      y1: py - ny * tickHalf,
+                      x2: px + nx * tickHalf,
+                      y2: py + ny * tickHalf,
+                    });
+                  }
+                  return ticks.map((t) => (
+                    <line
+                      key={`tick-${d.eid}-${side}-${t.id}`}
+                      className="board-harbor-pier-tick"
+                      x1={t.x1}
+                      y1={t.y1}
+                      x2={t.x2}
+                      y2={t.y2}
+                      strokeWidth={1.1}
+                    />
+                  ));
+                })}
+              </g>
+            );
+          })}
         </g>
 
-        {/* Nine harbor docks (2:1 / 3:1); fixed perimeter placement from engine (Colonist-style). */}
+        {/* Harbor ports — painted merchant-cog PNG (harbor-ship.png) with the
+            ratio label painted on the white sail and a resource-tinted pennant
+            (carrying the resource glyph, or the anchor sprite for 3:1) flying
+            from the masthead. */}
         <g aria-label="Coastal docks" pointerEvents="none">
-          {tradeDocks.map((d) => {
+          {tradeDocks.map((d, i) => {
             const hk = d.harbor!;
             const isGeneric = hk.type === "generic";
             const a11y =
@@ -1094,59 +1303,89 @@ function Board({
                 ? "Generic port: trade three of one resource for one from the bank"
                 : `Two-for-one ${hk.resource} port`;
             const res = hk.type === "specific" ? hk.resource : null;
+            // Ship artwork is 1024x1536 (2:3 portrait). Render large so it
+            // reads as a real harbour next to the hex tiles, but push it
+            // further out into the sea so the wooden piers have visible length
+            // and the ship doesn't crowd the coastline hex art.
+            const shipW = 100;
+            const shipH = Math.round((shipW * 1536) / 1024); // ~150
+            // Seaward unit vector — used to push the ship out from its anchor.
+            const sx0 = d.bx - d.mx;
+            const sy0 = d.by - d.my;
+            const sL = Math.hypot(sx0, sy0) || 1;
+            const sx = sx0 / sL;
+            const sy = sy0 / sL;
+            // Push out along the seaward direction + the per-harbor lateral
+            // shift (matches the pier-render block above) so the ship lands
+            // exactly where the piers terminate.
+            const pushOut = 36;
+            const shift = dockStagger[i]!;
+            const cx = d.bx + sx * pushOut + shift.dx;
+            const cy = d.by + sy * pushOut + shift.dy;
+            // Ship sprite's bow points left in the source PNG. Mirror docks
+            // on the left half of the board so every ship's bow points
+            // horizontally inward toward the centre.
+            const flipShip = cx < chitCentroid.cx;
+            // Resource pennant — sits over the painted masthead pennant in
+            // the asset (top of the mast). Resource-tinted, carrying the
+            // glyph or anchor.
+            const flagY = -shipH * 0.42;
+            const flagW = 46;
+            const flagH = 36;
+            // Ratio label is painted on the white sail, roughly centred on
+            // the cloth (sail spans ~ -shipH * 0.28 down to + shipH * 0.05).
+            const sailY = -shipH * 0.08;
             return (
-              <g key={`dock-${d.eid}`} transform={`translate(${d.bx},${d.by})`}>
+              <g key={`dock-${d.eid}`} transform={`translate(${cx},${cy})`}>
                 <title>{a11y}</title>
+                <image
+                  className="board-harbor-ship-img"
+                  href="/sprites/harbor-ship.png"
+                  x={-shipW / 2}
+                  y={-shipH / 2}
+                  width={shipW}
+                  height={shipH}
+                  preserveAspectRatio="xMidYMid meet"
+                  transform={flipShip ? "scale(-1,1)" : undefined}
+                />
+                {/* Pennant — a small flag flying off the mast, resource-tinted
+                    so the port type reads instantly by colour. Triangular tail
+                    on the right side, mast pole on the left. */}
+                <path
+                  className={
+                    isGeneric
+                      ? "board-harbor-flag board-harbor-flag--generic"
+                      : `board-harbor-flag board-harbor-flag--${res}`
+                  }
+                  d={`M 0 ${flagY - flagH / 2} L ${flagW} ${flagY - flagH / 2} L ${flagW - 5} ${flagY} L ${flagW} ${flagY + flagH / 2} L 0 ${flagY + flagH / 2} Z`}
+                />
                 {isGeneric ? (
-                  <>
-                    <rect
-                      className="board-harbor-chip"
-                      x={-26}
-                      y={-13}
-                      width={52}
-                      height={26}
-                      rx={8}
-                      strokeWidth={1.5}
-                    />
-                    <text
-                      className="board-harbor-chip-text"
-                      x={0}
-                      y={5}
-                      textAnchor="middle"
-                      dominantBaseline="middle"
-                      fontSize={14}
-                      fontWeight={800}
-                      fontFamily="DM Sans, system-ui, sans-serif"
-                    >
-                      3:1
-                    </text>
-                  </>
+                  <image
+                    className="board-harbor-flag-icon"
+                    href="/sprites/harbor-anchor.png"
+                    x={3}
+                    y={flagY - 16}
+                    width={32}
+                    height={32}
+                    preserveAspectRatio="xMidYMid meet"
+                  />
                 ) : (
-                  <>
-                    <rect
-                      className="board-harbor-chip"
-                      x={-32}
-                      y={-14}
-                      width={64}
-                      height={28}
-                      rx={8}
-                      strokeWidth={1.5}
-                    />
-                    <DockResourceIcon resource={res!} />
-                    <text
-                      className="board-harbor-chip-text"
-                      x={14}
-                      y={5}
-                      textAnchor="middle"
-                      dominantBaseline="middle"
-                      fontSize={12}
-                      fontWeight={800}
-                      fontFamily="DM Sans, system-ui, sans-serif"
-                    >
-                      2:1
-                    </text>
-                  </>
+                  <DockResourceIcon resource={res!} cx={19} cy={flagY} size={32} />
                 )}
+                {/* Ratio label painted on the white sail — dark sepia ink so
+                    it reads against the parchment cloth like a ship name. */}
+                <text
+                  className="board-harbor-sail-text"
+                  x={0}
+                  y={sailY}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  fontSize={18}
+                  fontWeight={800}
+                  fontFamily='Cinzel, "DM Sans", serif'
+                >
+                  {isGeneric ? "3:1" : "2:1"}
+                </text>
               </g>
             );
           })}
@@ -1295,6 +1534,10 @@ function Board({
                 stroke="none"
                 style={{ cursor: "pointer" }}
                 onClick={() => onPickVertex(v)}
+                onPointerEnter={() => setHoverVertex(v)}
+                onPointerLeave={() =>
+                  setHoverVertex((prev) => (prev === v ? null : prev))
+                }
               />
               <circle
                 className="board-hit-pulse"
@@ -1309,6 +1552,29 @@ function Board({
             </g>
           );
         })}
+        {/* Hover ghost: translucent settlement at the hovered legal vertex. */}
+        {hoverVertex != null && highlightVertices.has(hoverVertex)
+          ? (() => {
+              const p = vertexPixel(graph, hoverVertex, HEX_SIZE);
+              const slot = colorSlotForPlayer(state.activePlayer, playerColorIndices);
+              return (
+                <g
+                  key={`v-ghost-${hoverVertex}`}
+                  opacity={0.42}
+                  pointerEvents="none"
+                  aria-hidden
+                >
+                  <SettlementPiece
+                    x={p.x}
+                    y={p.y}
+                    stroke={PLAYER_STROKE[slot]!}
+                    roof={PLAYER_ROOF[slot]!}
+                    spawning={false}
+                  />
+                </g>
+              );
+            })()
+          : null}
 
         {(() => {
           const c = centers[robberHex]!;
@@ -1368,7 +1634,7 @@ function Board({
                   key={`r${robberSlide.id}`}
                   initial={{ x: robberSlide.x, y: robberSlide.y }}
                   animate={{ x: 0, y: 0 }}
-                  transition={{ duration: 0.8, ease: [0.4, 0, 0.2, 1] }}
+                  transition={{ duration: 1.4, ease: [0.4, 0, 0.2, 1] }}
                   onAnimationComplete={() => {
                     if (doneId == null) return;
                     setRobberSlide((s) => (s?.id === doneId ? null : s));

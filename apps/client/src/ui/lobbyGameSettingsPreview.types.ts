@@ -16,6 +16,8 @@ export type LobbyGameSettingsPreviewProps = {
   fogVisibility: FogVisibility;
   mapVariant: MapVariant;
   terrainMode: TerrainMode;
+  crazyNumbers: boolean;
+  crazyNumbersEvery: number;
   roomPublic: boolean;
   roomRollPhaseSecondsPerTurn: number | null;
   roomMainPhaseSecondsPerTurn: number | null;
