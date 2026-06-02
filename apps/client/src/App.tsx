@@ -2171,6 +2171,8 @@ export default function PlayApp() {
                     playerColorIndices={playerColorIndices}
                     playerHandSizes={playerHandSizes}
                     playerDevCounts={playerDevCounts}
+                    playerIsBot={lobbyPlayerIsBotPadded}
+                    playerBotDifficulty={lobbyPlayerBotDifficultyPadded}
                     orientation="column"
                   />
                 </div>

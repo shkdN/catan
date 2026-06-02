@@ -310,6 +310,65 @@ function scheduleLobbyEvict(room: Room, secret: string, io: Server): void {
   lobbyEvictTimers.set(secret, t);
 }
 
+/**
+ * Once a game has started, a disconnect deliberately leaves the seat in place
+ * so the player can RECONNECT. But a game everyone has walked away from would
+ * otherwise linger in memory, in persistence, and in the public room list until
+ * the 30-day stale sweep — appearing as a live "in_progress" match that nobody
+ * is actually in. So when the last human leaves a started game (and no spectator
+ * is watching), we start a long grace timer; if nobody is back when it fires,
+ * the room is dropped. Keyed by room code (room-level), unlike the per-player
+ * lobby evict above.
+ */
+const ABANDONED_GAME_EVICT_DELAY_MS = 60 * 60 * 1000; // 1 hour
+const abandonedGameEvictTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+/** True while at least one human (non-bot) seat has a live socket. */
+function hasConnectedHuman(room: Room): boolean {
+  return room.players.some((p) => !p.isBot && p.socketIds.size > 0);
+}
+
+/** Nobody is playing or watching: no connected human seat and no spectators. */
+function isRoomUnattended(room: Room): boolean {
+  return !hasConnectedHuman(room) && room.spectators.size === 0;
+}
+
+function cancelAbandonedGameEvict(code: string): void {
+  const t = abandonedGameEvictTimers.get(code);
+  if (t) {
+    clearTimeout(t);
+    abandonedGameEvictTimers.delete(code);
+  }
+}
+
+function evictAbandonedGame(code: string): void {
+  const room = rooms.get(code);
+  if (!room) return;
+  // Pre-game lobbies are reaped by the per-player lobby-evict path instead.
+  if (!room.game) return;
+  // Someone reconnected or started spectating in the meantime — leave it running.
+  if (!isRoomUnattended(room)) return;
+  clearBotDrainSchedule(room);
+  clearPhaseTimersState(room);
+  rooms.delete(code);
+  persistence.deleteRoom(code);
+  console.log(
+    `[persistence] evicted abandoned game ${code} (no humans for ${ABANDONED_GAME_EVICT_DELAY_MS / 60000}m).`,
+  );
+}
+
+function scheduleAbandonedGameEvict(room: Room): void {
+  cancelAbandonedGameEvict(room.code);
+  const code = room.code;
+  const t = setTimeout(() => {
+    abandonedGameEvictTimers.delete(code);
+    evictAbandonedGame(code);
+  }, ABANDONED_GAME_EVICT_DELAY_MS);
+  // Don't hold the process open just to reap an empty game.
+  t.unref();
+  abandonedGameEvictTimers.set(code, t);
+}
+
 function randomCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let s = "";
@@ -1045,6 +1104,8 @@ io.on("connection", (socket) => {
       }
       room.spectators.add(socket.id);
       socketSpectator.set(socket.id, room.code);
+      // A watcher arriving keeps an otherwise-abandoned game alive.
+      cancelAbandonedGameEvict(room.code);
       socket.join(room.code);
       socket.emit("msg", {
         type: "SPECTATING",
@@ -1068,6 +1129,9 @@ io.on("connection", (socket) => {
           roomCode: room.code,
         } satisfies WireServerMessage);
         broadcastRoom(room, io);
+        if (room.game && isRoomUnattended(room)) {
+          scheduleAbandonedGameEvict(room);
+        }
       }
       return;
     }
@@ -1088,6 +1152,7 @@ io.on("connection", (socket) => {
         return;
       }
       cancelLobbyEvict(raw.playerSecret);
+      cancelAbandonedGameEvict(room.code);
       const p = room.players[idx]!;
       const wasAbsent = p.socketIds.size === 0;
       p.socketIds.add(socket.id);
@@ -2138,6 +2203,9 @@ io.on("connection", (socket) => {
           }
           if (!stillConnected && !room.game) {
             scheduleLobbyEvict(room, sp.secret, io);
+          } else if (!stillConnected && room.game && isRoomUnattended(room)) {
+            // Last human left a started game — reap it if nobody returns.
+            scheduleAbandonedGameEvict(room);
           }
         }
       }
@@ -2149,6 +2217,10 @@ io.on("connection", (socket) => {
       const room = rooms.get(spectateCode);
       if (room && room.spectators.delete(socket.id)) {
         broadcastRoom(room, io);
+        if (room.game && isRoomUnattended(room)) {
+          // Last spectator left a player-empty game — reap it if nobody returns.
+          scheduleAbandonedGameEvict(room);
+        }
       }
     }
   });
@@ -2179,6 +2251,10 @@ function restorePersistedRooms(): void {
       const room = restoreRoomFromPersistence(p);
       rooms.set(room.code, room);
       broadcastRoom(room, io);
+      // Post-restart nobody is connected yet; arm the grace timer so games no
+      // one returns to are reaped rather than surviving until the 30-day sweep.
+      // RECONNECT / SPECTATE_ROOM cancel it for players who do come back.
+      if (room.game) scheduleAbandonedGameEvict(room);
     } catch (err) {
       console.warn(`[persistence] failed to restore room ${p.code}:`, err);
       persistence.deleteRoom(p.code);

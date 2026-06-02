@@ -1,10 +1,11 @@
 import { motion, LayoutGroup } from "framer-motion";
 import type { GameState } from "@catan/engine";
 import { longestRoadLength, totalCards, totalVp, visibleVp } from "@catan/engine";
-import type { PlayerColorIndex } from "@catan/shared";
-import { Hand, Trophy, User, Users } from "lucide-react";
+import type { BotDifficulty, PlayerColorIndex } from "@catan/shared";
+import { Bot, Hand, Trophy, User, Users } from "lucide-react";
 import { colorSlotForPlayer, PLAYER_ACCENT } from "../playerColorTheme";
 import { SPRITES } from "./spriteAssets";
+import { Tooltip } from "./Tooltip";
 
 const AVATAR_ICON = 30;
 const STAT_ICON = 22;
@@ -24,9 +25,21 @@ type Props = {
   playerHandSizes?: number[];
   /** Per-seat total dev card count (preserved for opponents even when kinds are hidden). */
   playerDevCounts?: number[];
+  /** Per-seat flag: true if the seat is filled by a bot rather than a real player. */
+  playerIsBot?: boolean[];
+  /** Per-seat bot difficulty (null for humans). Surfaced in the bot badge tooltip. */
+  playerBotDifficulty?: (BotDifficulty | null)[];
   /** Hide your own card (e.g. right sidebar opponents only). */
   excludeSelf?: boolean;
   orientation?: "row" | "column";
+};
+
+type BotInfo = { title: string; desc: string };
+const DEFAULT_BOT_INFO: BotInfo = { title: "Bot", desc: "Computer-controlled player" };
+const BOT_DIFFICULTY_INFO: Record<BotDifficulty, BotInfo> = {
+  hard: { title: "Hard bot", desc: "Plans ahead, plays sharp" },
+  easy: { title: "Easy bot", desc: "Casual — makes mistakes" },
+  ai: { title: "AI bot", desc: "LLM-driven, may chat" },
 };
 
 export function PlayerRoster({
@@ -36,6 +49,8 @@ export function PlayerRoster({
   playerColorIndices,
   playerHandSizes,
   playerDevCounts,
+  playerIsBot,
+  playerBotDifficulty,
   excludeSelf,
   orientation = "row",
 }: Props) {
@@ -49,6 +64,9 @@ export function PlayerRoster({
       {players.map((p) => {
         const name = playerNames[p] ?? `Player ${p}`;
         const isSelf = p === viewerIndex;
+        const isBot = playerIsBot?.[p] ?? false;
+        const botDifficulty = isBot ? (playerBotDifficulty?.[p] ?? "hard") : null;
+        const botInfo = botDifficulty ? BOT_DIFFICULTY_INFO[botDifficulty] : DEFAULT_BOT_INFO;
         const isTurn = game.activePlayer === p;
         const hasLongestRoad = game.longestRoadPlayer === p;
         const hasLargestArmy = game.largestArmyPlayer === p;
@@ -77,9 +95,11 @@ export function PlayerRoster({
                 className="player-roster-avatar"
                 style={{ borderColor: accent }}
                 aria-hidden
-                title={isSelf ? "You" : "Player"}
+                title={isBot ? "Bot player" : isSelf ? "You" : "Player"}
               >
-                {isSelf ? (
+                {isBot ? (
+                  <Bot size={AVATAR_ICON} strokeWidth={2.2} />
+                ) : isSelf ? (
                   <User size={AVATAR_ICON} strokeWidth={2.2} />
                 ) : (
                   <Users size={AVATAR_ICON} strokeWidth={2.2} />
@@ -96,6 +116,24 @@ export function PlayerRoster({
                 <div className="player-roster-top">
                   <span className="player-roster-name">{name}</span>
                   <span className="player-roster-top-right">
+                    {isBot && (
+                      <Tooltip
+                        placement="top"
+                        content={
+                          <>
+                            <strong className="tooltip-title">{botInfo.title}</strong>
+                            <span className="tooltip-desc">{botInfo.desc}</span>
+                          </>
+                        }
+                      >
+                        <span
+                          className={`player-roster-bot-badge player-roster-bot-badge--${botDifficulty ?? "hard"}`}
+                        >
+                          <Bot size={12} strokeWidth={2.4} aria-hidden />
+                          {botDifficulty === "ai" ? "AI Bot" : "Bot"}
+                        </span>
+                      </Tooltip>
+                    )}
                     {isTurn && <span className="player-roster-turn-badge">Playing now</span>}
                     {(hasLongestRoad || hasLargestArmy) && (
                       <span className="player-roster-awards">
