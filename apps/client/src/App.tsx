@@ -110,6 +110,34 @@ function normalizePathRoomCode(raw: string | undefined): string {
   return (raw ?? "").toUpperCase().trim();
 }
 
+type StoredCatanSession = {
+  roomCode: string;
+  playerSecret: string;
+  playerIndex?: number;
+};
+
+function readStoredCatanSession(): StoredCatanSession | null {
+  try {
+    const saved = localStorage.getItem("catanSession");
+    if (!saved) return null;
+    const parsed = JSON.parse(saved) as {
+      roomCode?: string;
+      playerSecret?: string;
+      playerIndex?: number;
+    };
+    const roomCode = normalizePathRoomCode(parsed.roomCode);
+    const playerSecret = typeof parsed.playerSecret === "string" ? parsed.playerSecret : "";
+    if (!roomCode || !playerSecret) return null;
+    return {
+      roomCode,
+      playerSecret,
+      playerIndex: typeof parsed.playerIndex === "number" ? parsed.playerIndex : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
 function readStoredMapTheme(): MapTheme {
   try {
     const value = localStorage.getItem(MAP_THEME_STORAGE_KEY);
@@ -719,16 +747,21 @@ export default function PlayApp() {
     let spectateTimeoutHandle: number | null = null;
 
     const tryReconnect = () => {
-      // Spectate path: skip the player-secret flow entirely; the URL is
-      // the only credential a spectator has.
-      if (urlIsSpectatePathRef.current && urlRoomRef.current) {
-        const target = urlRoomRef.current;
-        s.emit("msg", { type: "SPECTATE_ROOM", roomCode: target });
+      const saved = readStoredCatanSession();
+      const pathRoom = urlRoomRef.current;
+      if (saved && (!pathRoom || saved.roomCode === pathRoom)) {
+        s.emit("msg", {
+          type: "RECONNECT",
+          roomCode: saved.roomCode,
+          playerSecret: saved.playerSecret,
+        });
+        return;
+      }
+      if (urlIsSpectatePathRef.current && pathRoom) {
+        s.emit("msg", { type: "SPECTATE_ROOM", roomCode: pathRoom });
         if (spectateTimeoutHandle != null) window.clearTimeout(spectateTimeoutHandle);
         spectateTimeoutHandle = window.setTimeout(() => {
           spectateTimeoutHandle = null;
-          // No SPECTATING / ERROR within 5s — likely an older server build
-          // without the spectator wire types. Bail home cleanly.
           if (!roomCodeRef.current) {
             showLobbyToastRef.current(
               "Spectating is unavailable on this server.",
@@ -737,24 +770,7 @@ export default function PlayApp() {
             navigateRef.current("/", { replace: true });
           }
         }, 5000);
-        return;
       }
-      const saved = localStorage.getItem("catanSession");
-      if (!saved) return;
-      let rc: string;
-      let ps: string;
-      try {
-        const parsed = JSON.parse(saved) as { roomCode: string; playerSecret: string };
-        rc = parsed.roomCode;
-        ps = parsed.playerSecret;
-      } catch {
-        return;
-      }
-      const pathRoom = urlRoomRef.current;
-      if (pathRoom) {
-        if (rc.toUpperCase().trim() !== pathRoom) return;
-      }
-      s.emit("msg", { type: "RECONNECT", roomCode: rc, playerSecret: ps });
     };
 
     s.on("connect", tryReconnect);
@@ -772,10 +788,21 @@ export default function PlayApp() {
         if (!pathRoom || m.roomCode.toUpperCase() !== pathRoom) return;
         if (m.status === "open") return;
         if (m.status === "started") {
-          // Match started — but we can still watch it.
+          const saved = readStoredCatanSession();
+          const code = m.roomCode.toUpperCase();
+          if (saved && saved.roomCode === code) {
+            setPendingJoinTo(null);
+            setLobbyError(null);
+            s.emit("msg", {
+              type: "RECONNECT",
+              roomCode: saved.roomCode,
+              playerSecret: saved.playerSecret,
+            });
+            return;
+          }
           setPendingJoinTo(null);
           setLobbyError(null);
-          navigateRef.current(`/spectate/${m.roomCode.toUpperCase()}`, { replace: true });
+          navigateRef.current(`/spectate/${code}`, { replace: true });
           return;
         }
         const msg =
@@ -827,21 +854,53 @@ export default function PlayApp() {
         // to spectate it instead of bouncing back to the lobby with an error.
         if (m.code === "MATCH_IN_PROGRESS") {
           const target = (pendingTarget ?? urlRoomRef.current ?? "").toUpperCase();
+          const saved = readStoredCatanSession();
+          if (saved && saved.roomCode === target) {
+            setLobbyError(null);
+            s.emit("msg", {
+              type: "RECONNECT",
+              roomCode: saved.roomCode,
+              playerSecret: saved.playerSecret,
+            });
+            return;
+          }
           if (target) {
             setLobbyError(null);
             navigateRef.current(`/spectate/${target}`, { replace: true });
             return;
           }
         }
+        if (m.code === "ALREADY_PLAYER") {
+          const saved = readStoredCatanSession();
+          const target = (pendingTarget ?? urlRoomRef.current ?? saved?.roomCode ?? "").toUpperCase();
+          if (saved && (!target || saved.roomCode === target)) {
+            setLobbyError(null);
+            s.emit("msg", {
+              type: "RECONNECT",
+              roomCode: saved.roomCode,
+              playerSecret: saved.playerSecret,
+            });
+            navigateRef.current(`/room/${saved.roomCode}`, { replace: true });
+            return;
+          }
+        }
         if (
           urlIsSpectatePathRef.current &&
-          (m.code === "SPECTATE_FULL" ||
-            m.code === "ALREADY_PLAYER" ||
-            m.code === "ROOM_NOT_FOUND")
+          (m.code === "SPECTATE_FULL" || m.code === "ROOM_NOT_FOUND")
         ) {
           showLobbyToastRef.current(m.message, "error");
           navigateRef.current("/", { replace: true });
           return;
+        }
+        if (
+          !gameRef.current &&
+          (m.code === "NOT_IN_ROOM" || m.code === "ROOM_NOT_FOUND")
+        ) {
+          const saved = readStoredCatanSession();
+          const pathRoom = urlRoomRef.current;
+          if (saved && (!pathRoom || saved.roomCode === pathRoom)) {
+            localStorage.removeItem("catanSession");
+          }
         }
         if (!gameRef.current) setLobbyError(`${m.code}: ${m.message}`);
         else pushServerErrorLogRef.current(`${m.code}: ${m.message}`);
@@ -1798,10 +1857,18 @@ export default function PlayApp() {
     pendingJoinTo.toUpperCase() === urlRoomCode.toUpperCase() &&
     !roomCode,
   );
+  const savedSessionForUrl = (() => {
+    if (!urlRoomCode) return null;
+    const saved = readStoredCatanSession();
+    if (!saved || saved.roomCode !== urlRoomCode) return null;
+    return saved;
+  })();
+  const reconnectingToRoom = Boolean(savedSessionForUrl && !roomCode && !isSpectator);
   const showJoinGate = Boolean(
     urlRoomCode &&
     !game &&
     !joiningThisRoom &&
+    !reconnectingToRoom &&
     !isSpectatePath &&
     (!roomCode || roomCode.toUpperCase() !== urlRoomCode.toUpperCase()),
   );
@@ -1809,12 +1876,14 @@ export default function PlayApp() {
     isSpectatePath &&
     urlRoomCode &&
     !game &&
-    !roomCode,
+    !roomCode &&
+    !savedSessionForUrl,
   );
 
   const lastInviteRoomProbeRef = useRef<{ code: string; t: number } | null>(null);
   useEffect(() => {
     if (!socket || !showJoinGate || !urlRoomCode) return;
+    if (readStoredCatanSession()?.roomCode === urlRoomCode) return;
     const code = urlRoomCode.toUpperCase();
     const now = Date.now();
     const prev = lastInviteRoomProbeRef.current;
@@ -1823,15 +1892,25 @@ export default function PlayApp() {
     socket.emit("msg", { type: "CHECK_ROOM", roomCode: code });
   }, [socket, showJoinGate, urlRoomCode]);
 
-  // Reactively (re)issue SPECTATE_ROOM when the route is a spectate URL and
-  // we don't yet have an active room. This handles the case where the
-  // socket connected before navigation, so `tryReconnect` on `connect` won't
-  // refire — without this, the spectator handshake never starts.
   const lastSpectateEmitRef = useRef<{ code: string; t: number } | null>(null);
   useEffect(() => {
     if (!socket || !isSpectatePath || !urlRoomCode) return;
     if (roomCode && roomCode.toUpperCase() === urlRoomCode.toUpperCase() && isSpectator) return;
     const code = urlRoomCode.toUpperCase();
+    const saved = readStoredCatanSession();
+    if (saved && saved.roomCode === code) {
+      const now = Date.now();
+      const prev = lastSpectateEmitRef.current;
+      if (prev && prev.code === code && now - prev.t < 900) return;
+      lastSpectateEmitRef.current = { code, t: now };
+      socket.emit("msg", {
+        type: "RECONNECT",
+        roomCode: saved.roomCode,
+        playerSecret: saved.playerSecret,
+      });
+      return;
+    }
+    if (roomCode && roomCode.toUpperCase() === urlRoomCode.toUpperCase()) return;
     const now = Date.now();
     const prev = lastSpectateEmitRef.current;
     if (prev && prev.code === code && now - prev.t < 900) return;
@@ -1857,6 +1936,8 @@ export default function PlayApp() {
           <>
             {joiningThisRoom ? (
               <p className="connecting">Joining room…</p>
+            ) : reconnectingToRoom ? (
+              <p className="connecting">Reconnecting…</p>
             ) : showSpectatorConnecting ? (
               <p className="connecting">Connecting to spectator view…</p>
             ) : showJoinGate ? (
