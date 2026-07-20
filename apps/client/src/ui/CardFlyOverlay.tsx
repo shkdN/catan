@@ -39,19 +39,28 @@ const RECEIVE_DURATION_MS = 720;
 
 const pulseTimers = new WeakMap<HTMLElement, number>();
 
+function firstPulseTarget(selector: string): HTMLElement | null {
+  for (const el of document.querySelectorAll(selector)) {
+    if (!(el instanceof HTMLElement)) continue;
+    if (el.classList.contains("resource-stack--fly-anchor")) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) continue;
+    return el;
+  }
+  return null;
+}
+
 function pulsePlayerDestination(
   player: number,
   resource: Resource,
   viewerIndex: number,
   revealed: boolean,
 ): void {
-  // Hidden flights always pulse the opponent's roster card (we never reveal the
-  // viewer's own resource stack pulse for a hidden flight — viewer is uninvolved).
   const target =
     revealed && player === viewerIndex
-      ? document.querySelector(`.resource-strip--bar .resource-stack--${resource}`) ??
-        document.querySelector(".resource-strip-bar-wrap")
-      : document.querySelector(`.player-roster-card[data-player-index="${player}"]`);
+      ? firstPulseTarget(`.resource-strip--bar .resource-stack--${resource}`) ??
+        firstPulseTarget(".resource-strip-bar-wrap")
+      : firstPulseTarget(`.player-roster-card[data-player-index="${player}"]`);
   if (!(target instanceof HTMLElement)) return;
   const existing = pulseTimers.get(target);
   if (existing != null) window.clearTimeout(existing);

@@ -40,12 +40,19 @@ export function ResourceStrip({
   }
 
   if (layout === 'bar') {
+    const held = RESOURCES.filter((r) => (counts[r] ?? 0) > 0)
+    const empty = RESOURCES.filter((r) => (counts[r] ?? 0) <= 0)
     return (
       <div className="resource-strip-bar-wrap">
         <div className="resource-strip resource-strip--bar">
-          {RESOURCES.filter((r) => (counts[r] ?? 0) > 0).map((r) =>
-            renderBarItem(r, counts[r] ?? 0),
-          )}
+          {held.map((r) => renderBarItem(r, counts[r] ?? 0))}
+          {empty.map((r) => (
+            <div
+              key={`fly-${r}`}
+              className={`resource-stack resource-stack--${r} resource-stack--bar resource-stack--fly-anchor`}
+              aria-hidden
+            />
+          ))}
           <span className="resource-strip-bar-total" title="Total cards">
             <img
               className="resource-strip-bar-total-icon"
