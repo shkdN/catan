@@ -45,6 +45,7 @@ import { BoardCanvasDice } from "./BoardCanvasDice";
 import { deriveGameLogEvents, type LogEntry } from "./gameLogEvents";
 import { emptyResourceBag } from "./tradeDraft";
 import { AppShell } from "./ui/AppShell";
+import { BankFlyAnchors } from "./ui/bankFlyAnchors/BankFlyAnchors";
 import { BankSupplyStrip } from "./ui/BankSupplyStrip";
 import { DevCheatPanel, type AnimationTriggers } from "./ui/DevCheatPanel";
 import { GameDockBottomBar } from "./ui/GameDockBottomBar";
@@ -2133,6 +2134,7 @@ export default function PlayApp() {
             }
             board={
               <div className={`board-frame map-theme-${mapTheme}`}>
+                {mobileView ? <BankFlyAnchors /> : null}
                 <BoardCanvas
                   onDragActiveChange={onBoardDragActiveChange}
                   topRight={

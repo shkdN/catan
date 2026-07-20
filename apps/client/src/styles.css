@@ -2229,7 +2229,7 @@ label.field span {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 60;
+  z-index: 140;
   overflow: hidden;
   perspective: 800px;
 }
@@ -6078,6 +6078,32 @@ code {
   transform: scale(0.97);
 }
 
+.bank-fly-anchors {
+  position: absolute;
+  top: 0.4rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.45rem;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 1;
+}
+
+.bank-fly-anchor {
+  width: 28px;
+  height: 38px;
+  flex-shrink: 0;
+}
+
+.bank-fly-anchor--bank,
+.bank-fly-anchor--dev {
+  width: 22px;
+  height: 30px;
+}
+
 /* Bank strip — bronze-bound vault ledger */
 .bank-strip {
   flex-shrink: 0;
@@ -7544,6 +7570,7 @@ code {
 }
 
 .resource-strip--bar {
+  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -7551,6 +7578,18 @@ code {
   align-items: center;
   justify-content: flex-start;
   gap: 0.6rem;
+}
+
+.resource-stack--fly-anchor {
+  position: absolute;
+  left: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2.5rem;
+  height: 3.2rem;
+  opacity: 0;
+  pointer-events: none;
+  flex-shrink: 0;
 }
 
 /* (bar mode) remove chip containers; show only stacks */
@@ -8747,7 +8786,7 @@ code {
 .knight-flight {
   position: fixed;
   pointer-events: none;
-  z-index: 60;
+  z-index: 140;
   user-select: none;
   font-size: 56px;
   line-height: 1;

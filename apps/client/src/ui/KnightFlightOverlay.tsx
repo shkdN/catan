@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { BoardGraph } from "@catan/engine";
 import { hexCenterPixel } from "@catan/engine";
-
-type Point = { x: number; y: number };
+import { resolvePlayerPoint, type Point } from "./cardFlight/resolveFlightPoints";
 
 type Props = {
   knightFlight: { player: number; targetHex: number; version: number } | null;
@@ -28,25 +27,6 @@ function resolveHexPoint(
   p.y = c.y;
   const t = p.matrixTransform(ctm);
   return { x: t.x, y: t.y };
-}
-
-function elementCenter(el: Element | null): Point | null {
-  if (!el) return null;
-  const r = el.getBoundingClientRect();
-  if (r.width === 0 && r.height === 0) return null;
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-}
-
-function resolvePlayerPoint(player: number, viewerIndex: number): Point | null {
-  if (player === viewerIndex) {
-    return (
-      elementCenter(document.querySelector(".resource-strip--bar")) ??
-      elementCenter(document.querySelector(".resource-strip-bar-wrap"))
-    );
-  }
-  return elementCenter(
-    document.querySelector(`.player-roster-card[data-player-index="${player}"]`),
-  );
 }
 
 const centerTransform = (_: unknown, generated: string) =>
@@ -78,7 +58,7 @@ export function KnightFlightOverlay({
     if (!graph || !boardSvg) return;
     if (activeVersionRef.current === knightFlight.version) return;
 
-    const from = resolvePlayerPoint(knightFlight.player, viewerIndex);
+    const from = resolvePlayerPoint(knightFlight.player, "ore", viewerIndex);
     const to = resolveHexPoint(graph, boardSvg, knightFlight.targetHex);
     if (!from || !to) {
       onDoneRef.current();

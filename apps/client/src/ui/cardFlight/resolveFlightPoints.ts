@@ -35,27 +35,56 @@ function elementCenter(el: Element | null): Point | null {
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
 }
 
-function resolvePlayerPoint(
+function firstMeasurableCenter(selector: string): Point | null {
+  const nodes = document.querySelectorAll(selector);
+  for (const el of nodes) {
+    const point = elementCenter(el);
+    if (point) return point;
+  }
+  return null;
+}
+
+function boardFrameFallback(edge: "top" | "bottom"): Point | null {
+  const frame = document.querySelector(".board-frame");
+  const rect = frame?.getBoundingClientRect();
+  if (!rect || (rect.width === 0 && rect.height === 0)) return null;
+  return {
+    x: rect.left + rect.width / 2,
+    y: edge === "top" ? rect.top + 28 : rect.bottom - 28,
+  };
+}
+
+export function resolvePlayerPoint(
   player: number,
   resource: Resource,
   viewerIndex: number,
 ): Point | null {
   if (player === viewerIndex) {
-    const stack = document.querySelector(
-      `.resource-strip--bar .resource-stack--${resource}`,
-    );
     return (
-      elementCenter(stack) ?? elementCenter(document.querySelector(".resource-strip-bar-wrap"))
+      firstMeasurableCenter(`.resource-strip--bar .resource-stack--${resource}`) ??
+      firstMeasurableCenter(".resource-strip--bar .resource-stack") ??
+      firstMeasurableCenter(".resource-strip-bar-wrap") ??
+      firstMeasurableCenter(".bottom-bar-hand") ??
+      boardFrameFallback("bottom")
     );
   }
-  const card = document.querySelector(`.player-roster-card[data-player-index="${player}"]`);
-  if (!card) return null;
-  return elementCenter(card.querySelector(".player-roster-stat")) ?? elementCenter(card);
+  return (
+    firstMeasurableCenter(
+      `.player-roster-card[data-player-index="${player}"] .player-roster-stat`,
+    ) ??
+    firstMeasurableCenter(`.player-roster-card[data-player-index="${player}"]`) ??
+    boardFrameFallback("top")
+  );
 }
 
 function resolveBankPoint(resource: Resource): Point | null {
-  const stack = document.querySelector(`.bank-strip .resource-stack--${resource}`);
-  return elementCenter(stack) ?? elementCenter(document.querySelector(".bank-strip"));
+  return (
+    firstMeasurableCenter(`.bank-strip .resource-stack--${resource}`) ??
+    firstMeasurableCenter(".bank-strip") ??
+    firstMeasurableCenter(`[data-fly-anchor="bank-${resource}"]`) ??
+    firstMeasurableCenter('[data-fly-anchor="bank"]') ??
+    boardFrameFallback("top")
+  );
 }
 
 function resolveHexPoint(graph: BoardGraph, svg: SVGSVGElement, hexId: number): Point | null {
@@ -79,8 +108,10 @@ export function resolveEndpoint(
       return resolveBankPoint(resource);
     case "devDeck":
       return (
-        elementCenter(document.querySelector('[data-fly-anchor="dev-deck"]')) ??
-        elementCenter(document.querySelector(".bank-strip"))
+        firstMeasurableCenter('.bank-strip [data-fly-anchor="dev-deck"]') ??
+        firstMeasurableCenter('[data-fly-anchor="dev-deck"]') ??
+        firstMeasurableCenter(".bank-strip") ??
+        boardFrameFallback("top")
       );
   }
 }
