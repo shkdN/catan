@@ -68,7 +68,7 @@ export function MapDiscardOverlay({
 
   return (
     <motion.div
-      className="map-discard-overlay"
+      className="map-discard-overlay map-discard-overlay--docked"
       role="dialog"
       aria-modal="false"
       aria-labelledby="map-discard-title"

@@ -63,17 +63,18 @@ import { DevCardRevealOverlay } from "./ui/DevCardRevealOverlay";
 import type { DevCardKind } from "@catan/shared";
 import { resolveEndpoint, resolveFlightPoints } from "./ui/cardFlight/resolveFlightPoints";
 import { useCardFlightManager } from "./ui/cardFlight/useCardFlightManager";
-import { MapDiscardOverlay } from "./ui/MapDiscardOverlay";
-import { MapStealChoiceOverlay } from "./ui/MapStealChoiceOverlay";
 import { MapTradeOfferOverlay } from "./ui/MapTradeOfferOverlay";
 import { GameView } from "./ui/GameView";
 import { LobbyView } from "./ui/LobbyView";
 import { PhaseBanner } from "./ui/PhaseBanner";
+import { MatchSettingsPanel } from "./ui/MatchSettingsPanel";
+import { MatchTimerBadge } from "./ui/matchTimer/MatchTimerBadge";
 import { WinCelebrationModal } from "./ui/WinCelebrationModal";
 import { PlayerRoster } from "./ui/PlayerRoster";
 import { RoomJoinView } from "./ui/RoomJoinView";
 import { generateRandomName } from "./randomName";
 import { useMatchDuration } from "./hooks/useMatchDuration";
+import { useMobileView } from "./hooks/useMobileView";
 import { computeGameVisualDeltas } from "./hooks/gameVisualDeltas/computeGameVisualDeltas";
 import { computeSwapSources, pickChitAnim, type ChitAnimKind } from "./board/chitAnim";
 import {
@@ -150,6 +151,7 @@ export default function PlayApp() {
   const [aiBotAvailable, setAiBotAvailable] = useState(false);
   const [name, setName] = useState(() => readStoredPlayerName() ?? generateRandomName());
   const [mapTheme, setMapTheme] = useState<MapTheme>(() => readStoredMapTheme());
+  const mobileView = useMobileView();
   const [joinCode, setJoinCode] = useState("");
   const [game, setGame] = useState<GameState | null>(null);
   const [version, setVersion] = useState(0);
@@ -1652,14 +1654,19 @@ export default function PlayApp() {
       discardDraft,
       setDiscardDraft,
       discardNeed,
+      stealTargets,
+      playerHandSizes,
       playerNames: namesForRoster,
       playerColorIndices,
       roomRollPhaseSecondsPerTurn,
       roomMainPhaseSecondsPerTurn,
+      roomDiscardPhaseSecondsPerTurn,
       rollTimerDeadlineMs,
       rollTimerPausedLeftMs,
       mainTimerDeadlineMs,
       mainTimerPausedLeftMs,
+      discardTimerDeadlineMs,
+      discardTimerPausedLeftMs,
     };
   }, [
     game,
@@ -1675,14 +1682,19 @@ export default function PlayApp() {
     tradeWant,
     discardDraft,
     discardNeed,
+    stealTargets,
+    playerHandSizes,
     namesForRoster,
     playerColorIndices,
     roomRollPhaseSecondsPerTurn,
     roomMainPhaseSecondsPerTurn,
+    roomDiscardPhaseSecondsPerTurn,
     rollTimerDeadlineMs,
     rollTimerPausedLeftMs,
     mainTimerDeadlineMs,
     mainTimerPausedLeftMs,
+    discardTimerDeadlineMs,
+    discardTimerPausedLeftMs,
   ]);
 
   const handlePickVertex = useCallback(
@@ -2020,7 +2032,7 @@ export default function PlayApp() {
             mapTheme={mapTheme}
             phaseBanner={
               <PhaseBanner
-                game={game}
+                game={displayedGame ?? game}
                 roomCode={roomCode}
                 matchDurationLabel={matchDurationLabel}
                 playerNames={namesForRoster}
@@ -2031,12 +2043,22 @@ export default function PlayApp() {
                 onLeave={leaveRoom}
                 isSpectator={isSpectator}
                 spectatorCount={spectatorCount}
+                playerColorIndices={playerColorIndices}
+                playerHandSizes={playerHandSizes}
+                playerDevCounts={playerDevCounts}
+                playerIsBot={lobbyPlayerIsBotPadded}
+                playerBotDifficulty={lobbyPlayerBotDifficultyPadded}
               />
             }
             board={
               <div className={`board-frame map-theme-${mapTheme}`}>
                 <BoardCanvas
                   onDragActiveChange={onBoardDragActiveChange}
+                  topRight={
+                    mobileView ? (
+                      <MatchTimerBadge label={matchDurationLabel} compact />
+                    ) : null
+                  }
                   dice={
                     <BoardCanvasDice
                       game={game}
@@ -2111,37 +2133,44 @@ export default function PlayApp() {
                       send={send}
                     />
                   ) : null}
-                  {discardNeed != null && playerIndex !== null && game.phase === "DISCARD" ? (
-                    <MapDiscardOverlay
-                      key="map-discard"
-                      game={game}
-                      playerIndex={playerIndex}
-                      discardNeed={discardNeed}
-                      draft={discardDraft}
-                      setDraft={setDiscardDraft}
-                      send={send}
-                      roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
-                      discardTimerDeadlineMs={discardTimerDeadlineMs}
-                      discardTimerPausedLeftMs={discardTimerPausedLeftMs}
-                    />
-                  ) : null}
-                  {game.phase === "ROBBER_STEAL" && active && stealTargets.length > 0 ? (
-                    <MapStealChoiceOverlay
-                      key="map-steal"
-                      game={game}
-                      active={Boolean(active)}
-                      stealTargets={stealTargets}
-                      playerNames={namesForRoster}
-                      playerColorIndices={playerColorIndices}
-                      playerHandSizes={playerHandSizes}
-                      send={send}
-                    />
-                  ) : null}
                 </AnimatePresence>
               </div>
             }
+            playersRail={
+              <>
+                <BankSupplyStrip
+                  bank={game.bank}
+                  devDeckRemaining={game.devDeck.length}
+                  bankDelta={gameVisualDeltas.bankDelta}
+                  devDeckDelta={gameVisualDeltas.devDeckDelta}
+                />
+                <PlayerRoster
+                  game={displayedGame ?? game}
+                  viewerIndex={playerIndex ?? -1}
+                  playerNames={namesForRoster}
+                  playerColorIndices={playerColorIndices}
+                  playerHandSizes={playerHandSizes}
+                  playerDevCounts={playerDevCounts}
+                  playerIsBot={lobbyPlayerIsBotPadded}
+                  playerBotDifficulty={lobbyPlayerBotDifficultyPadded}
+                  orientation="column"
+                />
+              </>
+            }
             sidebar={
               <div className="game-sidebar-inner">
+                <MatchSettingsPanel
+                  game={displayedGame ?? game}
+                  roomCode={roomCode}
+                  playerNames={namesForRoster}
+                  viewerIndex={playerIndex ?? -1}
+                  viewerIsActive={Boolean(active)}
+                  mapTheme={mapTheme}
+                  onMapThemeChange={setMapTheme}
+                  onLeave={leaveRoom}
+                  isSpectator={isSpectator}
+                  spectatorCount={spectatorCount}
+                />
                 <section className="game-event-log-panel" aria-label="Game log">
                   <h3 className="sidebar-section-title">Game log</h3>
                   <GameEventLog entries={gameLog} />
