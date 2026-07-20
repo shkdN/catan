@@ -28,6 +28,8 @@ import type { TradePartnerOption } from "./tradePopover/types";
 import { BuildPieceIcon } from "./buildPiece/BuildPieceIcon";
 import { DevPlayPanel } from "./devStrip/DevPlayPanel";
 import { devKindLabel } from "./devStrip/devKindLabel";
+import { MapDiscardOverlay } from "./MapDiscardOverlay";
+import { MapStealChoiceOverlay } from "./MapStealChoiceOverlay";
 
 type Props = GameDockSharedProps & {
   /**
@@ -52,10 +54,13 @@ export function GameDockBottomBar({
   setYop,
   roomRollPhaseSecondsPerTurn,
   roomMainPhaseSecondsPerTurn,
+  roomDiscardPhaseSecondsPerTurn,
   rollTimerDeadlineMs,
   rollTimerPausedLeftMs,
   mainTimerDeadlineMs,
   mainTimerPausedLeftMs,
+  discardTimerDeadlineMs,
+  discardTimerPausedLeftMs,
   playerNames,
   playerColorIndices,
   tradeTo,
@@ -67,6 +72,8 @@ export function GameDockBottomBar({
   discardDraft,
   setDiscardDraft,
   discardNeed,
+  stealTargets,
+  playerHandSizes,
   liveResources,
 }: Props) {
   const [openDevKind, setOpenDevKind] = useState<DevCardKind | null>(null);
@@ -440,6 +447,30 @@ export function GameDockBottomBar({
   return (
     <div className="bottom-bar">
       <div className="bottom-bar-hand">
+        {isDiscarding ? (
+          <MapDiscardOverlay
+            game={game}
+            playerIndex={playerIndex}
+            discardNeed={discardNeed}
+            draft={discardDraft}
+            setDraft={setDiscardDraft}
+            send={send}
+            roomDiscardPhaseSecondsPerTurn={roomDiscardPhaseSecondsPerTurn}
+            discardTimerDeadlineMs={discardTimerDeadlineMs}
+            discardTimerPausedLeftMs={discardTimerPausedLeftMs}
+          />
+        ) : null}
+        {game.phase === "ROBBER_STEAL" && active && stealTargets.length > 0 ? (
+          <MapStealChoiceOverlay
+            game={game}
+            active={active}
+            stealTargets={stealTargets}
+            playerNames={playerNames}
+            playerColorIndices={playerColorIndices}
+            playerHandSizes={playerHandSizes}
+            send={send}
+          />
+        ) : null}
         {showTradePopover ? (
           <TradePopover
             game={game}
@@ -507,167 +538,167 @@ export function GameDockBottomBar({
           >
             Trade
           </button>
-          <div className="bottom-bar-dev-strip" aria-label="Development cards">
-            <span className="bottom-bar-dev-label">Dev</span>
-            <div ref={devPopoverRootRef} className="bottom-bar-dev-popover-root">
-            {devHand.length === 0 ? (
-              <span className="bottom-bar-dev-empty card-muted">—</span>
-            ) : devHand.length > 1 ? (
-              <div className="bottom-bar-dev-cards">
-                <div className="bottom-bar-dev-pop">
-                  <button
-                    type="button"
-                    className={`bottom-bar-dev-card${devListOpen ? " bottom-bar-dev-card--open" : ""}`}
-                    aria-expanded={devListOpen}
-                    aria-haspopup="dialog"
-                    title="Your development cards"
-                    onClick={() => {
-                      setDevListOpen((v) => {
-                        const next = !v;
-                        if (next) setOpenDevKind(null);
-                        return next;
-                      });
-                    }}
+        </div>
+      </div>
+      <div className="bottom-bar-dev-strip" aria-label="Development cards">
+        <span className="bottom-bar-dev-label">Dev</span>
+        <div ref={devPopoverRootRef} className="bottom-bar-dev-popover-root">
+          {devHand.length === 0 ? (
+            <span className="bottom-bar-dev-empty card-muted">—</span>
+          ) : devHand.length > 1 ? (
+            <div className="bottom-bar-dev-cards">
+              <div className="bottom-bar-dev-pop">
+                <button
+                  type="button"
+                  className={`bottom-bar-dev-card${devListOpen ? " bottom-bar-dev-card--open" : ""}`}
+                  aria-expanded={devListOpen}
+                  aria-haspopup="dialog"
+                  title="Your development cards"
+                  onClick={() => {
+                    setDevListOpen((v) => {
+                      const next = !v;
+                      if (next) setOpenDevKind(null);
+                      return next;
+                    });
+                  }}
+                >
+                  <img
+                    className="bottom-bar-dev-icon"
+                    src={SPRITES.developmentCard}
+                    alt=""
+                    aria-hidden
+                  />
+                  <span className="bottom-bar-dev-kind">
+                    Cards ({devHand.length})
+                  </span>
+                </button>
+                {devListOpen ? (
+                  <div
+                    className="bottom-bar-dev-panel bottom-bar-dev-list-panel"
+                    role="dialog"
+                    aria-label="Your development cards"
                   >
-                    <img
-                      className="bottom-bar-dev-icon"
-                      src={SPRITES.developmentCard}
-                      alt=""
-                      aria-hidden
+                    <div className="bottom-bar-dev-panel-title">Your development cards</div>
+                    <div className="bottom-bar-dev-list-rows">
+                      {groupedDevForList.map((g) => {
+                        const rowBlocked = g.playableHandIndex === null || g.kind === "vp";
+                        const rowLabel = `${devKindLabel(g.kind)}${g.count > 1 ? ` x${g.count}` : ""}`;
+                        return (
+                          <button
+                            key={g.kind}
+                            type="button"
+                            className={`bottom-bar-dev-list-row${
+                              g.kind === "vp" ? " bottom-bar-dev-list-row--vp" : ""
+                            }${rowBlocked ? " is-locked" : ""}`}
+                            disabled={rowBlocked}
+                            title={
+                              g.kind === "vp"
+                                ? "Victory points are counted automatically."
+                                : rowBlocked
+                                  ? "No playable card of this type right now."
+                                  : rowLabel
+                            }
+                            onClick={() => {
+                              if (rowBlocked) return;
+                              setDevListOpen(false);
+                              setOpenDevKind(g.kind);
+                            }}
+                          >
+                            {rowLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+                {selectedDevGroup ? (
+                  <div
+                    className="bottom-bar-dev-panel bottom-bar-dev-panel--play"
+                    role="dialog"
+                    aria-label={`${devKindLabel(selectedDevGroup.kind)} actions`}
+                  >
+                    <div className="bottom-bar-dev-panel-title">
+                      {devKindLabel(selectedDevGroup.kind)}
+                    </div>
+                    <DevPlayPanel
+                      g={selectedDevGroup}
+                      game={game}
+                      mustBeActive={mustBeActive}
+                      send={send}
+                      monoPick={monoPick}
+                      setMonoPick={setMonoPick}
+                      yop={yop}
+                      setYop={setYop}
+                      onClose={() => setOpenDevKind(null)}
                     />
-                    <span className="bottom-bar-dev-kind">
-                      Cards ({devHand.length})
-                    </span>
-                  </button>
-                  {devListOpen ? (
-                    <div
-                      className="bottom-bar-dev-panel bottom-bar-dev-list-panel"
-                      role="dialog"
-                      aria-label="Your development cards"
-                    >
-                      <div className="bottom-bar-dev-panel-title">Your development cards</div>
-                      <div className="bottom-bar-dev-list-rows">
-                        {groupedDevForList.map((g) => {
-                          const rowBlocked = g.playableHandIndex === null || g.kind === "vp";
-                          const rowLabel = `${devKindLabel(g.kind)}${g.count > 1 ? ` x${g.count}` : ""}`;
-                          return (
-                            <button
-                              key={g.kind}
-                              type="button"
-                              className={`bottom-bar-dev-list-row${
-                                g.kind === "vp" ? " bottom-bar-dev-list-row--vp" : ""
-                              }${rowBlocked ? " is-locked" : ""}`}
-                              disabled={rowBlocked}
-                              title={
-                                g.kind === "vp"
-                                  ? "Victory points are counted automatically."
-                                  : rowBlocked
-                                    ? "No playable card of this type right now."
-                                    : rowLabel
-                              }
-                              onClick={() => {
-                                if (rowBlocked) return;
-                                setDevListOpen(false);
-                                setOpenDevKind(g.kind);
-                              }}
-                            >
-                              {rowLabel}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ) : null}
-                  {selectedDevGroup ? (
-                    <div
-                      className="bottom-bar-dev-panel bottom-bar-dev-panel--play"
-                      role="dialog"
-                      aria-label={`${devKindLabel(selectedDevGroup.kind)} actions`}
-                    >
-                      <div className="bottom-bar-dev-panel-title">
-                        {devKindLabel(selectedDevGroup.kind)}
-                      </div>
-                      <DevPlayPanel
-                        g={selectedDevGroup}
-                        game={game}
-                        mustBeActive={mustBeActive}
-                        send={send}
-                        monoPick={monoPick}
-                        setMonoPick={setMonoPick}
-                        yop={yop}
-                        setYop={setYop}
-                        onClose={() => setOpenDevKind(null)}
-                      />
-                    </div>
-                  ) : null}
-                </div>
+                  </div>
+                ) : null}
               </div>
-            ) : (
-              <div className="bottom-bar-dev-cards">
-                {groupedDev.map((g) => {
-                  const blocked = g.playableHandIndex === null || g.kind === "vp";
-                  const isOpen = openDevKind === g.kind;
-                  const kindLabel = devKindLabel(g.kind);
-
-                  return (
-                    <div
-                      key={g.kind}
-                      className={`bottom-bar-dev-pop${blocked ? " is-locked" : ""}`}
-                    >
-                      <button
-                        type="button"
-                        className={`bottom-bar-dev-card${isOpen ? " bottom-bar-dev-card--open" : ""}`}
-                        aria-disabled={blocked}
-                        title={
-                          g.kind === "vp"
-                            ? "Victory points are counted automatically."
-                            : blocked
-                              ? "No playable card of this type right now."
-                              : kindLabel
-                        }
-                        onClick={() => {
-                          if (blocked) return;
-                          setOpenDevKind((prev) => (prev === g.kind ? null : g.kind));
-                        }}
-                      >
-                        <img
-                          className="bottom-bar-dev-icon"
-                          src={SPRITES.developmentCard}
-                          alt=""
-                          aria-hidden
-                        />
-                        <span className="bottom-bar-dev-kind">
-                          {kindLabel}
-                          {g.count > 1 ? ` x${g.count}` : ""}
-                        </span>
-                      </button>
-                      {isOpen ? (
-                        <div
-                          className="bottom-bar-dev-panel bottom-bar-dev-panel--play"
-                          role="dialog"
-                          aria-label={`${kindLabel} actions`}
-                        >
-                          <div className="bottom-bar-dev-panel-title">{kindLabel}</div>
-                          <DevPlayPanel
-                            g={g}
-                            game={game}
-                            mustBeActive={mustBeActive}
-                            send={send}
-                            monoPick={monoPick}
-                            setMonoPick={setMonoPick}
-                            yop={yop}
-                            setYop={setYop}
-                            onClose={() => setOpenDevKind(null)}
-                          />
-                        </div>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
             </div>
-          </div>
+          ) : (
+            <div className="bottom-bar-dev-cards">
+              {groupedDev.map((g) => {
+                const blocked = g.playableHandIndex === null || g.kind === "vp";
+                const isOpen = openDevKind === g.kind;
+                const kindLabel = devKindLabel(g.kind);
+
+                return (
+                  <div
+                    key={g.kind}
+                    className={`bottom-bar-dev-pop${blocked ? " is-locked" : ""}`}
+                  >
+                    <button
+                      type="button"
+                      className={`bottom-bar-dev-card${isOpen ? " bottom-bar-dev-card--open" : ""}`}
+                      aria-disabled={blocked}
+                      title={
+                        g.kind === "vp"
+                          ? "Victory points are counted automatically."
+                          : blocked
+                            ? "No playable card of this type right now."
+                            : kindLabel
+                      }
+                      onClick={() => {
+                        if (blocked) return;
+                        setOpenDevKind((prev) => (prev === g.kind ? null : g.kind));
+                      }}
+                    >
+                      <img
+                        className="bottom-bar-dev-icon"
+                        src={SPRITES.developmentCard}
+                        alt=""
+                        aria-hidden
+                      />
+                      <span className="bottom-bar-dev-kind">
+                        {kindLabel}
+                        {g.count > 1 ? ` x${g.count}` : ""}
+                      </span>
+                    </button>
+                    {isOpen ? (
+                      <div
+                        className="bottom-bar-dev-panel bottom-bar-dev-panel--play"
+                        role="dialog"
+                        aria-label={`${kindLabel} actions`}
+                      >
+                        <div className="bottom-bar-dev-panel-title">{kindLabel}</div>
+                        <DevPlayPanel
+                          g={g}
+                          game={game}
+                          mustBeActive={mustBeActive}
+                          send={send}
+                          monoPick={monoPick}
+                          setMonoPick={setMonoPick}
+                          yop={yop}
+                          setYop={setYop}
+                          onClose={() => setOpenDevKind(null)}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
       {showBottomActionsRow && (

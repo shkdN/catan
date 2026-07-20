@@ -22,14 +22,18 @@ export type GameDockSharedProps = {
   setTradeWant: Dispatch<SetStateAction<Record<Resource, number>>>;
   discardDraft: Record<Resource, number>;
   setDiscardDraft: Dispatch<SetStateAction<Record<Resource, number>>>;
-  /** Number of cards the player must discard, or undefined if not in DISCARD phase. */
   discardNeed: number | undefined;
+  stealTargets: number[];
+  playerHandSizes: number[];
   playerNames: string[];
   playerColorIndices?: PlayerColorIndex[];
   roomRollPhaseSecondsPerTurn: number | null;
   roomMainPhaseSecondsPerTurn: number | null;
+  roomDiscardPhaseSecondsPerTurn: number | null;
   rollTimerDeadlineMs: number | null;
   rollTimerPausedLeftMs: number | null;
   mainTimerDeadlineMs: number | null;
   mainTimerPausedLeftMs: number | null;
+  discardTimerDeadlineMs: number | null;
+  discardTimerPausedLeftMs: number | null;
 };

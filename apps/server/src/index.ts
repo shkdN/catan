@@ -1072,11 +1072,19 @@ io.on("connection", (socket) => {
         } satisfies WireServerMessage);
         return;
       }
-      // Soft block: same socket can't simultaneously be a player and spectator
-      // in the same room. (Doesn't stop a second incognito tab — that's the
-      // documented full-visibility asymmetry.)
       const sp = socketPlayer.get(socket.id);
       if (sp && sp.roomCode === room.code) {
+        const idx = findPlayerIndex(room, sp.secret);
+        if (idx >= 0) {
+          socket.emit("msg", {
+            type: "JOINED",
+            roomCode: room.code,
+            playerSecret: sp.secret,
+            playerIndex: idx,
+          } satisfies import("@catan/shared").WireServerMessage);
+          broadcastRoom(room, io);
+          return;
+        }
         socket.emit("msg", {
           type: "ERROR",
           code: "ALREADY_PLAYER",

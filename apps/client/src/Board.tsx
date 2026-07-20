@@ -14,6 +14,7 @@ import { BoardRoadSegment } from "./board/BoardRoadSegment";
 import { FogHexArt } from "./board/FogHexArt";
 import { layoutBoardRoads } from "./board/roadLayout";
 import { chitAnimStyle, type ChitAnimKind } from "./board/chitAnim";
+import { useMobileView } from "./hooks/useMobileView";
 
 type CoastalDock = {
   eid: number;
@@ -455,6 +456,7 @@ function Board({
   reshuffleAnim,
   svgRef,
 }: Props) {
+  const mobile = useMobileView();
   const visualDeltas = visualDeltasProp ?? emptyGameVisualDeltas();
   const { graph, terrain, number: pip, robberHex, roads, settlements, cities } = state;
 
@@ -658,7 +660,11 @@ function Board({
   }, [centers]);
 
   const chitR = Math.round(HEX_SIZE * 0.36);
-  const edgeHit = Math.round(HEX_SIZE * 0.22);
+  const hitScale = mobile ? 0.38 : 0.22;
+  const edgeHit = Math.round(HEX_SIZE * hitScale);
+  const vertexHitR = Math.round(HEX_SIZE * hitScale);
+  const pulseVertexR = mobile ? 14 : 10;
+  const pulseEdgeHalf = mobile ? 10 : 7;
 
   const spriteHref = (t: string) => TERRAIN_TILE_SPRITES[t] ?? TERRAIN_TILE_SPRITES.desert!;
 
@@ -1506,10 +1512,10 @@ function Board({
               />
               <rect
                 className="board-hit-pulse"
-                x={m.x - 7}
-                y={m.y - 7}
-                width={14}
-                height={14}
+                x={m.x - pulseEdgeHalf}
+                y={m.y - pulseEdgeHalf}
+                width={pulseEdgeHalf * 2}
+                height={pulseEdgeHalf * 2}
                 rx={3}
                 transform={`rotate(30 ${m.x} ${m.y})`}
                 fill="rgba(255,214,120,0.92)"
@@ -1523,17 +1529,19 @@ function Board({
 
         {[...highlightVertices].map((v) => {
           const p = vertexPixel(graph, v, HEX_SIZE);
-          const hitR = Math.round(HEX_SIZE * 0.22);
           return (
             <g key={`v${v}`}>
               <circle
                 cx={p.x}
                 cy={p.y}
-                r={hitR}
+                r={vertexHitR}
                 fill="transparent"
                 stroke="none"
                 style={{ cursor: "pointer" }}
                 onClick={() => onPickVertex(v)}
+                onPointerDown={() => {
+                  if (mobile) setHoverVertex(v);
+                }}
                 onPointerEnter={() => setHoverVertex(v)}
                 onPointerLeave={() =>
                   setHoverVertex((prev) => (prev === v ? null : prev))
@@ -1543,7 +1551,7 @@ function Board({
                 className="board-hit-pulse"
                 cx={p.x}
                 cy={p.y}
-                r={10}
+                r={pulseVertexR}
                 fill="rgba(255,230,140,0.95)"
                 stroke="#b87300"
                 strokeWidth={2.5}
@@ -1621,8 +1629,8 @@ function Board({
                 cy={2}
                 r={30}
                 fill="transparent"
-                onMouseEnter={() => setRobberPeek(true)}
-                onMouseLeave={() => setRobberPeek(false)}
+                onPointerEnter={() => setRobberPeek(true)}
+                onPointerLeave={() => setRobberPeek(false)}
                 onClick={pickThisHex ? () => onPickHex(robberHex) : undefined}
               />
             </>

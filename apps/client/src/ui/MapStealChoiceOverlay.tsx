@@ -27,7 +27,7 @@ export function MapStealChoiceOverlay({
 
   return (
     <motion.div
-      className="map-steal-overlay"
+      className="map-steal-overlay map-steal-overlay--docked"
       role="group"
       aria-labelledby="map-steal-title"
       initial={{ opacity: 0 }}
