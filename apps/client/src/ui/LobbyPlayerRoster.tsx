@@ -121,10 +121,11 @@ export function LobbyPlayerRoster({
         lobbyPlayerColorIndices[botIndex] ??
         ((botIndex % PLAYER_COLOR_SLOT_COUNT) as PlayerColorIndex);
       const current = lobbyPlayerBotDifficulty[botIndex] ?? "hard";
-      // Cycle: hard → easy → ai (when available) → hard
+      // Cycle: hard → easy → AI → conversational (when available) → hard.
       let next: BotDifficulty;
       if (current === "hard") next = "easy";
       else if (current === "easy") next = aiBotAvailable ? "ai" : "hard";
+      else if (current === "ai") next = aiBotAvailable ? "conversational" : "hard";
       else next = "hard";
       onSetBotLobby(botIndex, nm, color, next);
     },
@@ -252,22 +253,40 @@ export function LobbyPlayerRoster({
                       </span>
                     </button>
                     {aiBotAvailable ? (
-                      <button
-                        type="button"
-                        className="lobby-add-bot-option lobby-add-bot-option--ai"
-                        role="menuitem"
-                        onClick={() => handlePickAddBotDifficulty("ai")}
-                      >
-                        <span className="lobby-add-bot-option-glyph" aria-hidden>
-                          ✦
-                        </span>
-                        <span className="lobby-add-bot-option-text">
-                          <span className="lobby-add-bot-option-title">AI bot</span>
-                          <span className="lobby-add-bot-option-meta">
-                            LLM-driven opponent · may chat
+                      <>
+                        <button
+                          type="button"
+                          className="lobby-add-bot-option lobby-add-bot-option--ai"
+                          role="menuitem"
+                          onClick={() => handlePickAddBotDifficulty("ai")}
+                        >
+                          <span className="lobby-add-bot-option-glyph" aria-hidden>
+                            ✦
                           </span>
-                        </span>
-                      </button>
+                          <span className="lobby-add-bot-option-text">
+                            <span className="lobby-add-bot-option-title">AI bot</span>
+                            <span className="lobby-add-bot-option-meta">
+                              LLM-driven opponent · may chat
+                            </span>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          className="lobby-add-bot-option lobby-add-bot-option--conversational"
+                          role="menuitem"
+                          onClick={() => handlePickAddBotDifficulty("conversational")}
+                        >
+                          <span className="lobby-add-bot-option-glyph" aria-hidden>
+                            ♢
+                          </span>
+                          <span className="lobby-add-bot-option-text">
+                            <span className="lobby-add-bot-option-title">Conversational bot</span>
+                            <span className="lobby-add-bot-option-meta">
+                              A chatty LLM player that responds in room chat
+                            </span>
+                          </span>
+                        </button>
+                      </>
                     ) : null}
                   </div>
                 ) : null}
@@ -330,10 +349,18 @@ export function LobbyPlayerRoster({
                           ? "Hard bot — plans ahead, plays sharp"
                           : botDifficulty === "easy"
                           ? "Easy bot — casual, makes mistakes"
-                          : "AI bot — LLM-driven, may chat"
+                          : botDifficulty === "ai"
+                            ? "AI bot — LLM-driven, may chat"
+                            : "Conversational bot — chats throughout the match"
                       }
                     >
-                      {botDifficulty === "hard" ? "Hard" : botDifficulty === "easy" ? "Easy" : "AI"}
+                      {botDifficulty === "hard"
+                        ? "Hard"
+                        : botDifficulty === "easy"
+                          ? "Easy"
+                          : botDifficulty === "ai"
+                            ? "AI"
+                            : "Chat"}
                     </span>
                   ) : null}
                   {isViewer ? <span className="lobby-crest-badge-you">You</span> : null}
@@ -376,6 +403,7 @@ export function LobbyPlayerRoster({
                           ? "Switch to AI bot"
                           : "Switch to hard bot";
                       }
+                      if (cur === "ai") return "Switch to conversational bot";
                       return "Switch to hard bot";
                     })()}
                   >
@@ -385,6 +413,7 @@ export function LobbyPlayerRoster({
                       if (cur === "easy") {
                         return aiBotAvailable ? "→ AI" : "→ Hard";
                       }
+                      if (cur === "ai") return "→ Chat";
                       return "→ Hard";
                     })()}
                   </button>

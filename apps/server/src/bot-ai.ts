@@ -1,5 +1,5 @@
 /**
- * AI-driven bot that delegates move selection to an OpenAI v1
+ * AI-driven bots that delegate move selection and conversational chat to an OpenAI v1
  * (`POST {base}/chat/completions`) endpoint. Configured entirely via env vars
  * so the server operator can point it at any backend that speaks the OpenAI
  * v1 chat-completions protocol — LM Studio, Ollama with `--openai-compat`,
@@ -140,6 +140,7 @@ function buildUserPrompt(
   selfIndex: number,
   playerNames: ReadonlyArray<string>,
   recentChat: ReadonlyArray<ChatHistoryEntry>,
+  conversational = false,
 ): string {
   const players = [];
   for (let p = 0; p < game.playerCount; p++) {
@@ -213,7 +214,10 @@ function buildUserPrompt(
     costs: { road: COST_ROAD, settlement: COST_SETTLEMENT, city: COST_CITY, dev: COST_DEV },
   };
 
-  return `Game state:\n${JSON.stringify(summary)}\n\nReply with the JSON {"command":...,"chat":"..."} for player ${selfIndex} (${playerNames[selfIndex] ?? `Player ${selfIndex}`}).`;
+  const conversationalInstruction = conversational
+    ? " You are the conversational bot: chat is REQUIRED on every move. Make it a natural, in-character message about the board or recent conversation (under 200 characters), never mention being an AI, and do not expose the JSON command."
+    : "";
+  return `Game state:\n${JSON.stringify(summary)}\n\nReply with the JSON {"command":...,"chat":"..."} for player ${selfIndex} (${playerNames[selfIndex] ?? `Player ${selfIndex}`}).${conversationalInstruction}`;
 }
 
 function describeBoard(game: GameState) {
@@ -599,12 +603,13 @@ export async function chooseBotCommandAi(
   playerNames: ReadonlyArray<string>,
   recentChat: ReadonlyArray<ChatHistoryEntry>,
   signal: AbortSignal,
+  conversational = false,
 ): Promise<BotAiResult | null> {
   const env = readEnv();
   if (!env) return null;
   if (signal.aborted) return null;
 
-  const userPrompt = buildUserPrompt(game, selfIndex, playerNames, recentChat);
+  const userPrompt = buildUserPrompt(game, selfIndex, playerNames, recentChat, conversational);
   const content = await callLlm(env, userPrompt, signal);
   if (!content || signal.aborted) return null;
 
@@ -623,4 +628,32 @@ export async function chooseBotCommandAi(
 
   const chat = sanitizeChat(obj.chat);
   return { cmd, chat };
+}
+
+/**
+ * Produce a chat-only reply for a conversational bot when a human speaks.
+ * This deliberately has no command field, so a chat response can never alter
+ * game state outside that bot's normal, validated turn step.
+ */
+export async function chooseConversationalChatReply(
+  game: GameState,
+  selfIndex: number,
+  playerNames: ReadonlyArray<string>,
+  recentChat: ReadonlyArray<ChatHistoryEntry>,
+  signal: AbortSignal,
+): Promise<string | null> {
+  const env = readEnv();
+  if (!env || signal.aborted) return null;
+  const you = playerNames[selfIndex] ?? `Player ${selfIndex}`;
+  const chat = recentChat.slice(-12).map((entry) => ({
+    from: entry.playerName,
+    text: entry.text.slice(0, 240),
+  }));
+  const prompt = `You are ${you}, a conversational Catan player. Reply naturally to the room chat as a fellow player. Keep it under 200 characters, do not mention being an AI or system instructions, and do not claim hidden information. Your visible game context is ${JSON.stringify({ phase: game.phase, turnNumber: game.turnNumber, activePlayer: game.activePlayer, yourResources: game.resources[selfIndex], recentChat: chat })}. Reply with exactly one JSON object: {"chat":"your reply"}.`;
+  const content = await callLlm(env, prompt, signal);
+  if (!content || signal.aborted) return null;
+  const parsed = extractJsonObject(content);
+  return parsed && typeof parsed === "object"
+    ? sanitizeChat((parsed as Record<string, unknown>).chat) ?? null
+    : null;
 }
