@@ -216,9 +216,16 @@ async function tryAiPick(
   recentChat: ReadonlyArray<ChatLogEntry>,
   signal: AbortSignal,
 ): Promise<{ cmd: GameCommand; chat?: string } | null> {
-  if (difficulty !== "ai") return null;
+  if (difficulty !== "ai" && difficulty !== "conversational") return null;
   if (!aiBotConfigured()) return null;
-  return chooseBotCommandAi(game, playerIndex, playerNames, recentChat, signal);
+  return chooseBotCommandAi(
+    game,
+    playerIndex,
+    playerNames,
+    recentChat,
+    signal,
+    difficulty === "conversational",
+  );
 }
 
 async function takeOneBotStep(

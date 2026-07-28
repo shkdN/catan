@@ -12,7 +12,7 @@ import {
   pickAutoStealVictim,
 } from "@catan/engine";
 import type { ApplyResult, GameState } from "@catan/engine";
-import { aiBotConfigured } from "./bot-ai.js";
+import { aiBotConfigured, chooseConversationalChatReply } from "./bot-ai.js";
 import { clearBotDrainSchedule, drainBotTurns } from "./bot-drain.js";
 import { createPersistence, type PersistedRoom } from "./persistence.js";
 import { generateRandomName } from "./random-name.js";
@@ -551,6 +551,40 @@ function botDrainOpts(room: Room, io: Server) {
       emitBotChat(room, io, playerIndex, text),
     recentChat: () => room.chatLog.slice(),
   };
+}
+
+/** Let conversational bots answer human room chat without waiting for their turn. */
+function inviteConversationalReplies(room: Room, io: Server): void {
+  if (!room.game || !aiBotConfigured()) return;
+  const game = room.game;
+  const names = room.players.map((p) => p.name);
+  const chat = room.chatLog.slice();
+  for (let playerIndex = 0; playerIndex < room.players.length; playerIndex++) {
+    const player = room.players[playerIndex];
+    if (!player?.isBot || player.botDifficulty !== "conversational") continue;
+    const controller = new AbortController();
+    void chooseConversationalChatReply(
+      applyFogMask(game, playerIndex),
+      playerIndex,
+      names,
+      chat,
+      controller.signal,
+    ).then((reply) => {
+      // The room might have closed or the bot may have been changed while the
+      // LLM was responding. In either case, silently discard the stale reply.
+      if (
+        !reply ||
+        rooms.get(room.code) !== room ||
+        !room.players[playerIndex]?.isBot ||
+        room.players[playerIndex]?.botDifficulty !== "conversational"
+      ) {
+        return;
+      }
+      emitBotChat(room, io, playerIndex, reply);
+    }).catch((error: unknown) => {
+      console.warn("[conversational-bot] chat reply failed:", (error as Error).message);
+    });
+  }
 }
 
 function broadcastRoom(room: Room, io: Server): void {
@@ -1934,6 +1968,7 @@ io.on("connection", (socket) => {
         text,
         at,
       } satisfies WireServerMessage);
+      inviteConversationalReplies(room, io);
       return;
     }
 

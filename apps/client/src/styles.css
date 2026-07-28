@@ -1573,6 +1573,11 @@ a {
   text-shadow: 0 0 6px rgba(124, 92, 255, 0.4);
 }
 
+.lobby-bot-difficulty--conversational {
+  color: #0b6d6a;
+  text-shadow: 0 0 6px rgba(56, 190, 177, 0.32);
+}
+
 .lobby-crest-item--addable {
   position: relative;
   padding: 0;
@@ -1769,6 +1774,12 @@ a {
   color: #4b2bcf;
   border-color: rgba(124, 92, 255, 0.6);
   background: rgba(124, 92, 255, 0.12);
+}
+
+.lobby-add-bot-option--conversational .lobby-add-bot-option-glyph {
+  color: #0b6d6a;
+  border-color: rgba(56, 190, 177, 0.6);
+  background: rgba(56, 190, 177, 0.12);
 }
 
 .lobby-add-bot-option-text {
@@ -2853,6 +2864,12 @@ code {
   color: #3a1f9e;
 }
 
+.player-roster-bot-badge--conversational {
+  border-color: rgba(56, 190, 177, 0.55);
+  background: linear-gradient(180deg, #e2fbf5 0%, #c3eee5 100%);
+  color: #075c58;
+}
+
 [data-theme="dark"] .player-roster-bot-badge {
   border-color: rgba(150, 156, 178, 0.35);
   background: linear-gradient(180deg, #353a4a 0%, #272b38 100%);
@@ -2863,6 +2880,12 @@ code {
   border-color: rgba(150, 122, 255, 0.5);
   background: linear-gradient(180deg, #2f2a52 0%, #241f40 100%);
   color: #ccbcff;
+}
+
+[data-theme="dark"] .player-roster-bot-badge--conversational {
+  border-color: rgba(75, 205, 191, 0.5);
+  background: linear-gradient(180deg, #153e3b 0%, #10322f 100%);
+  color: #9de8dd;
 }
 
 .player-roster-stats {

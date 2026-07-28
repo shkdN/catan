@@ -40,6 +40,7 @@ const BOT_DIFFICULTY_INFO: Record<BotDifficulty, BotInfo> = {
   hard: { title: "Hard bot", desc: "Plans ahead, plays sharp" },
   easy: { title: "Easy bot", desc: "Casual — makes mistakes" },
   ai: { title: "AI bot", desc: "LLM-driven, may chat" },
+  conversational: { title: "Conversational bot", desc: "LLM-driven player that chats throughout the match" },
 };
 
 export function PlayerRoster({
@@ -133,7 +134,11 @@ export function PlayerRoster({
                             className={`player-roster-bot-badge player-roster-bot-badge--${botDifficulty ?? "hard"}`}
                           >
                             <Bot size={12} strokeWidth={2.4} aria-hidden />
-                            {botDifficulty === "ai" ? "AI Bot" : "Bot"}
+                            {botDifficulty === "conversational"
+                              ? "Chat Bot"
+                              : botDifficulty === "ai"
+                                ? "AI Bot"
+                                : "Bot"}
                           </span>
                         </Tooltip>
                       )}

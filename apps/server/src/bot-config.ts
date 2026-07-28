@@ -166,6 +166,7 @@ export const BOT_CONFIG: Record<BotDifficulty, BotConfig> = {
   },
   hard: HARD_CONFIG,
   ai: { ...HARD_CONFIG, difficulty: "ai" },
+  conversational: { ...HARD_CONFIG, difficulty: "conversational" },
 };
 
 export function botConfigFor(difficulty?: BotDifficulty | null): BotConfig {
