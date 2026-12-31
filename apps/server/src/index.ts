@@ -55,7 +55,8 @@ const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
 const staticRootEnv = process.env.STATIC_ROOT?.trim();
 /** When serving the built SPA, reflect the browser Origin so any host/port mapping works. */
 const corsOrigin: string | boolean = staticRootEnv ? true : CLIENT_ORIGIN;
-const DEV_MODE = process.env.NODE_ENV !== "production";
+/** Dev cheats work only when running from source (`pnpm dev`), never from a build. */
+const DEV_MODE = import.meta.url.endsWith(".ts") && process.env.NODE_ENV !== "production";
 
 type Player = {
   secret: string;
@@ -896,7 +897,7 @@ app.get("/health", (_req, res) => res.json({ ok: true }));
 if (staticRootEnv) {
   const resolved = path.resolve(staticRootEnv);
   app.use(express.static(resolved));
-  app.get("*", (_req, res) => {
+  app.get("/{*path}", (_req, res) => {
     res.sendFile(path.join(resolved, "index.html"));
   });
 }

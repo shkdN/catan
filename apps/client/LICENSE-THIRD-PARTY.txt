@@ -1,28 +1,11 @@
-Third-party notices — apps/client
-==================================
+Third-party notices for apps/client
+===================================
 
-This folder bundles or depends on the following. URLs were correct at the time of bundling.
+The MIT license in the repository root covers this project's own code. These
+parts come from elsewhere and keep their own licenses:
 
-1) @fontsource/dm-sans, @fontsource/merriweather
-   - SPDX-License-Identifier: OFL-1.1 (SIL Open Font License 1.1)
-   - Source: https://github.com/fontsource/font-files
-
-2) lucide-react (Lucide icons)
-   - SPDX-License-Identifier: ISC
-   - Project: https://lucide.dev
-   - License text: https://lucide.dev/license
-
-3) public/textures/paper-tile.svg
-   - Original vector texture authored for this repository (same license as the parent project).
-
-4) public/sprites/terrain-*.svg (wood, brick, sheep, wheat, ore, desert)
-   - Original vector tile art for this repository (same license as the parent project).
-
-5) public/sprites/port-generic.svg
-   - Original “any resource 3:1” port icon for this repository (same license as the parent project).
-
-Suggested sources for additional CC0 / game-ready art (not bundled here):
-   - https://kenney.nl/assets (CC0)
-   - https://opengameart.org (per-asset licenses; verify before use)
-
-This client is not affiliated with Colonist.io or Colonist, LLC. Map decoration uses original SVG patterns in source; do not bundle or hotlink proprietary art from third-party games without permission.
+- Fonts: Cinzel and Inter, via @fontsource (SIL Open Font License 1.1)
+- Interface icons: lucide-react (ISC), https://lucide.dev/license
+- public/sprites/*-icon.svg: from SVG Repo, https://www.svgrepo.com. Each icon
+  keeps its own license from its SVG Repo page. The development card is
+  "Card joker" by Delapouite, https://game-icons.net (CC BY 3.0).

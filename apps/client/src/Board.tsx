@@ -439,7 +439,7 @@ type Props = {
     /** "swap" only — sources[h] = hex this chit's number came from. */
     sources?: number[];
   } | null;
-  svgRef?: RefObject<SVGSVGElement>;
+  svgRef?: RefObject<SVGSVGElement | null>;
 };
 
 function Board({
@@ -1296,7 +1296,7 @@ function Board({
           })}
         </g>
 
-        {/* Harbor ports — painted merchant-cog PNG (harbor-ship.png) with the
+        {/* Harbor ports — painted merchant-cog PNG (harbor-ship.webp) with the
             ratio label painted on the white sail and a resource-tinted pennant
             (carrying the resource glyph, or the anchor sprite for 3:1) flying
             from the masthead. */}
@@ -1346,7 +1346,7 @@ function Board({
                 <title>{a11y}</title>
                 <image
                   className="board-harbor-ship-img"
-                  href="/sprites/harbor-ship.png"
+                  href="/sprites/harbor-ship.webp"
                   x={-shipW / 2}
                   y={-shipH / 2}
                   width={shipW}
@@ -1368,7 +1368,7 @@ function Board({
                 {isGeneric ? (
                   <image
                     className="board-harbor-flag-icon"
-                    href="/sprites/harbor-anchor.png"
+                    href="/sprites/harbor-anchor.webp"
                     x={3}
                     y={flagY - 16}
                     width={32}

@@ -1,12 +1,11 @@
 node_modules
 node-compile-cache
 dist
-catan-docker-image.tar
 .turbo
 *.log
 .env
 .DS_Store
-glasswick.db
-glasswick.db-shm
-glasswick.db-wal
+catan.db
+catan.db-shm
+catan.db-wal
 .playwright-mcp/

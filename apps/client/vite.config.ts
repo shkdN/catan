@@ -18,7 +18,6 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    allowedHosts: ['versicular-houndy-tamra.ngrok-free.dev'],
     hmr: {
       port: 3002,
       clientPort: 3002,

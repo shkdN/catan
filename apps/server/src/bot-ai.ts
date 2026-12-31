@@ -6,13 +6,13 @@
  * OpenRouter, OpenAI itself, vLLM, Together, Groq, etc.
  *
  * Env vars (all optional except BASE_URL):
- *   GLASSWICK_AI_BOT_BASE_URL       OpenAI v1 root, e.g. http://localhost:1234/v1
- *   GLASSWICK_AI_BOT_MODEL          model name (default: "gpt-4o-mini")
- *   GLASSWICK_AI_BOT_API_KEY        Bearer token for the endpoint
- *   GLASSWICK_AI_BOT_SYSTEM_PROMPT  override the default system prompt
- *   GLASSWICK_AI_BOT_TIMEOUT_MS     per-call timeout (default: 12000)
- *   GLASSWICK_AI_BOT_TEMPERATURE    sampling temperature (default: 0.7)
- *   GLASSWICK_AI_BOT_MAX_TOKENS     max output tokens (default: 400)
+ *   CATAN_AI_BOT_BASE_URL       OpenAI v1 root, e.g. http://localhost:1234/v1
+ *   CATAN_AI_BOT_MODEL          model name (default: "gpt-4o-mini")
+ *   CATAN_AI_BOT_API_KEY        Bearer token for the endpoint
+ *   CATAN_AI_BOT_SYSTEM_PROMPT  override the default system prompt
+ *   CATAN_AI_BOT_TIMEOUT_MS     per-call timeout (default: 12000)
+ *   CATAN_AI_BOT_TEMPERATURE    sampling temperature (default: 0.7)
+ *   CATAN_AI_BOT_MAX_TOKENS     max output tokens (default: 400)
  *
  * Returns a `{ cmd, chat? }` pair, or `null` to signal the caller should fall
  * back to the heuristic bot. The caller is responsible for emitting `chat`
@@ -102,16 +102,16 @@ Strategy hints:
 - End the turn when nothing useful is left.`;
 
 function readEnv(): AiEnv | null {
-  const baseUrlRaw = process.env.GLASSWICK_AI_BOT_BASE_URL?.trim();
+  const baseUrlRaw = process.env.CATAN_AI_BOT_BASE_URL?.trim();
   if (!baseUrlRaw) return null;
   const baseUrl = baseUrlRaw.replace(/\/+$/, "");
-  const model = process.env.GLASSWICK_AI_BOT_MODEL?.trim() || "gpt-4o-mini";
-  const apiKey = process.env.GLASSWICK_AI_BOT_API_KEY?.trim() || null;
+  const model = process.env.CATAN_AI_BOT_MODEL?.trim() || "gpt-4o-mini";
+  const apiKey = process.env.CATAN_AI_BOT_API_KEY?.trim() || null;
   const systemPrompt =
-    process.env.GLASSWICK_AI_BOT_SYSTEM_PROMPT?.trim() || DEFAULT_SYSTEM_PROMPT;
-  const timeoutMs = clampInt(process.env.GLASSWICK_AI_BOT_TIMEOUT_MS, 12000, 1000, 120000);
-  const temperature = clampFloat(process.env.GLASSWICK_AI_BOT_TEMPERATURE, 0.7, 0, 2);
-  const maxTokens = clampInt(process.env.GLASSWICK_AI_BOT_MAX_TOKENS, 400, 32, 4000);
+    process.env.CATAN_AI_BOT_SYSTEM_PROMPT?.trim() || DEFAULT_SYSTEM_PROMPT;
+  const timeoutMs = clampInt(process.env.CATAN_AI_BOT_TIMEOUT_MS, 12000, 1000, 120000);
+  const temperature = clampFloat(process.env.CATAN_AI_BOT_TEMPERATURE, 0.7, 0, 2);
+  const maxTokens = clampInt(process.env.CATAN_AI_BOT_MAX_TOKENS, 400, 32, 4000);
   return { baseUrl, model, apiKey, systemPrompt, timeoutMs, temperature, maxTokens };
 }
 
@@ -128,7 +128,7 @@ function clampFloat(raw: string | undefined, fallback: number, min: number, max:
 }
 
 export function aiBotConfigured(): boolean {
-  return Boolean(process.env.GLASSWICK_AI_BOT_BASE_URL?.trim());
+  return Boolean(process.env.CATAN_AI_BOT_BASE_URL?.trim());
 }
 
 /**

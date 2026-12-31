@@ -146,15 +146,15 @@ function loadFile(filePath: string): FileShape {
 
 /**
  * Disk-backed persistence so an in-progress match survives a server restart.
- * Set GLASSWICK_NO_PERSIST=1 to skip disk I/O entirely.
+ * Set CATAN_NO_PERSIST=1 to skip disk I/O entirely.
  *
- * Storage backend: a single JSON file at GLASSWICK_DB_PATH (default
- * ./glasswick.db). One file rather than per-room files keeps the read path
+ * Storage backend: a single JSON file at CATAN_DB_PATH (default
+ * ./catan.db). One file rather than per-room files keeps the read path
  * trivial; the working set (a handful of rooms, ~1 KB each) is tiny enough
  * that whole-file rewrites are cheap on every save.
  */
 export function createPersistence(): Persistence {
-  if (process.env.GLASSWICK_NO_PERSIST === "1") {
+  if (process.env.CATAN_NO_PERSIST === "1") {
     return {
       saveRoom: () => {},
       deleteRoom: () => {},
@@ -166,8 +166,8 @@ export function createPersistence(): Persistence {
   }
 
   const filePath =
-    process.env.GLASSWICK_DB_PATH?.trim() ||
-    path.resolve(process.cwd(), "glasswick.db");
+    process.env.CATAN_DB_PATH?.trim() ||
+    path.resolve(process.cwd(), "catan.db");
 
   /** In-memory cache; the JSON file mirrors it on every mutation. */
   const state: FileShape = loadFile(filePath);

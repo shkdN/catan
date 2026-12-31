@@ -30,7 +30,7 @@ export function MenuHero({
           title="Host a Game"
           description="Raise your banner, invite friends with a 4-letter code."
           icon={<Ship size={26} strokeWidth={2.2} aria-hidden />}
-          illustration="/menu/tile-host.png"
+          illustration="/menu/tile-host.webp"
           accent="primary"
           onClick={onHost}
         />
@@ -39,7 +39,7 @@ export function MenuHero({
           title="Join with Code"
           description="Enter the sealed scroll your host shared."
           icon={<Anchor size={26} strokeWidth={2.2} aria-hidden />}
-          illustration="/menu/tile-join.png"
+          illustration="/menu/tile-join.webp"
           onClick={onJoin}
         />
         <MenuActionTile
@@ -51,7 +51,7 @@ export function MenuHero({
               : "Step into any public camp that's still gathering."
           }
           icon={<MapPin size={26} strokeWidth={2.2} aria-hidden />}
-          illustration="/menu/tile-browse.png"
+          illustration="/menu/tile-browse.webp"
           onClick={onBrowse}
         />
       </div>

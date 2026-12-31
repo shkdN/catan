@@ -22,7 +22,7 @@ ENV NODE_ENV=production
 ENV PORT=3000
 ENV STATIC_ROOT=/app/apps/client/dist
 # SQLite DB path -- /data is a mounted PVC so the DB survives pod restarts.
-ENV GLASSWICK_DB_PATH=/data/glasswick.db
+ENV CATAN_DB_PATH=/data/catan.db
 
 COPY --from=builder /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml ./
 COPY --from=builder /app/apps/client/package.json ./apps/client/

@@ -4,7 +4,7 @@
  * PORT, HOST, etc.) is populated before any module reads it.
  *
  * Search order:
- *   1. Process cwd (covers `pnpm dev` from the repo root and `npx glasswick`
+ *   1. Process cwd (covers `pnpm dev` from the repo root and a built server
  *      from anywhere — users normally drop `.env` next to where they run).
  *   2. Walk up to 6 parents looking for `.env` (covers `cd apps/server &&
  *      pnpm dev` and similar nested launches in this monorepo).
@@ -36,6 +36,6 @@ if (envPath) {
   try {
     process.loadEnvFile(envPath);
   } catch (err) {
-    console.warn(`[glasswick] failed to load ${envPath}:`, (err as Error).message);
+    console.warn(`[catan] failed to load ${envPath}:`, (err as Error).message);
   }
 }

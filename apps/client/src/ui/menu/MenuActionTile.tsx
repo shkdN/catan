@@ -27,7 +27,7 @@ export function MenuActionTile({
         style={
           illustration
             ? {
-                backgroundImage: `url(${illustration}), linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(20,10,4,0.55) 100%), linear-gradient(135deg, rgba(180,130,70,0.18), rgba(30,16,4,0.35)), url(/textures/wood-tile.png)`,
+                backgroundImage: `url(${illustration}), linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(20,10,4,0.55) 100%), linear-gradient(135deg, rgba(180,130,70,0.18), rgba(30,16,4,0.35)), url(/textures/wood-tile.webp)`,
               }
             : undefined
         }

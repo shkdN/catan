@@ -1,11 +1,11 @@
 /** Terrain hex art in `public/tiles/`. Single source for Board + startup preload. */
 export const TERRAIN_TILE_SPRITES: Record<string, string> = {
-  wood: '/tiles/wood.png',
-  brick: '/tiles/brick.png',
-  sheep: '/tiles/sheep.png',
-  wheat: '/tiles/wheat.png',
-  ore: '/tiles/ore.png',
-  desert: '/tiles/desert.png',
+  wood: '/tiles/wood.webp',
+  brick: '/tiles/brick.webp',
+  sheep: '/tiles/sheep.webp',
+  wheat: '/tiles/wheat.webp',
+  ore: '/tiles/ore.webp',
+  desert: '/tiles/desert.webp',
 }
 
 const uniqueHrefs = [...new Set(Object.values(TERRAIN_TILE_SPRITES))]

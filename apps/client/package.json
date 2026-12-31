@@ -13,22 +13,22 @@
   "dependencies": {
     "@catan/engine": "workspace:*",
     "@catan/shared": "workspace:*",
-    "@fontsource/cinzel": "^5.2.5",
-    "@fontsource/inter": "^5.2.5",
-    "framer-motion": "^12.38.0",
-    "lucide-react": "^1.8.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "react-router-dom": "^7.14.1",
-    "recharts": "^3.8.1",
-    "socket.io-client": "^4.8.1",
+    "@fontsource/cinzel": "^6.0.1",
+    "@fontsource/inter": "^6.0.2",
+    "framer-motion": "^15.1.0",
+    "lucide-react": "^1.98.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8",
+    "recharts": "^3.11.3",
+    "socket.io-client": "^4.8.4",
     "unique-names-generator": "^4.7.1"
   },
   "devDependencies": {
-    "@types/react": "^18.3.12",
-    "@types/react-dom": "^18.3.1",
-    "@vitejs/plugin-react": "^4.3.4",
-    "typescript": "^5.7.2",
-    "vite": "^6.0.3"
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
   }
 }

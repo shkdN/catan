@@ -1,6 +1,7 @@
 {
   "name": "catan",
   "private": true,
+  "license": "MIT",
   "packageManager": "pnpm@9.15.0",
   "scripts": {
     "postinstall": "pnpm --filter @catan/shared build && pnpm --filter @catan/engine build",
@@ -10,13 +11,6 @@
     "build": "pnpm run -r build",
     "typecheck": "pnpm run -r typecheck",
     "test": "pnpm --filter @catan/engine test && pnpm --filter @catan/server test",
-    "lint": "pnpm run -r lint",
-    "assets": "node scripts/generate-assets.mjs",
-    "assets:dry": "node scripts/generate-assets.mjs --dry",
-    "package:build": "node publish/scripts/build.mjs",
-    "package:publish": "pnpm package:build && cd publish && npm publish --access public"
-  },
-  "devDependencies": {
-    "esbuild": "^0.24.0"
+    "lint": "pnpm run -r lint"
   }
 }
