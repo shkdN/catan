@@ -3511,6 +3511,14 @@ code {
   fill: var(--crimson);
 }
 
+.board-svg .board-hex-pip-dots {
+  fill: #1a1208;
+}
+
+.board-svg .board-hex-pip-dots--red {
+  fill: var(--crimson);
+}
+
 /* Coastal pier walkways — layered stroke pair (dark shadow + warm wood) with
    small perpendicular plank-divider ticks. */
 .board-svg .board-harbor-pier {

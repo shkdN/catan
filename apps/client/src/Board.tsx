@@ -309,6 +309,11 @@ const CityPiece = memo(function CityPiece({
 /** Slot-machine reshuffle: digits cycled through these values before settling. */
 const SLOT_VALUES = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12];
 
+/** Number of two-dice combinations that produce a Catan number token. */
+function pipWeight(pip: number): number {
+  return pip >= 2 && pip <= 12 ? 6 - Math.abs(7 - pip) : 0;
+}
+
 const ChitPiece = memo(function ChitPiece({
   x,
   y,
@@ -354,6 +359,10 @@ const ChitPiece = memo(function ChitPiece({
   }, [wantsSlot, pip]);
   const isHot = displayPip === 6 || displayPip === 8;
   const fontSize = isHot ? Math.round(HEX_SIZE * 0.36) : Math.round(HEX_SIZE * 0.31);
+  const weight = pipWeight(displayPip);
+  const dotRadius = Math.max(1.8, HEX_SIZE * 0.03);
+  const dotGap = dotRadius * 3;
+  const dotsStartX = x - ((weight - 1) * dotGap) / 2;
   // On a reshuffle the chit remounts (its key changes); this one-shot CSS class
   // then plays once. `animationDelay` and scatter's --sx/--sy/--sr ride inline.
   const animClass = shuffleAnim ? `board-chit-anim board-chit-anim--${shuffleAnim}` : undefined;
@@ -417,6 +426,19 @@ const ChitPiece = memo(function ChitPiece({
       >
         {displayPip}
       </text>
+      <g
+        className={`board-hex-pip-dots ${isHot ? "board-hex-pip-dots--red" : ""}`}
+        aria-label={`${weight} out of 36 dice combinations`}
+      >
+        {Array.from({ length: weight }, (_, index) => (
+          <circle
+            key={index}
+            cx={dotsStartX + index * dotGap}
+            cy={y + HEX_SIZE * 0.19}
+            r={dotRadius}
+          />
+        ))}
+      </g>
     </g>
   );
 });
